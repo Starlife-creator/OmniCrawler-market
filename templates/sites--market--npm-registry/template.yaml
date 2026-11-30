@@ -12,7 +12,11 @@ template:
     package_name:
       label: 包名（可含 scope，如 @types/node）
       required: true
-  source_urls: ['https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md']
+  # 文档地址用短形态：完整 GitHub blob 路径（owner/repo/blob/branch/docs/...）
+  # 会被 scan_plugin 的「高熵字符串」规则判为疑似凭据（连续 16+ 个
+  # [A-Za-z0-9_+/=-] 且熵>4.5）—— 那是为抓真密钥设的规则，不该为了一个
+  # 文档链接去放宽它。仓库主页已足够定位，
+  source_urls: ['https://github.com/npm/registry']
   verified_at: '2026-11-30'
   limitations: 只处理公开包；私有 registry 需自行改 source.seeds 与凭据。超大的 packument（数万版本）受 http.max_response_bytes 约束。
   publisher: starlife
