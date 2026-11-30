@@ -1,0 +1,66 @@
+template_version: 1
+template:
+  id: sites/market/huggingface-models
+  name: Hugging Face 模型
+  category: sites/ml
+  description: 使用 Hugging Face 公开 API 按检索词采集模型（下载量、点赞、任务类型、许可）
+  version: 1.0.0
+  tags: ["HuggingFace", "模型", "AI", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["huggingface.co"]
+  placeholders:
+    search:
+      label: 检索词
+      required: true
+    limit:
+      label: 每页条数
+      default: "50"
+  source_urls: ["https://huggingface.co/docs/hub/api"]
+  verified_at: '2026-11-30'
+  limitations: "**只取模型元数据**，不下载权重（那些动辄几十 GB）。\n`full=true` 会把每个模型的全部文件清单带上，响应会大很多；\n只要基本信息时去掉它。\n`downloads` 是**近 30 天**下载量，不是总量 —— 别当累计值用。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: sites_huggingface_models
+  workspace: work/sites_huggingface_models
+source:
+  kind: rest
+  seeds:
+    - "https://huggingface.co/api/models?search={{search}}&limit={{limit}}&full=true"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$"
+  fields:
+    model_id:
+      path: "modelId"
+      type: jsonpath
+      description: "模型标识"
+    downloads:
+      path: "downloads"
+      type: jsonpath
+      description: "近 30 天下载量"
+    likes:
+      path: "likes"
+      type: jsonpath
+      description: "点赞数"
+    task:
+      path: "pipeline_tag"
+      type: jsonpath
+      description: "任务类型"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

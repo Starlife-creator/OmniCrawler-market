@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 retry-budget 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: retry-budget
+name: retry-budget
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: reliability
+summary: 重试策略（不可恢复错误立即放弃、指数退避+抖动、尊重 Retry-After）
+description_file: plugins/retry-budget/listing.md
+plugin_file: plugins/retry-budget/plugin.py
+signature_file: plugins/retry-budget/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/retry-budget/creator.sig
+creator_identity_file: plugins/retry-budget/creator.identity
+permissions: []
+plugin_types: ["processor", "hook"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["hook", "retry", "reliability"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/retry-budget
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

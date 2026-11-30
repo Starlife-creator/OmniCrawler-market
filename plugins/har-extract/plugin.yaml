@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 har-extract 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: har-extract
+name: har-extract
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: debugging
+summary: 从 HAR 中提取数据型请求（XHR/Fetch、剔预检与静态资源、标注缺失响应体）
+description_file: plugins/har-extract/listing.md
+plugin_file: plugins/har-extract/plugin.py
+signature_file: plugins/har-extract/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/har-extract/creator.sig
+creator_identity_file: plugins/har-extract/creator.identity
+permissions: []
+plugin_types: ["processor", "parser"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "har", "debugging", "xhr"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/har-extract
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

@@ -1,0 +1,16 @@
+id: science/market/wikidata-sparql
+name: Wikidata SPARQL 查询
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: science/knowledge
+summary: 向 Wikidata Query Service 提交 SPARQL 查询，采集结构化知识图谱结果
+description_file: templates/science--market--wikidata-sparql/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.15.0'
+license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+tags: ["Wikidata", "SPARQL", "知识图谱", "公开数据"]
+updated_at: '2026-11-30'
+template_file: templates/science--market--wikidata-sparql/template.yaml
+signature_file: templates/science--market--wikidata-sparql/template.yaml.sig
+package_manifest_sha256: 42c1ce7563910295722799d1f0b4b9127842e4789efaa808f53181f938e7d5c9

@@ -1,0 +1,16 @@
+id: transport/market/gtfs-static
+name: GTFS 公交静态数据
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: transport/transit
+summary: 下载并解析 GTFS 静态包中的停靠站与线路（stops.txt / routes.txt）
+description_file: templates/transport--market--gtfs-static/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.15.0'
+license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+tags: ["GTFS", "公共交通", "CSV", "公开数据"]
+updated_at: '2026-11-30'
+template_file: templates/transport--market--gtfs-static/template.yaml
+signature_file: templates/transport--market--gtfs-static/template.yaml.sig
+package_manifest_sha256: dba4b8127c3fecd348b3e1c6849c1d1868801fd9fd3eaf36924feb073152c7c4

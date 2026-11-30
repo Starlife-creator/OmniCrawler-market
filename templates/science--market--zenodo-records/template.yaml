@@ -1,0 +1,70 @@
+template_version: 1
+template:
+  id: science/market/zenodo-records
+  name: Zenodo 开放科研记录
+  category: science/repository
+  description: 通过 Zenodo 公开 API 按关键词检索科研数据集与软件记录（DOI、标题、作者、许可）
+  version: 1.0.0
+  tags: ["Zenodo", "开放科学", "DOI", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["zenodo.org"]
+  placeholders:
+    query:
+      label: 检索词
+      required: true
+    size:
+      label: 每页条数
+      default: "25"
+  source_urls: ["https://developers.zenodo.org/"]
+  verified_at: '2026-11-30'
+  limitations: "只取记录元数据，**不下载数据集文件本体**（那些动辄几十 GB）。\nZenodo 返回 `hits.hits` 结构，`total` 在 `hits.total`。\n匿名可用；高频访问建议申请 token 并放进 `secret://` 引用。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: science_zenodo_records
+  workspace: work/science_zenodo_records
+source:
+  kind: rest
+  seeds:
+    - "https://zenodo.org/api/records?q={{query}}&size={{size}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.hits.hits"
+  fields:
+    title:
+      path: "metadata.title"
+      type: jsonpath
+      description: "标题"
+    doi:
+      path: "metadata.doi"
+      type: jsonpath
+      description: "DOI"
+    published:
+      path: "metadata.publication_date"
+      type: jsonpath
+      description: "发布日期"
+    license:
+      path: "metadata.license.id"
+      type: jsonpath
+      description: "许可标识"
+    url:
+      path: "links.html"
+      type: jsonpath
+      description: "记录页地址"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

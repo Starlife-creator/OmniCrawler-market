@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 json-schema-lite 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: json-schema-lite
+name: json-schema-lite
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: validation
+summary: 用 JSON-Schema 子集校验记录，失败不丢数据只附路径级错误
+description_file: plugins/json-schema-lite/listing.md
+plugin_file: plugins/json-schema-lite/plugin.py
+signature_file: plugins/json-schema-lite/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/json-schema-lite/creator.sig
+creator_identity_file: plugins/json-schema-lite/creator.identity
+permissions: []
+plugin_types: ["processor", "hook"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "validation", "schema", "quality"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/json-schema-lite
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

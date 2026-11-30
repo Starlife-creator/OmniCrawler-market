@@ -1,0 +1,16 @@
+id: finance/market/sec-edgar
+name: SEC EDGAR 公司披露
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: finance/sec
+summary: 使用 SEC EDGAR 公开接口按 CIK 采集公司申报文件清单（10-K/10-Q/8-K 等）
+description_file: templates/finance--market--sec-edgar/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.15.0'
+license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+tags: ["SEC", "EDGAR", "财报", "公开数据"]
+updated_at: '2026-11-30'
+template_file: templates/finance--market--sec-edgar/template.yaml
+signature_file: templates/finance--market--sec-edgar/template.yaml.sig
+package_manifest_sha256: c4804f4401adc9469331ad8692c8b141f4e1fb4decc0f9820577f1abbf36285e

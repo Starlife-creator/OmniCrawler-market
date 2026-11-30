@@ -1,0 +1,58 @@
+template_version: 1
+template:
+  id: science/market/arxiv-oai
+  name: arXiv OAI-PMH 收割
+  category: science/preprint
+  description: 使用 arXiv OAI-PMH 接口按日期窗口收割预印本元数据（标识、标题、作者、分类）
+  version: 1.0.0
+  tags: ["arXiv", "OAI-PMH", "预印本", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["export.arxiv.org"]
+  placeholders:
+    from_date:
+      label: 起始日期（YYYY-MM-DD）
+      required: true
+    until_date:
+      label: 结束日期（YYYY-MM-DD）
+      required: true
+  source_urls: ["https://info.arxiv.org/help/oai.html"]
+  verified_at: '2026-11-30'
+  limitations: "OAI-PMH 返回 **XML**，条目节点是 `record`。\narXiv 的 OAI 接口**要求逐页跟随 resumptionToken**，且两次请求之间要间隔；\n本模板单轮取一页，深度收割请用 `updates` 段多轮跑。\n不要高频轮询 —— arXiv 明确要求礼貌使用。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: science_arxiv_oai
+  workspace: work/science_arxiv_oai
+source:
+  kind: rest
+  seeds:
+    - "https://export.arxiv.org/oai2?verb=ListRecords&metadataPrefix=arXiv&from={{from_date}}&until={{until_date}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: xml
+  item_path: "record"
+  fields:
+    identifier:
+      path: "header.identifier"
+      type: jsonpath
+      description: "OAI 标识"
+    title:
+      path: "metadata.title"
+      type: jsonpath
+      description: "标题"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

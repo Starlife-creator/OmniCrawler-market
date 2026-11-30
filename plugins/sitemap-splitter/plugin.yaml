@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 sitemap-splitter 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: sitemap-splitter
+name: sitemap-splitter
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: discovery
+summary: 解析 sitemap 索引并展开为 URL 清单（递归上限/相对路径/优先级过滤）
+description_file: plugins/sitemap-splitter/listing.md
+plugin_file: plugins/sitemap-splitter/plugin.py
+signature_file: plugins/sitemap-splitter/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/sitemap-splitter/creator.sig
+creator_identity_file: plugins/sitemap-splitter/creator.identity
+permissions: []
+plugin_types: ["processor", "parser"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "sitemap", "discovery", "xml"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/sitemap-splitter
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

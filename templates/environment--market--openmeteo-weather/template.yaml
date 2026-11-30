@@ -1,0 +1,65 @@
+template_version: 1
+template:
+  id: environment/market/openmeteo-weather
+  name: Open-Meteo 天气预报
+  category: environment/weather
+  description: 使用 Open-Meteo 免费 API 按经纬度采集逐时天气（温度、降水、风速）
+  version: 1.0.0
+  tags: ["Open-Meteo", "天气", "预报", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["api.open-meteo.com"]
+  placeholders:
+    latitude:
+      label: 纬度
+      required: true
+    longitude:
+      label: 经度
+      required: true
+    past_days:
+      label: 回溯天数
+      default: "1"
+  source_urls: ["https://open-meteo.com/en/docs"]
+  verified_at: '2026-11-30'
+  limitations: "Open-Meteo 免 key，但有**每日调用配额**（按请求数计）；批量请合并经纬度（它支持一次多个坐标）。\n返回是**列式结构**（`hourly.time` / `hourly.temperature_2m` 平行数组），\n不是每行一个对象 —— 按行取用前需要 zip。\n预报不是观测：`forecast` 端点含未来值，历史精确值要走 `archive` 端点。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: environment_openmeteo_weather
+  workspace: work/environment_openmeteo_weather
+source:
+  kind: rest
+  seeds:
+    - "https://api.open-meteo.com/v1/forecast?latitude={{latitude}}&longitude={{longitude}}&hourly=temperature_2m,precipitation,wind_speed_10m&past_days={{past_days}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.hourly.time"
+  fields:
+    time:
+      path: "hourly.time"
+      type: jsonpath
+      description: "时间点"
+    latitude:
+      path: "latitude"
+      type: jsonpath
+      description: "纬度"
+    longitude:
+      path: "longitude"
+      type: jsonpath
+      description: "经度"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

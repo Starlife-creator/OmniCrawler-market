@@ -1,0 +1,66 @@
+template_version: 1
+template:
+  id: environment/market/usgs-earthquakes
+  name: USGS 地震目录
+  category: environment/geophysics
+  description: 使用 USGS 公开地震目录 API 按时间窗与震级采集地震事件（GeoJSON）
+  version: 1.0.0
+  tags: ["USGS", "地震", "GeoJSON", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["earthquake.usgs.gov"]
+  placeholders:
+    start_time:
+      label: 起始时间（YYYY-MM-DD）
+      required: true
+    min_magnitude:
+      label: 最小震级
+      default: "4.5"
+  source_urls: ["https://earthquake.usgs.gov/fdsnws/event/1/"]
+  verified_at: '2026-11-30'
+  limitations: "返回 **GeoJSON**，条目在 `features`，坐标在 `geometry.coordinates`（经度在前）。\n震级 `mag` 可能为 null（未测定），**不要当成 0**。\nUSGS 只要求礼貌使用，无 key；高频请加 `delay_seconds`。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: environment_usgs_earthquakes
+  workspace: work/environment_usgs_earthquakes
+source:
+  kind: rest
+  seeds:
+    - "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime={{start_time}}&minmagnitude={{min_magnitude}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.features"
+  fields:
+    magnitude:
+      path: "properties.mag"
+      type: jsonpath
+      description: "震级（可能为 null）"
+    place:
+      path: "properties.place"
+      type: jsonpath
+      description: "地点描述"
+    time_ms:
+      path: "properties.time"
+      type: jsonpath
+      description: "发震时刻（毫秒时间戳）"
+    event_id:
+      path: "id"
+      type: jsonpath
+      description: "事件编号"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

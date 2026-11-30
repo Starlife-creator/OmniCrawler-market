@@ -1,0 +1,70 @@
+template_version: 1
+template:
+  id: jobs/market/remotive-jobs
+  name: Remotive 远程职位
+  category: jobs/remote
+  description: 使用 Remotive 公开 API 按分类采集远程职位（标题、公司、地点限制、薪资、发布日期）
+  version: 1.0.0
+  tags: ["招聘", "远程", "职位", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["remotive.com"]
+  placeholders:
+    category:
+      label: 分类（software-dev / design / marketing 等）
+      default: "software-dev"
+    limit:
+      label: 返回条数
+      default: "50"
+  source_urls: ["https://remotive.com/api/remote-jobs"]
+  verified_at: '2026-11-30'
+  limitations: "Remotive 要求**保留来源标注**并在展示时链接回原站 —— 这是它 API 条款的明确要求。\n`salary` 是自由文本（\"$120k-$160k\"），**不做解析** —— 格式太杂，解析必然出错。\n`candidate_required_location` 是文本（\"Worldwide\" / \"USA Only\"），不是结构化字段。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: jobs_remotive_jobs
+  workspace: work/jobs_remotive_jobs
+source:
+  kind: rest
+  seeds:
+    - "https://remotive.com/api/remote-jobs?category={{category}}&limit={{limit}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.jobs"
+  fields:
+    title:
+      path: "title"
+      type: jsonpath
+      description: "职位标题"
+    company:
+      path: "company_name"
+      type: jsonpath
+      description: "公司"
+    location:
+      path: "candidate_required_location"
+      type: jsonpath
+      description: "地点限制"
+    salary:
+      path: "salary"
+      type: jsonpath
+      description: "薪资（自由文本）"
+    published:
+      path: "publication_date"
+      type: jsonpath
+      description: "发布日期"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

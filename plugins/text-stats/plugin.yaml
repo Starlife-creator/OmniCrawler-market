@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 text-stats 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: text-stats
+name: text-stats
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: content-processing
+summary: 文本统计（字符/词/段/句、CJK 与西文双口径、阅读时长标注口径）
+description_file: plugins/text-stats/listing.md
+plugin_file: plugins/text-stats/plugin.py
+signature_file: plugins/text-stats/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/text-stats/creator.sig
+creator_identity_file: plugins/text-stats/creator.identity
+permissions: []
+plugin_types: ["processor", "transformer"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "statistics", "unicode"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/text-stats
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

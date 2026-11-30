@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 url-rules 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: url-rules
+name: url-rules
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: normalization
+summary: 声明式 URL 改写规则表（顺序执行/可短路/逐条追踪命中规则）
+description_file: plugins/url-rules/listing.md
+plugin_file: plugins/url-rules/plugin.py
+signature_file: plugins/url-rules/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/url-rules/creator.sig
+creator_identity_file: plugins/url-rules/creator.identity
+permissions: []
+plugin_types: ["processor", "transformer"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "url", "rules", "rewrite"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/url-rules
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

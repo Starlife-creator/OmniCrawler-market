@@ -1,0 +1,70 @@
+template_version: 1
+template:
+  id: science/market/datacite-dois
+  name: DataCite DOI
+  category: science/repository
+  description: 使用 DataCite 公开 API 按资源类型与年份采集 DOI 元数据（标题、创作者、出版商、许可）
+  version: 1.0.0
+  tags: ["DataCite", "DOI", "研究数据", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["api.datacite.org"]
+  placeholders:
+    resource_type:
+      label: 资源类型（dataset / software / text…）
+      default: "dataset"
+    year:
+      label: 发表年份
+      required: true
+  source_urls: ["https://support.datacite.org/docs/api"]
+  verified_at: '2026-11-30'
+  limitations: "`page[size]` 最大 **1000**，超过会被服务端拒绝。\n返回是 **JSON:API 格式**：真正字段在 `data[].attributes` 里，`data[].id` 是 DOI。\n创作者 `creators` 是数组（含 nameType / affiliation），不是单个字符串。\n匿名可用；大规模采集建议加 `mailto` 参数。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: science_datacite_dois
+  workspace: work/science_datacite_dois
+source:
+  kind: rest
+  seeds:
+    - "https://api.datacite.org/dois?resource-type-id={{resource_type}}&query=publicationYear:{{year}}&page[size]=100"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.data"
+  fields:
+    doi:
+      path: "id"
+      type: jsonpath
+      description: "DOI"
+    titles:
+      path: "attributes.titles"
+      type: jsonpath
+      description: "标题数组"
+    publisher:
+      path: "attributes.publisher"
+      type: jsonpath
+      description: "出版商"
+    year:
+      path: "attributes.publicationYear"
+      type: jsonpath
+      description: "年份"
+    rights:
+      path: "attributes.rightsList"
+      type: jsonpath
+      description: "许可列表"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

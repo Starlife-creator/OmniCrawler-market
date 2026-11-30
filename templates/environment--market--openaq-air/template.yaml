@@ -1,0 +1,62 @@
+template_version: 1
+template:
+  id: environment/market/openaq-air
+  name: OpenAQ 空气质量
+  category: environment/air
+  description: 使用 OpenAQ 公开 API 按地点采集空气质量测量值（PM2.5、PM10、O3 等）
+  version: 1.0.0
+  tags: ["OpenAQ", "空气质量", "环境", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["api.openaq.org"]
+  placeholders:
+    country:
+      label: 国家代码（ISO 3166-1 alpha-2，如 CN）
+      required: true
+    limit:
+      label: 每页条数
+      default: "100"
+  source_urls: ["https://docs.openaq.org/"]
+  verified_at: '2026-11-30'
+  limitations: "OpenAQ v3 的**部分端点需要 API key**（免费申请）；无 key 时只能访问有限的公开端点。\n本模板取的是 locations（监测站）而非 measurements —— 测量值要按 station id 再查，\n一轮一个站会变成 N 次请求，故分开。\n单位随污染物不同（µg/m³ / ppm），本模板原样保留不做换算。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: environment_openaq_air
+  workspace: work/environment_openaq_air
+source:
+  kind: rest
+  seeds:
+    - "https://api.openaq.org/v3/locations?country_id={{country}}&limit={{limit}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.results"
+  fields:
+    station_id:
+      path: "id"
+      type: jsonpath
+      description: "监测站编号"
+    name:
+      path: "name"
+      type: jsonpath
+      description: "监测站名称"
+    country:
+      path: "country.code"
+      type: jsonpath
+      description: "国家代码"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

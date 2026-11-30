@@ -1,0 +1,70 @@
+template_version: 1
+template:
+  id: sites/market/stackexchange-api
+  name: Stack Exchange 问答
+  category: sites/qa
+  description: 使用 Stack Exchange 公开 API 按标签采集问题（标题、分数、回答数、是否有采纳答案）
+  version: 1.0.0
+  tags: ["StackExchange", "问答", "API", "公开数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["api.stackexchange.com"]
+  placeholders:
+    tagged:
+      label: 标签（分号分隔多标签）
+      required: true
+    pagesize:
+      label: 每页条数
+      default: "100"
+  source_urls: ["https://api.stackexchange.com/docs"]
+  verified_at: '2026-11-30'
+  limitations: "Stack Exchange API 响应**默认 gzip 压缩**，客户端必须声明支持（本模板的 Accept-Encoding 已带）。\n未注册应用每日 **300 请求配额**；超额返回 `quota_remaining: 0` 而不是 429 —— 注意检查这个字段。\n`has_accepted_answer` 是布尔值，不要按字符串处理。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: sites_stackexchange_api
+  workspace: work/sites_stackexchange_api
+source:
+  kind: rest
+  seeds:
+    - "https://api.stackexchange.com/2.3/questions?order=desc&sort=activity&tagged={{tagged}}&site=stackoverflow&pagesize={{pagesize}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$.items"
+  fields:
+    question_id:
+      path: "question_id"
+      type: jsonpath
+      description: "问题编号"
+    title:
+      path: "title"
+      type: jsonpath
+      description: "标题"
+    score:
+      path: "score"
+      type: jsonpath
+      description: "分数"
+    answers:
+      path: "answer_count"
+      type: jsonpath
+      description: "回答数"
+    is_answered:
+      path: "is_answered"
+      type: jsonpath
+      description: "是否有采纳答案"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 text-chunk 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: text-chunk
+name: text-chunk
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: content-processing
+summary: 长正文分块（语义边界优先、不切坏代码围栏、可配重叠）
+description_file: plugins/text-chunk/listing.md
+plugin_file: plugins/text-chunk/plugin.py
+signature_file: plugins/text-chunk/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/text-chunk/creator.sig
+creator_identity_file: plugins/text-chunk/creator.identity
+permissions: []
+plugin_types: ["processor", "transformer"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "chunking", "markdown"]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/text-chunk
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

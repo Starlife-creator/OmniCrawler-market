@@ -1,0 +1,66 @@
+template_version: 1
+template:
+  id: economy/market/worldbank-indicators
+  name: 世界银行指标
+  category: economy/development
+  description: 使用世界银行开放数据 API 按国家与指标采集发展指标时间序列
+  version: 1.0.0
+  tags: ["WorldBank", "经济指标", "开放数据"]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: ["api.worldbank.org"]
+  placeholders:
+    country:
+      label: 国家代码（ISO3，分号分隔多个；all 表示全部）
+      required: true
+    indicator:
+      label: 指标代码（如 NY.GDP.MKTP.CD）
+      required: true
+  source_urls: ["https://datahelpdesk.worldbank.org/knowledgebase/topics/125589"]
+  verified_at: '2026-11-30'
+  limitations: "世界银行返回的是**长度固定为 2 的数组**：`[metadata, rows]` —— 条目在 `$[1]`，\n元数据在 `$[0]`（含总页数 `pages`）。这是它最反直觉的地方。\n数值 `value` 常为 **null**（该国该年无数据），**不要当成 0**。\n免 key，但请遵守礼貌使用。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: economy_worldbank_indicators
+  workspace: work/economy_worldbank_indicators
+source:
+  kind: rest
+  seeds:
+    - "https://api.worldbank.org/v2/country/{{country}}/indicator/{{indicator}}?format=json&per_page=1000"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: "$[1]"
+  fields:
+    country:
+      path: "countryiso3code"
+      type: jsonpath
+      description: "国家代码"
+    year:
+      path: "date"
+      type: jsonpath
+      description: "年份"
+    value:
+      path: "value"
+      type: jsonpath
+      description: "指标值（可能为 null）"
+    indicator:
+      path: "indicator.id"
+      type: jsonpath
+      description: "指标代码"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

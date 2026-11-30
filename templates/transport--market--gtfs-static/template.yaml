@@ -1,0 +1,63 @@
+template_version: 1
+template:
+  id: transport/market/gtfs-static
+  name: GTFS 公交静态数据
+  category: transport/transit
+  description: 下载并解析 GTFS 静态包中的停靠站与线路（stops.txt / routes.txt）
+  version: 1.0.0
+  tags: ["GTFS", "公共交通", "CSV", "公开数据"]
+  capabilities: [file, json, public-data, site-adapter]
+  domains: ["local"]
+  placeholders:
+    feed_url:
+      label: GTFS 静态包 zip 地址（各城市交通局提供）
+      required: true
+  source_urls: ["https://gtfs.org/documentation/schedule/reference/"]
+  verified_at: '2026-11-30'
+  limitations: "GTFS 是一个 **zip 包**，内含多个 CSV（stops/routes/trips/stop_times）。\n本模板只取 `stops` 与 `routes` —— `stop_times` 动辄数百万行，需要单独处理。\n字段名按 GTFS 规范（stop_id / stop_name / stop_lat / stop_lon）。\n各城市数据质量参差，**空坐标是常见的**，不要当成错误。"
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: transport_gtfs_static
+  workspace: work/transport_gtfs_static
+source:
+  kind: file
+  seeds:
+    - "{{feed_url}}"
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: table
+  item_path: "stops"
+  fields:
+    stop_id:
+      path: "stop_id"
+      type: jsonpath
+      description: "站点编号"
+    stop_name:
+      path: "stop_name"
+      type: jsonpath
+      description: "站点名"
+    lat:
+      path: "stop_lat"
+      type: jsonpath
+      description: "纬度"
+    lon:
+      path: "stop_lon"
+      type: jsonpath
+      description: "经度"
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true
