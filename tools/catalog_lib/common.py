@@ -196,6 +196,17 @@ ALLOWED_PLUGIN_PERMISSIONS = {
     "responses:read", "responses:payload", "network:scoped", "temp:write",
     "files:read", "secrets:read", "state:read", "state:write",
     "resources:read", "surfaces:background", "render:local", "render:scripted",
+    # ★ 2026-11-30：这三项在 `validate_submission.py` 与主仓里早就存在，
+    #   而**这里漏了** —— 于是 `check_plugin_schema_policy.py` 判红：
+    #   投稿器认的权限，市场 catalog 校验不认 ⇒ 用这几项写的插件
+    #   「投稿器能过、catalog 生成失败」。
+    #
+    #   真实后果（2026-11-28 起 CI 一直红）：整个 market 仓的 `validate`
+    #   workflow 「Plugin schema policy」步骤恒定失败，红了两天没人发现 ——
+    #   因为它失败在工作流里，而不是在本地任何命令里。
+    "theme:apply",
+    "component:ocr",
+    "surfaces:foreground",
 }
 
 # P2-3：宿主能力名白名单（镜像主仓 plugin_broker_contracts.CAPABILITY_VERSIONS 的键
@@ -215,6 +226,13 @@ ALLOWED_CAPABILITIES = {
     "surface.background.set", "surface.background.configure",
     "surface.background.clear", "surface.background.capabilities",
     "secrets.get", "view.richtext", "view.progress",
+    # ★ 2026-11-30：与 `validate_submission.py` 对齐（那里早就有）。
+    "component.ocr.recognize",
+    "theme.apply",
+    "surface.foreground.set",
+    "surface.foreground.configure",
+    "surface.foreground.clear",
+    "surface.foreground.capabilities",
 }
 
 def _load_yaml(path: Path) -> dict[str, Any]:
