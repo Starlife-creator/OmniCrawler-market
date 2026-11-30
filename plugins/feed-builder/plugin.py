@@ -174,17 +174,50 @@ def build_json_feed(channel, records):
     return _json.dumps(payload, ensure_ascii=False, indent=2) + "\n", problems
 
 
+def _normalise_channel(channel):
+    """把 channel 归成 dict。
+
+    ★ 2026-11-30 修：此前直接 `payload.get("channel") or {}` —— 传了字符串
+    （如 `"channel": "x"`）时得到的是 `str`，随后 `channel.get(...)`
+    抛 `AttributeError: 'str' object has no attribute 'get'`。
+    插件是子进程，崩溃在宿主看来只是"执行失败"，排查成本很高 ——
+    输入不合规应当**明确报错**而不是抛栈。
+    """
+    if isinstance(channel, dict):
+        return channel, None
+    if channel is None:
+        return {}, None
+    return {}, f"channel 必须是对象，收到 {type(channel).__name__}"
+
+
+def _normalise_records(records):
+    """把 records 归成 list[dict]，跳过并统计非法项。
+
+    同理：传字符串 / 含 None 的列表都会让后续 `record.get` 崩。
+    非法项**不静默丢弃** —— 计入 dropped 并给出原因。
+    """
+    if not isinstance(records, list):
+        return [], f"records 必须是数组，收到 {type(records).__name__}"
+    good = [r for r in records if isinstance(r, dict)]
+    dropped = len(records) - len(good)
+    return good, (f"跳过 {dropped} 条非对象记录" if dropped else None)
+
+
 def handle(operation, payload):
     if operation in ("build", "process"):
         fmt = str(payload.get("format") or "rss").lower()
-        channel = payload.get("channel") or {}
-        records = payload.get("records") or payload.get("items") or []
+        channel, channel_problem = _normalise_channel(payload.get("channel"))
+        records, records_problem = _normalise_records(
+            payload.get("records") or payload.get("items") or []
+        )
+        input_problems = [p for p in (channel_problem, records_problem) if p]
         builder = {"rss": build_rss, "atom": build_atom, "json": build_json_feed,
                    "jsonfeed": build_json_feed}.get(fmt)
         if builder is None:
-            return {"format": fmt, "content": "",
-                    "problems": [f"不支持的 feed 格式: {fmt}（可选 rss/atom/json）"]}
+            return {"format": fmt, "content": "", "count": 0,
+                    "problems": input_problems
+                    + [f"不支持的 feed 格式: {fmt}（可选 rss/atom/json）"]}
         content, problems = builder(channel, records)
         return {"format": fmt, "content": content, "count": len(records),
-                "problems": problems}
+                "problems": input_problems + problems}
     return {"operation": operation}
