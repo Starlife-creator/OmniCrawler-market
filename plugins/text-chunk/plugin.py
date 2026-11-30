@@ -90,6 +90,14 @@ def _best_cut(text, start, limit, fences):
     return hard
 
 
+def _fence_containing(index, fences):
+    """返回包含 index 的围栏 (start, end)，没有则 None。"""
+    for start_f, end_f in fences:
+        if start_f < index < end_f:
+            return start_f, end_f
+    return None
+
+
 def chunk_text(text, size=1200, overlap=0):
     """切块。返回 `[{index, start, end, text, cut}]`。"""
     value = "" if text is None else str(text)
@@ -105,6 +113,20 @@ def chunk_text(text, size=1200, overlap=0):
     while start < len(value) and guard < 100000:
         guard += 1
         end = _best_cut(value, start, size, fences)
+
+        # ★ 2026-11-30 修：**起点已在围栏内**时，上面的规则全部失效
+        #   （window 内没有任何「围栏外」的边界），会退化成硬切，
+        #   切出半截代码块 —— 恰好违背本插件的核心承诺。
+        #   正确做法：把整个围栏块延长到闭合处，宁可让这一块超过 size。
+        containing = _fence_containing(start, fences)
+        if containing is not None:
+            end = max(end, containing[1])
+        # 终点若落在围栏内，同样延长到闭合处
+        containing_end = _fence_containing(end, fences)
+        if containing_end is not None:
+            end = containing_end[1]
+        end = min(end, len(value))
+
         piece = value[start:end]
         chunks.append({
             "index": len(chunks),
@@ -112,6 +134,7 @@ def chunk_text(text, size=1200, overlap=0):
             "end": end,
             "text": piece,
             "chars": len(piece),
+            "fence_extended": end - start > size,
         })
         if end >= len(value):
             break
