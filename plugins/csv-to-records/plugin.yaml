@@ -1,0 +1,24 @@
+id: csv-to-records
+name: CSV 转记录
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: processor
+summary: 稳健解析 CSV/TSV（引号内换行、BOM、分隔符嗅探），转成记录并给出逐行问题清单。
+description_file: plugins/csv-to-records/listing.md
+plugin_file: plugins/csv-to-records/plugin.py
+signature_file: plugins/csv-to-records/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/csv-to-records/creator.sig
+creator_identity_file: plugins/csv-to-records/creator.identity
+permissions: []
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: [processor, csv, tsv, parsing, ingestion]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/csv-to-records
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

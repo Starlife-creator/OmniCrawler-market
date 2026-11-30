@@ -1,0 +1,47 @@
+template_version: 1
+template:
+  id: sites/market/ietf-datatracker
+  name: IETF 文档与 RFC
+  category: sites/standards
+  description: 使用 IETF Datatracker 公开 API 采集 RFC 与草案的编号、标题、状态、工作组与发布日
+  version: 1.0.0
+  tags: [IETF, RFC, 标准, API, 公开数据]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: [datatracker.ietf.org]
+  placeholders:
+    limit:
+      label: 每页条数
+      default: "100"
+  source_urls: ['https://datatracker.ietf.org/doc/api/']
+  verified_at: '2026-11-30'
+  limitations: 只覆盖 IETF 体系内的文档；只取元数据不下载 RFC 正文；状态字段是 Datatracker 的枚举值，含义见其文档，不在本模板内翻译。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据 IETF Datatracker 文档; RFC 文本版权归 IETF Trust
+project:
+  name: ietf_datatracker
+  workspace: work/ietf_datatracker
+source:
+  kind: rest
+  seeds:
+    - https://datatracker.ietf.org/api/v1/doc/document/?format=json&limit={{limit}}
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: $.objects
+  fields: {}
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

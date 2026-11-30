@@ -1,0 +1,50 @@
+template_version: 1
+template:
+  id: sites/market/dblp-publications
+  name: DBLP 论文检索
+  category: sites/academic
+  description: 使用 DBLP 公开检索 API 按关键词采集计算机领域论文（标题、作者、会议、年份、DOI）
+  version: 1.0.0
+  tags: [DBLP, 论文, 学术, API, 公开数据]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: [dblp.org]
+  placeholders:
+    query:
+      label: 检索关键词
+      required: true
+    hits:
+      label: 每页条数
+      default: "100"
+  source_urls: ['https://dblp.org/faq/How+to+use+the+dblp+search+API.html']
+  verified_at: '2026-11-30'
+  limitations: 只覆盖计算机领域（DBLP 的收录范围就是 CS）；只提供书目，不提供全文下载；不补全缺失 DOI（宁可留空，也不猜）。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据 DBLP 文档; 书目数据以 CC0 为主
+project:
+  name: dblp_publications
+  workspace: work/dblp_publications
+source:
+  kind: rest
+  seeds:
+    - https://dblp.org/search/publ/api?q={{query}}&format=json&h={{hits}}
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: $.result.hits.hit
+  fields: {}
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

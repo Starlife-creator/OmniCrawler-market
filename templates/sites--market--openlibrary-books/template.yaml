@@ -1,0 +1,50 @@
+template_version: 1
+template:
+  id: sites/market/openlibrary-books
+  name: Open Library 图书
+  category: sites/library
+  description: 使用 Open Library 公开 API 按主题检索图书，采集书名、作者、出版年、ISBN 与封面链接
+  version: 1.0.0
+  tags: [Open Library, 图书, ISBN, API, 公开数据]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: [openlibrary.org]
+  placeholders:
+    subject:
+      label: 主题（英文小写，如 science_fiction）
+      required: true
+    limit:
+      label: 每页条数
+      default: "100"
+  source_urls: ['https://openlibrary.org/developers/api']
+  verified_at: '2026-11-30'
+  limitations: 只覆盖 Open Library 已收录书目，不是完整 ISBN 库；cover_i 为空表示该书无封面，不是错误。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据 Open Library 文档; 书目数据以 CC0 为主
+project:
+  name: openlibrary_books
+  workspace: work/openlibrary_books
+source:
+  kind: rest
+  seeds:
+    - https://openlibrary.org/subjects/{{subject}}.json?limit={{limit}}
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 1.0
+  headers:
+    Accept: application/json
+    User-Agent: "OmniCrawler/1.2.1 (+contact: change-me@example.com)"
+extract:
+  mode: json
+  item_path: $.works
+  fields: {}
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

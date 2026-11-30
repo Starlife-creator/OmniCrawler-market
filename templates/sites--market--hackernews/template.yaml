@@ -1,0 +1,45 @@
+template_version: 1
+template:
+  id: sites/market/hackernews
+  name: Hacker News 榜单
+  category: sites/tech
+  description: 通过 Hacker News 官方 Firebase API 采集榜单条目（标题、分数、作者、时间、评论数）
+  version: 1.0.0
+  tags: [Hacker News, API, 榜单, 公开数据]
+  capabilities: [rest, json, public-data, site-adapter]
+  domains: [hacker-news.firebaseio.com]
+  placeholders:
+    story_type:
+      label: 榜单类型（topstories/newstories/beststories）
+      default: topstories
+  source_urls: ['https://github.com/HackerNews/API']
+  verified_at: '2026-11-30'
+  limitations: 只取榜单 id 列表对应的条目元数据，不递归取评论正文；翻页靠 before/after id，本模板不做无限回溯。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据 HackerNews/API 官方文档; 内容版权归各自作者
+project:
+  name: hackernews
+  workspace: work/hackernews
+source:
+  kind: rest
+  seeds:
+    - https://hacker-news.firebaseio.com/v0/{{story_type}}.json
+crawl:
+  max_pages: 10
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+extract:
+  mode: json
+  fields: {}
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

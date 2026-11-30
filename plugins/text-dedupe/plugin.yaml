@@ -1,0 +1,24 @@
+id: text-dedupe
+name: 文本近似去重
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: processor
+summary: 按 SimHash 指纹找出近似重复记录（转载/镜像/带水印），保留首条并把重复去向写清。
+description_file: plugins/text-dedupe/listing.md
+plugin_file: plugins/text-dedupe/plugin.py
+signature_file: plugins/text-dedupe/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/text-dedupe/creator.sig
+creator_identity_file: plugins/text-dedupe/creator.identity
+permissions: []
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: [processor, dedupe, simhash, similarity, news]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/text-dedupe
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

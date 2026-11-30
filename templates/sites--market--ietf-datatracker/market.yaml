@@ -1,0 +1,15 @@
+id: sites/market/ietf-datatracker
+name: IETF 文档与 RFC
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: sites/standards
+summary: 使用 IETF Datatracker 公开 API 采集 RFC 与草案的编号、标题、状态、工作组与发布日
+description_file: templates/sites--market--ietf-datatracker/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.15.0'
+license: OmniCrawler-MIT; API 行为依据 IETF Datatracker 文档; RFC 文本版权归 IETF Trust
+tags: ["IETF", "RFC", "标准", "API", "公开数据"]
+updated_at: '2026-11-30'
+template_file: templates/sites--market--ietf-datatracker/template.yaml
+signature_file: templates/sites--market--ietf-datatracker/template.yaml.sig

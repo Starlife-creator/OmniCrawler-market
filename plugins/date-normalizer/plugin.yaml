@@ -1,0 +1,24 @@
+id: date-normalizer
+name: 日期时间归一
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: processor
+summary: 把中文/英文/相对时间统一成 ISO 8601（含时区），无法确定时如实标 unparsed 而不猜。
+description_file: plugins/date-normalizer/listing.md
+plugin_file: plugins/date-normalizer/plugin.py
+signature_file: plugins/date-normalizer/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/date-normalizer/creator.sig
+creator_identity_file: plugins/date-normalizer/creator.identity
+permissions: []
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: [processor, date, datetime, normalization, timezone]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/date-normalizer
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

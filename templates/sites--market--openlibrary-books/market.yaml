@@ -1,0 +1,15 @@
+id: sites/market/openlibrary-books
+name: Open Library 图书
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: sites/library
+summary: 使用 Open Library 公开 API 按主题检索图书，采集书名、作者、出版年、ISBN 与封面链接
+description_file: templates/sites--market--openlibrary-books/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.15.0'
+license: OmniCrawler-MIT; API 行为依据 Open Library 文档; 书目数据以 CC0 为主
+tags: ["Open Library", "图书", "ISBN", "API", "公开数据"]
+updated_at: '2026-11-30'
+template_file: templates/sites--market--openlibrary-books/template.yaml
+signature_file: templates/sites--market--openlibrary-books/template.yaml.sig

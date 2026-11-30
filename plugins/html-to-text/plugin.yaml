@@ -1,0 +1,24 @@
+id: html-to-text
+name: HTML 转纯文本
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: processor
+summary: 把 HTML 片段转成可读纯文本：去脚本/样式、保留段落与列表结构、解码实体、压缩空白。
+description_file: plugins/html-to-text/listing.md
+plugin_file: plugins/html-to-text/plugin.py
+signature_file: plugins/html-to-text/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/html-to-text/creator.sig
+creator_identity_file: plugins/html-to-text/creator.identity
+permissions: []
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: [processor, html, text, cleanup]
+updated_at: "2026-11-30"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/html-to-text
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity
