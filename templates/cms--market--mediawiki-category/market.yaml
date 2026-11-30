@@ -20,6 +20,6 @@ creator_identity_file: templates/cms--market--mediawiki-category/creator.identit
 package_manifest_file: templates/cms--market--mediawiki-category/package.manifest.json
 creator_package_signature_file: templates/cms--market--mediawiki-category/package.manifest.creator.sig
 maintainer_package_signature_file: templates/cms--market--mediawiki-category/package.manifest.maintainer.sig
-package_manifest_sha256: 78f0fc62a1976ff33d5c0ebcb269656703b0f310ec89c26dccdefc81b5969d37
+package_manifest_sha256: 98de8ac0a2b0abf3b71ceaa7b1526360cddf24006d6a1219caa8a22ae74d4cb2
 template_file: templates/cms--market--mediawiki-category/template.yaml
 signature_file: templates/cms--market--mediawiki-category/template.yaml.sig

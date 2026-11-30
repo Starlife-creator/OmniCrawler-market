@@ -19,6 +19,6 @@ creator_identity_file: templates/cms--market--drupal-jsonapi/creator.identity
 package_manifest_file: templates/cms--market--drupal-jsonapi/package.manifest.json
 creator_package_signature_file: templates/cms--market--drupal-jsonapi/package.manifest.creator.sig
 maintainer_package_signature_file: templates/cms--market--drupal-jsonapi/package.manifest.maintainer.sig
-package_manifest_sha256: 751ab1d0670a1ae7342397d15b42231ffcedc481c1927c469eb31abc684f6c42
+package_manifest_sha256: b4e6e8fe16a62e75f00e49c9aa92e362960fd8204ff5efb9953127b488c7d2e9
 template_file: templates/cms--market--drupal-jsonapi/template.yaml
 signature_file: templates/cms--market--drupal-jsonapi/template.yaml.sig

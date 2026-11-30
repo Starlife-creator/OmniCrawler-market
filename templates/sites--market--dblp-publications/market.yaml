@@ -13,3 +13,4 @@ tags: ["DBLP", "论文", "学术", "API", "公开数据"]
 updated_at: '2026-11-30'
 template_file: templates/sites--market--dblp-publications/template.yaml
 signature_file: templates/sites--market--dblp-publications/template.yaml.sig
+package_manifest_sha256: dd7a37b5be7e47633a660a82296b6e01de2bafe955977da02205ad864d3c9b4b

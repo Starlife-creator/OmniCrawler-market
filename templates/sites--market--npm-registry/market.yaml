@@ -13,3 +13,4 @@ tags: ["npm", "Registry", "API", "依赖", "公开数据"]
 updated_at: '2026-11-30'
 template_file: templates/sites--market--npm-registry/template.yaml
 signature_file: templates/sites--market--npm-registry/template.yaml.sig
+package_manifest_sha256: e59f73643c22b2b64c142755d84a588f309fec03f1d715d7e9ab0166c030d5ca

@@ -13,3 +13,4 @@ tags: ["Open Library", "图书", "ISBN", "API", "公开数据"]
 updated_at: '2026-11-30'
 template_file: templates/sites--market--openlibrary-books/template.yaml
 signature_file: templates/sites--market--openlibrary-books/template.yaml.sig
+package_manifest_sha256: a9028ac4d47dc7c246a9249a5a70f1c0fe5cce88c8cbe67421c2d48f76d988eb

@@ -13,3 +13,4 @@ tags: ["IETF", "RFC", "标准", "API", "公开数据"]
 updated_at: '2026-11-30'
 template_file: templates/sites--market--ietf-datatracker/template.yaml
 signature_file: templates/sites--market--ietf-datatracker/template.yaml.sig
+package_manifest_sha256: c1e6a4e714b86e92a8984b42a25c1f9e009a1df51308c1c0e8f3a6833935e8f8

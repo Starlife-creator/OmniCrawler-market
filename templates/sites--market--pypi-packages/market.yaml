@@ -13,3 +13,4 @@ tags: ["PyPI", "Python", "API", "依赖", "公开数据"]
 updated_at: '2026-11-30'
 template_file: templates/sites--market--pypi-packages/template.yaml
 signature_file: templates/sites--market--pypi-packages/template.yaml.sig
+package_manifest_sha256: 34f5e5948876ac20747b12210bcfd6b71fcf04d0c9ffa92e2690f67b09dc7e46

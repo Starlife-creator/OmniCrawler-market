@@ -20,6 +20,6 @@ creator_identity_file: templates/sites--market--wikipedia-category/creator.ident
 package_manifest_file: templates/sites--market--wikipedia-category/package.manifest.json
 creator_package_signature_file: templates/sites--market--wikipedia-category/package.manifest.creator.sig
 maintainer_package_signature_file: templates/sites--market--wikipedia-category/package.manifest.maintainer.sig
-package_manifest_sha256: db41619d9a07167a9c954b0420c7bf8808d9cc4d686b99d0abea3e2b0196c3c4
+package_manifest_sha256: bd0cf3e972edeb643aee7a9474a62c4f1d4eab6eceb030d52827056c6e03cf00
 template_file: templates/sites--market--wikipedia-category/template.yaml
 signature_file: templates/sites--market--wikipedia-category/template.yaml.sig

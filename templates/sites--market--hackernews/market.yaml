@@ -13,3 +13,4 @@ tags: ["Hacker News", "API", "榜单", "公开数据"]
 updated_at: '2026-11-30'
 template_file: templates/sites--market--hackernews/template.yaml
 signature_file: templates/sites--market--hackernews/template.yaml.sig
+package_manifest_sha256: 1237ed26cb354f125d9aae617d47422681136f4a9bc1cebc1bc819e2c55094db

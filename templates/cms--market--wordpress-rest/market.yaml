@@ -20,6 +20,6 @@ creator_identity_file: templates/cms--market--wordpress-rest/creator.identity
 package_manifest_file: templates/cms--market--wordpress-rest/package.manifest.json
 creator_package_signature_file: templates/cms--market--wordpress-rest/package.manifest.creator.sig
 maintainer_package_signature_file: templates/cms--market--wordpress-rest/package.manifest.maintainer.sig
-package_manifest_sha256: 029e0e06d68f0aef31d723ca2d6ecb7669cdd11a41e92a0e646947164a0349a3
+package_manifest_sha256: 0b5f826ab5d9332a5d1344bf4a133c0e6d4ee9955e401ca102d6438086bec2a4
 template_file: templates/cms--market--wordpress-rest/template.yaml
 signature_file: templates/cms--market--wordpress-rest/template.yaml.sig

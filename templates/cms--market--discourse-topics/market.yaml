@@ -20,6 +20,6 @@ creator_identity_file: templates/cms--market--discourse-topics/creator.identity
 package_manifest_file: templates/cms--market--discourse-topics/package.manifest.json
 creator_package_signature_file: templates/cms--market--discourse-topics/package.manifest.creator.sig
 maintainer_package_signature_file: templates/cms--market--discourse-topics/package.manifest.maintainer.sig
-package_manifest_sha256: dcd907175974351bf6623b987c2acd77c46b30c66e3bd624e4062d63c2409970
+package_manifest_sha256: 1f454d7687b0867b0a3429bc17c007f65cc4895913c8cb4681c58c4657f2b88f
 template_file: templates/cms--market--discourse-topics/template.yaml
 signature_file: templates/cms--market--discourse-topics/template.yaml.sig

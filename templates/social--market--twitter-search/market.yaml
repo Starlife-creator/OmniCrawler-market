@@ -21,6 +21,6 @@ creator_identity_file: templates/social--market--twitter-search/creator.identity
 package_manifest_file: templates/social--market--twitter-search/package.manifest.json
 creator_package_signature_file: templates/social--market--twitter-search/package.manifest.creator.sig
 maintainer_package_signature_file: templates/social--market--twitter-search/package.manifest.maintainer.sig
-package_manifest_sha256: 4d9073027ce3b422f01e2eb28fad72a1d410f2172eb937801a09a49456b900d1
+package_manifest_sha256: f8d04a7b26640c8074cfa20e2038ba70cfe4a8289cf53c2837263b446989ed8f
 template_file: templates/social--market--twitter-search/template.yaml
 signature_file: templates/social--market--twitter-search/template.yaml.sig

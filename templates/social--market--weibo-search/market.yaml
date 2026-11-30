@@ -22,6 +22,6 @@ creator_identity_file: templates/social--market--weibo-search/creator.identity
 package_manifest_file: templates/social--market--weibo-search/package.manifest.json
 creator_package_signature_file: templates/social--market--weibo-search/package.manifest.creator.sig
 maintainer_package_signature_file: templates/social--market--weibo-search/package.manifest.maintainer.sig
-package_manifest_sha256: 3ae2ab23b04fa4dc47e5dc8fe92db13d5290505b6dca602b1f10f5ea36cadb42
+package_manifest_sha256: c46692bfd860b1f1ce6399dd3a47881c0d774e13347eab710f025dd0fbaba07e
 template_file: templates/social--market--weibo-search/template.yaml
 signature_file: templates/social--market--weibo-search/template.yaml.sig

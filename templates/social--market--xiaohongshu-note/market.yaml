@@ -23,6 +23,6 @@ creator_identity_file: templates/social--market--xiaohongshu-note/creator.identi
 package_manifest_file: templates/social--market--xiaohongshu-note/package.manifest.json
 creator_package_signature_file: templates/social--market--xiaohongshu-note/package.manifest.creator.sig
 maintainer_package_signature_file: templates/social--market--xiaohongshu-note/package.manifest.maintainer.sig
-package_manifest_sha256: 94fd2652510a28099b182b20a41f3e359863d2079366cc938834da3e7d1a86b0
+package_manifest_sha256: 054cb177cd7419b8efc6ba570b50b69b33fbd9a3380dfd4f313493860eac2b7f
 template_file: templates/social--market--xiaohongshu-note/template.yaml
 signature_file: templates/social--market--xiaohongshu-note/template.yaml.sig

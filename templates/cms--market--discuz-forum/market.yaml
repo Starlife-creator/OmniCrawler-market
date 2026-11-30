@@ -20,6 +20,6 @@ creator_identity_file: templates/cms--market--discuz-forum/creator.identity
 package_manifest_file: templates/cms--market--discuz-forum/package.manifest.json
 creator_package_signature_file: templates/cms--market--discuz-forum/package.manifest.creator.sig
 maintainer_package_signature_file: templates/cms--market--discuz-forum/package.manifest.maintainer.sig
-package_manifest_sha256: 3d7b25ecabd4677423a587e3e2e392b62069fef485d3e3986877ff941b14216b
+package_manifest_sha256: 05489f4b97705545baa72fc273f78fddfdf115961cd399c33707e0a7865ada4d
 template_file: templates/cms--market--discuz-forum/template.yaml
 signature_file: templates/cms--market--discuz-forum/template.yaml.sig

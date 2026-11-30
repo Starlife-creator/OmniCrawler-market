@@ -19,6 +19,6 @@ creator_identity_file: templates/cms--market--shopify-public/creator.identity
 package_manifest_file: templates/cms--market--shopify-public/package.manifest.json
 creator_package_signature_file: templates/cms--market--shopify-public/package.manifest.creator.sig
 maintainer_package_signature_file: templates/cms--market--shopify-public/package.manifest.maintainer.sig
-package_manifest_sha256: 93cc2a677ce60d44c1e62114b5f8035e5d3e3f467ad5e781034fb14e0306de64
+package_manifest_sha256: b67bf266cbef8a79f02120dda5543382a54b6052c03a1d19ffbfcd2daf4308e5
 template_file: templates/cms--market--shopify-public/template.yaml
 signature_file: templates/cms--market--shopify-public/template.yaml.sig
