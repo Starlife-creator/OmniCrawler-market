@@ -1,0 +1,92 @@
+template_version: 1
+template:
+  id: science/market/europepmc-literature
+  name: Europe PMC 文献检索
+  version: 1.0.0
+  category: science/literature
+  description: 通过 Europe PMC 官方 REST API 检索生物医学文献（标题、作者、期刊、年份、DOI、PMID、被引次数），用响应体里的 nextCursorMark 游标翻页
+  tags: [Europe PMC, 文献, 生物医学, REST, 游标分页, 开放获取]
+  capabilities: [rest, json, cursor-pagination, public-data]
+  domains: [www.ebi.ac.uk]
+  json_keys: [hitCount, nextCursorMark, resultList, result]
+  placeholders:
+    query: {label: 检索式（支持 AND/OR/字段前缀）, required: true, default: '"gene therapy" AND OPEN_ACCESS:Y'}
+    page_size: {label: 每页条数（最大 1000）, default: 100}
+    max_pages: {label: 最多翻几页, default: 10}
+  source_urls:
+    - https://europepmc.org/RestfulWebService
+    - https://europepmc.org/developers
+    - https://europepmc.org/docs/EBI_Europe_PMC_Web_Service_Reference.pdf
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  verified_at: '2026-12-04'
+  limitations: 只取文献元数据（lite 结果集），不下载全文；翻页依赖响应体里的 nextCursorMark（不是页码），到底时该字段缺失；检索式由用户提供，请自行遵守数据库使用条款。
+  license: Europe PMC 元数据按开放获取条款提供；文献内容版权归各自出版方
+project:
+  name: europepmc_literature
+  workspace: work/europepmc_literature
+source:
+  kind: rest
+  seeds:
+    - https://www.ebi.ac.uk/europepmc/webservices/rest/search
+  params:
+    query: '{{query}}'
+    format: json
+    resultType: lite
+    pageSize: '{{page_size}}'
+    cursorMark: '*'
+  pagination:
+    type: cursor
+    next_path: $.nextCursorMark
+    parameter: cursorMark
+crawl:
+  max_pages: '{{max_pages}}'
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 1.0
+  headers:
+    Accept: application/json
+extract:
+  mode: json
+  item_selector: resultList.result
+  fields:
+    id:
+      selector: id
+      type: jsonpath
+      required: true
+    source:
+      selector: source
+      type: jsonpath
+    title:
+      selector: title
+      type: jsonpath
+      required: true
+    authors:
+      selector: authorString
+      type: jsonpath
+    journal:
+      selector: journalTitle
+      type: jsonpath
+    year:
+      selector: pubYear
+      type: jsonpath
+      data_type: integer
+    doi:
+      selector: doi
+      type: jsonpath
+    pmid:
+      selector: pmid
+      type: jsonpath
+    cited_by:
+      selector: citedByCount
+      type: jsonpath
+      data_type: integer
+    open_access:
+      selector: isOpenAccess
+      type: jsonpath
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

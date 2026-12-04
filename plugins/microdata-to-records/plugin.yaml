@@ -1,0 +1,32 @@
+# 插件清单源（git-as-registry：目录结构即索引）
+#
+# 本文件是插件 microdata-to-records 在生态中的唯一元数据源。catalog.json
+# 由 tools/generate_catalog.py 从 plugins/*/plugin.yaml 聚合生成。
+#
+# 所有 *_file 路径均为相对于本仓库（生态目录根）的相对路径。
+
+id: microdata-to-records
+name: microdata-to-records
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: parsing
+summary: schema.org microdata（itemscope/itemprop）按规范解析成结构化记录，嵌套实体收成子对象
+description_file: plugins/microdata-to-records/listing.md
+plugin_file: plugins/microdata-to-records/plugin.py
+signature_file: plugins/microdata-to-records/plugin.py.sig
+signature_algorithm: ed25519
+creator_signature_file: plugins/microdata-to-records/creator.sig
+creator_identity_file: plugins/microdata-to-records/creator.identity
+permissions: []
+plugin_types: ["processor", "parser"]
+compatible_core: ">=0.7.0"
+license: MIT
+execution_mode: subprocess
+tags: ["processor", "parser", "microdata", "schema.org", "structured-data"]
+updated_at: "2026-12-04"
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/microdata-to-records
+files:
+  - plugin.py
+  - plugin.yaml
+  - creator.identity

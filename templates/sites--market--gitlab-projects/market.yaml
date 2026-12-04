@@ -1,0 +1,26 @@
+id: sites/market/gitlab-projects
+name: GitLab 公开项目
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: sites/development
+summary: 通过 GitLab 官方 REST API 采集公开项目（名称、命名空间、星标、Fork、最近活动、仓库地址），按响应头 Link 指示的下一页自动翻页
+description_file: templates/sites--market--gitlab-projects/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.15.0'
+license: GitLab API 条款；项目内容保留各自开源许可
+tags:
+- GitLab
+- 开源项目
+- REST
+- 分页
+- Link 头
+updated_at: '2026-12-04'
+creator_signature_file: templates/sites--market--gitlab-projects/creator.sig
+creator_identity_file: templates/sites--market--gitlab-projects/creator.identity
+package_manifest_file: templates/sites--market--gitlab-projects/package.manifest.json
+creator_package_signature_file: templates/sites--market--gitlab-projects/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--gitlab-projects/package.manifest.maintainer.sig
+package_manifest_sha256: ec65ee45a26c382b3b0b1a1fa2a4c35e0214664717dcd59ad230316af7c92834
+template_file: templates/sites--market--gitlab-projects/template.yaml
+signature_file: templates/sites--market--gitlab-projects/template.yaml.sig
