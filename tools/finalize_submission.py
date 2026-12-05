@@ -10,7 +10,6 @@ regenerates and signs the formal catalog.
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import re
@@ -29,7 +28,7 @@ if str(REGISTRY / "tools") not in sys.path:
 from catalog_lib.authors import assign_market_handle, load_authors
 from catalog_lib.build import generate
 from catalog_lib.cli import publish_check
-from catalog_lib.contract import compare_overlay_payload
+from catalog_lib.contract import compare_overlay_payload, read_plugin_contract
 from catalog_lib.identity import CreatorIdentity
 from catalog_lib.signing import sign_bytes, validate_maintainer_private_key
 from catalog_lib.transparency import (
@@ -61,18 +60,6 @@ def _semver_key(value: str) -> tuple[int, int, int, tuple[tuple[int, int | str],
             for part in prerelease.split(".")
         )
     return int(match.group(1)), int(match.group(2)), int(match.group(3)), pre_key
-
-
-def _literal_metadata(plugin: Path) -> dict[str, Any]:
-    tree = ast.parse(plugin.read_text(encoding="utf-8"), filename=str(plugin))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "PLUGIN_METADATA"
-            for target in node.targets
-        ):
-            value = ast.literal_eval(node.value)
-            return value if isinstance(value, dict) else {}
-    return {}
 
 
 def _public_pem(raw: bytes) -> bytes:
@@ -111,22 +98,7 @@ def _metadata(
     if not isinstance(market, dict):
         market = {}
     if kind == "plugin":
-        plugin_meta = _literal_metadata(source / "plugin.py")
-        yaml_meta = yaml.safe_load((source / "plugin.yaml").read_text(encoding="utf-8")) \
-            if (source / "plugin.yaml").is_file() else {}
-        if not isinstance(yaml_meta, dict):
-            yaml_meta = {}
-        payload_decl: dict[str, Any] = {
-            "permissions": list(plugin_meta.get("permissions") or yaml_meta.get("permissions") or []),
-            "domains": list(plugin_meta.get("domains") or yaml_meta.get("domains") or []),
-            "input_files": list(plugin_meta.get("input_files") or yaml_meta.get("input_files") or []),
-            "dependencies": list(plugin_meta.get("dependencies") or yaml_meta.get("dependencies") or []),
-            "required_capabilities": dict(
-                plugin_meta.get("required_capabilities")
-                or yaml_meta.get("required_capabilities")
-                or {}
-            ),
-        }
+        plugin_meta, yaml_meta, payload_decl = read_plugin_contract(source)
         metadata: dict[str, Any] = {
             "name": str(market.get("name") or plugin_meta.get("name") or manifest["package_id"]),
             # P2-10：category 是展示分类，不再回退取 plugin_types[0]（扩展点 ≠ 分类）；

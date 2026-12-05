@@ -12,6 +12,7 @@ from typing import Any
 
 from .authors import *
 from .common import *
+from .contract import compare_overlay_payload, read_plugin_contract
 from .listing import component_category, listing_summary, verify_listing_digest
 from .schema import *
 from .signing import *
@@ -230,6 +231,13 @@ def build_catalog(
         manifest = _load_yaml(manifest_path)
         entry = _entry_from_yaml(manifest, manifest_path)
         pid = str(entry["id"])
+        if manifest_path.name == "market.yaml" and entry.get("package_manifest_file"):
+            active_package = (registry / str(entry["package_manifest_file"])).resolve().parent
+            if not active_package.is_relative_to(registry.resolve()):
+                raise ValueError(f"插件 {pid} 的签名包路径越出市场目录")
+            _, _, declarations = read_plugin_contract(active_package)
+            if drift := compare_overlay_payload(manifest, declarations):
+                raise ValueError(f"插件 {pid} 的市场声明与当前签名包不一致: " + "; ".join(drift))
         # B02-015：重复插件 ID 静默后者覆盖 → fail-closed 显式报错（对齐模板 G7）
         if pid in seen_plugin_ids:
             raise ValueError(f"重复插件 ID（禁止静默覆盖）: {pid}（{manifest_path}）")

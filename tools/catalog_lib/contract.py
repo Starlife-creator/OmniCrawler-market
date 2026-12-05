@@ -9,11 +9,16 @@
 
 from __future__ import annotations
 
+import ast
+
 import hashlib
 import json
 import re
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 # --- P3-10 运行必需文件分类 ---------------------------------------------------
 NON_RUNTIME_DIR_PARTS = {"tests", "test", "docs", "examples", "example"}
@@ -83,6 +88,32 @@ def _capability_set(capabilities: Any) -> set[str]:
     if not isinstance(capabilities, dict):
         return set()
     return {str(name).strip() for name in capabilities if str(name).strip()}
+
+
+def _literal_metadata(plugin: Path) -> dict[str, Any]:
+    tree = ast.parse(plugin.read_text(encoding="utf-8"), filename=str(plugin))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "PLUGIN_METADATA"
+            for target in node.targets
+        ):
+            value = ast.literal_eval(node.value)
+            return value if isinstance(value, dict) else {}
+    return {}
+
+
+def read_plugin_contract(directory: Path) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Read the declarations from the selected package without importing its code."""
+    plugin = _literal_metadata(directory / "plugin.py")
+    manifest_path = directory / "plugin.yaml"
+    yaml_meta = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    manifest = yaml_meta if isinstance(yaml_meta, dict) else {}
+    fields = ("permissions", "domains", "input_files", "dependencies", "required_capabilities")
+    declarations = {name: plugin.get(name) or manifest.get(name) or [] for name in fields}
+    declarations["required_capabilities"] = dict(
+        plugin.get("required_capabilities") or manifest.get("required_capabilities") or {}
+    )
+    return plugin, manifest, declarations
 
 
 def compare_overlay_payload(overlay: dict[str, Any], payload: dict[str, Any]) -> list[str]:
