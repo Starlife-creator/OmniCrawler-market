@@ -235,6 +235,196 @@ ALLOWED_CAPABILITIES = {
     "surface.foreground.capabilities",
 }
 
+#: 宿主按 plugin_types 会发起的**固定**操作名（主仓真源镜像）。
+#:
+#: ★ 2026-12-05（B2-2）：实测 37 个已发布插件里 **26 个**声明的 plugin_types
+#:   对应的宿主操作名在 handle() 里**一个都不认** —— 而宿主此前对未知操作
+#:   **不判错**：插件回显操作名被当成功，processor 读 records 得空列表、
+#:   source 读 requests 得零种子。症状是「一条记录都没抽到」，像站点没数据。
+#:
+#:   本仓因**跨仓无法 import 主仓**而保留这份副本；两侧由
+#:   主仓 tests/unit/plugin/test_host_operation_map.py 的**双向相等**断言锁死
+#:   （任一侧漂移即红）。主仓真源是
+#:   omnicrawler.plugins.plugin_subprocess_adapter.HOST_OPERATION_BY_PLUGIN_TYPE，
+#:   而它自己又被 test_every_mapped_operation_is_actually_sent_by_an_adapter
+#:   锁在 adapter 的真实调用字面量上 —— 所以这条链上**没有手抄的第二份真源**。
+#:
+#: hook 展开成全部事件：宿主注册 hook 适配器时对每个事件各注册一次回调。
+#: 但断言只要求「至少认一个」—— 事件订阅是可选的，插件对不关心的事件返回
+#: {} 是合法行为（实测 tideprint-gate 就是这么写的）。
+HOST_OPERATION_BY_PLUGIN_TYPE: dict[str, tuple[str, ...]] = {
+    "source": ("source.seed",),
+    "fetcher": ("fetcher.fetch",),
+    "processor": ("processor.process",),
+    "parser": ("parser.process",),
+    "extractor": ("extractor.process",),
+    "auth_provider": ("auth.prepare",),
+    "transformer": ("transformer.transform",),
+    "exporter": ("exporter.export",),
+    "hook": (
+        "hook.before_run",
+        "hook.before_fetch",
+        "hook.after_fetch",
+        "hook.after_extract",
+        "hook.before_export",
+        "hook.after_export",
+        "hook.after_run",
+        "hook.on_error",
+        "hook.before_reprocess",
+        "hook.after_reprocess",
+    ),
+    "resource_provider": ("resource.inventory",),
+    "view": ("view.describe",),
+}
+
+
+# ---------------------------------------------------------------------------
+# B2-2：插件 handle() 必须认宿主会发的操作名（AST 静态断言）
+# ---------------------------------------------------------------------------
+#
+# 为什么放在 schema 层而不是只放投稿器：catalog 生成是**每一次**市场 CI 都会跑的
+# 一道（它读的是已发布目录），而投稿器只在有人投稿时跑。只放投稿器 ⇒ 已发布的
+# 24 个死插件会一直绿着。
+#
+# 判据（**至少认一个**，不是全部）：
+# - 对 plugin_types 里的每个类型，handle() 的可接受操作字面量集合必须包含
+#   HOST_OPERATION_BY_PLUGIN_TYPE[type] 里的**至少一个**操作名。
+#   hook 类型尤其如此：宿主对全部 10 个事件各注册一次回调，插件只订阅其中几个
+#   是**正常**的（对不关心的事件返回 {} 是合法行为）。
+# - 「可接受操作字面量」= handle() 第一个位置参数与字符串字面量的 ==/in/!=/not in
+#   比较里出现的值，加上 operation.startswith("<前缀>") 的前缀展开。
+#
+# ★ **空集合判红**：handle() 存在、声明了 subprocess 类型，却一个操作字面量都
+#   提不出来（纯动态分发）时判 error —— 提不出证据不等于没有缺口，静默放行会
+#   让这道门在最难查的插件上失效。
+
+
+def accepted_operations(source: str) -> tuple[set[str], set[str]] | None:
+    """AST 提取 handle() 可接受的操作字面量与 startswith 前缀。
+
+    返回 ``(字面量集合, 前缀集合)``；**没有顶层 handle()** 时返回 ``None``
+    （那是契约 1 / in_process 插件，不在本门裁决范围）。
+
+    ★ **跟随一层以上的委托**：实测 lumen-drift 的 ``handle()`` 只做
+    ``try: return _handle(operation, payload)``，真正的操作分支在模块级
+    ``_handle`` 里。只看 ``handle`` 本体会把它判成「提不出任何操作字面量」——
+    那是**假红**（它实际认 view.describe / resource.inventory）。
+    因此从 ``handle`` 出发，沿「调用模块级函数」可达的函数体一并提取，
+    用 visited 集合防环。
+
+    只做静态读取，**绝不执行插件代码**。
+    """
+    import ast
+
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+
+    module_functions: dict[str, ast.AST] = {}
+    handle = None
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            module_functions[node.name] = node
+            if node.name == "handle":
+                handle = node
+    if handle is None:
+        return None
+    names = [
+        arg.arg for arg in getattr(handle.args, "posonlyargs", [])
+    ] + [arg.arg for arg in handle.args.args]
+    if not names:
+        return set(), set()
+    operation = names[0]
+
+    def _is_ref(node: ast.AST) -> bool:
+        return isinstance(node, ast.Name) and node.id == operation
+
+    def _literals(node: ast.AST) -> set[str]:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return {node.value}
+        if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
+            found: set[str] = set()
+            for element in node.elts:
+                found |= _literals(element)
+            return found
+        return set()
+
+    literals: set[str] = set()
+    prefixes: set[str] = set()
+    pending = [handle]
+    visited: set[str] = {"handle"}
+    while pending:
+        current = pending.pop()
+        for node in ast.walk(current):
+            if isinstance(node, ast.Compare) and _is_ref(node.left):
+                for operator, right in zip(node.ops, node.comparators):
+                    values = _literals(right)
+                    if values and isinstance(operator, (ast.Eq, ast.In, ast.NotEq, ast.NotIn)):
+                        literals |= values
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "startswith"
+                and _is_ref(node.func.value)
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                prefixes.add(node.args[0].value)
+            # 跟随委托：``_handle(operation, payload)`` 这类同模块函数调用
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in module_functions
+                and node.func.id not in visited
+            ):
+                visited.add(node.func.id)
+                pending.append(module_functions[node.func.id])
+    return literals, prefixes
+
+
+def missing_host_operations(
+    source: str, plugin_types: list[str] | tuple[str, ...]
+) -> tuple[list[str], list[str]]:
+    """返回 (缺口描述列表, 提不出证据的类型列表)。
+
+    - 缺口：该类型对应的宿主操作名**一个都不认**。
+    - 无证据：handle() 存在但提不出任何操作字面量（纯动态分发），按 fail-closed 处理。
+
+    ``handle()`` 不存在时两者皆空（契约 1 / in_process 不归本门管）。
+    """
+    extracted = accepted_operations(source)
+    if extracted is None:
+        return [], []
+    literals, prefixes = extracted
+    # 只对本门**认得**的类型裁决：未知类型由既有的类型白名单门管，
+    # 本门既不能判它有缺口、也不能判它没缺口。
+    known = [
+        str(item) for item in plugin_types
+        if str(item).strip().casefold() in HOST_OPERATION_BY_PLUGIN_TYPE
+    ]
+    if not known:
+        return [], []
+    if not literals and not prefixes:
+        # handle() 存在却提不出任何操作字面量 ⇒ 无法证明它认宿主会发的操作名。
+        # ★ 只报**认得的**类型：把未知类型也算进「无证据」会让
+        #   「类型写错」与「分发是动态的」这两种无关的问题混成一条报错。
+        return [], known
+    gaps: list[str] = []
+    for plugin_type in known:
+        host_operations = HOST_OPERATION_BY_PLUGIN_TYPE[str(plugin_type).strip().casefold()]
+        if not any(
+            operation in literals
+            or any(operation.startswith(prefix) for prefix in prefixes)
+            for operation in host_operations
+        ):
+            gaps.append(
+                f"{plugin_type}（宿主发 {'/'.join(host_operations)}）"
+            )
+    return gaps, []
+
+
 def _load_yaml(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as fh:
         data = yaml.safe_load(fh)

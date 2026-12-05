@@ -12,6 +12,7 @@ from typing import Any
 
 from .authors import *
 from .common import *
+from .listing import component_category, listing_summary, verify_listing_digest
 from .schema import *
 from .signing import *
 from .tombstones import *
@@ -106,11 +107,37 @@ def _entry_from_component_recipe(recipe_path: Path) -> dict[str, Any]:
         # 声明总大小：让客户端在**下载前**展示"要拉多少"，而不是装到一半才发现
         "declared_total_bytes": sum(int(item.get("size") or 0) for item in artifacts),
     }
+    # ★ 两条签名轨在这里接上：摘要派生自 `listing.md`，所以「改了文案却没重签」
+    #   必须**当场失败**（拒绝生成 catalog），而不是悄悄发布出去。
+    verify_listing_digest(directory)
+
     listing = directory / "listing.md"
-    if listing.is_file():
-        entry["description_file"] = str(
-            listing.relative_to(_registry_root(recipe_path))
-        ).replace("\\", "/")
+    listing_text = listing.read_text(encoding="utf-8")
+    entry["description_file"] = str(
+        listing.relative_to(_registry_root(recipe_path))
+    ).replace("\\", "/")
+
+    # ★ 摘要派生在**产生数据的地方**修：页面此前只能用「协议 · 引擎」拼一句占位
+    #   文本，是因为 36 个组件条目全都没有 summary。派生必须是纯函数
+    #   （只读 listing.md 内容），任何时间源都会让 `--check` 每次漂移。
+    summary = listing_summary(listing_text)
+    if not summary:
+        raise ValueError(
+            f"组件 {component_id} 的 listing.md 派生不出摘要"
+            "（H1 之后没有正文段落）—— 拒绝生成空摘要条目"
+        )
+    entry["summary"] = summary
+
+    # ★ 分类派生自 recipe 路径的父目录（components/convert/roman → convert）。
+    #   此前完全没有 category，发现页只好拿 entry.engine 当分类，
+    #   于是分类下拉里出现 `component/generic`、`component/paddle` 这种伪分类。
+    category = component_category(entry["recipe_file"])
+    if not category:
+        raise ValueError(
+            f"组件 {component_id} 的 recipe 路径没有分类层: {entry['recipe_file']}"
+            "（应为 components/<分类>/<id>/recipe.json）"
+        )
+    entry["category"] = category
 
     # 签名轨：**与插件/模板用同一组契约键名**，不另造一套。
     # 早先这里只找 `recipe.json.sig`（单文件签名轨），而 `creator-sign`

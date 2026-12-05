@@ -138,7 +138,10 @@ def test_tag_filter_chips_derived_sorted_and_rendered_harmoniously() -> None:
     assert 'data-tag-chip="" data-tag-label="全部标签" aria-pressed="true">全部标签</button>' in list_html
     assert 'data-tag-chip="pdf" data-tag-label="pdf" aria-pressed="false">pdf<span class="tag-chip-num">2</span></button>' in list_html
     assert 'data-tag-chip="学术" data-tag-label="学术" aria-pressed="false">学术<span class="tag-chip-num">2</span></button>' in list_html
-    assert list_html.index('data-tag-chip="pdf"') < list_html.index('data-tag-chip="linux"')
+    # ★ 组件不再把 platforms / entry.engine 注入标签：平台与引擎都不该进标签聚合，
+    #   否则 36 个组件贡献的 linux/windows/macos/generic 会把真实标签全挤出前 20 位。
+    assert 'data-tag-chip="linux"' not in list_html
+    assert 'data-tag-chip="tesseract"' not in list_html
 
     # 打乱输入 plugins 顺序仍产出逐字节相同的列表页
     shuffled = _multi_entry_catalog(with_tags=True, hostile=False)
@@ -150,7 +153,8 @@ def test_tag_filter_chips_derived_sorted_and_rendered_harmoniously() -> None:
     assert len(data_tags_matches) == 4
     parsed_tags = [json.loads(html.unescape(raw)) for raw in data_tags_matches]
     assert ["pdf", "学术"] in parsed_tags
-    assert ["linux", "tesseract"] in parsed_tags
+    # 组件条目未声明 tags ⇒ 标签列表为空（而不是被平台/引擎污染）
+    assert [] in parsed_tags
     assert 'data-card-tag="pdf"' in list_html
 
     # 客户端脚本联动：胶囊切换、URL ?tag= 同步、重置按钮恢复全部标签

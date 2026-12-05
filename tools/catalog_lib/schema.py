@@ -4,12 +4,27 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 from typing import Any
 
 from .common import *
 from .core_version import SemVer, parse_compatible_core
+
+LOGGER = logging.getLogger(__name__)
+
+#: B2-2 宿主操作名覆盖缺口台账（**已发布**插件，warning 级）。
+#:
+#: 由 ``_entry_from_yaml`` 在扫描 ``plugins/<id>/`` 时追加，由
+#: ``catalog_lib.cli.check`` 在跑完 build_catalog 之后**整批**输出。
+#:
+#: ★ 必须是「整批」而不是 fail-fast：缺口清单本身就是可追踪的证据 ——
+#:   只报第一条会让读报告的人以为只有一个插件有问题（实测 20+ 个）。
+#:
+#: ★ 新投稿**不**走这张表：``validate_submission.gate4_host_operation_coverage``
+#:   直接 raise ValueError（error / fail-closed）。
+HOST_OPERATION_GAPS: list[str] = []
 
 
 def _validate_compatible_core(entry_id: str, declared: Any, source: Path) -> None:
@@ -187,6 +202,67 @@ def _entry_from_yaml(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
     contract_shape = entry.get("contract_shape")
     if contract_shape is not None and not isinstance(contract_shape, str):
         raise ValueError(f"插件 {plugin_id} 的 contract_shape 必须是字符串")
+    # B2-2：handle() 必须认宿主会发的操作名（否则宿主会静默得到零产出）。
+    # 只对契约 2 subprocess 插件裁决：in_process 走 register(registry)，不经过
+    # handle(operation, payload)，对它要求操作字面量是错的。
+    #
+    # ★ plugin_types 缺失时**不**在这里判：缺省值由主仓 loader 决定（按 source
+    #   注册并告警），市场侧无法替它决定「未声明等于什么」，编造一个缺省会判错
+    #   一批 manifest 漏字段但功能正常的插件。缺口清单里逐条标出这一类。
+    declared_types = entry.get("plugin_types") or []
+    if str(entry.get("execution_mode", "subprocess")) == "subprocess" and declared_types:
+        # ★★ 严重度分级（维护者 2026-12-05 裁定）：
+        #   - **已发布插件**（本函数由 build_catalog 调用，扫的是 plugins/<id>/）：
+        #     **warning**，且必须把**全部**缺口列成清单输出，不 fail-fast。
+        #     判据一个字没改 —— 修这 20+ 个缺口是**内容决策**（每个都要创作者重签
+        #     整包 + 重算 package_manifest_sha256 + 重签 catalog），不该由一道门禁
+        #     替维护者决定何时做，更不该因此阻塞市场仓其他工作。
+        #   - **新投稿**（validate_submission.gate4_host_operation_coverage）：
+        #     **error**，fail-closed。新插件不许再带这个缺口进来。
+        #
+        #   缺口全部可见（进 CI 输出与 job summary），不是静默放行；
+        #   新内容被更严格地拦住。见 tests/test_host_operation_coverage.py 的
+        #   test_published_path_downgrade_does_not_silence_new_submissions。
+        # ★ ``plugin_file`` 是**注册表根相对**路径（build.py 里用
+        #   ``_require_contained(registry, registry, rel)`` 解析），不是清单所在目录
+        #   相对 —— 用 ``source.parent / rel`` 拼会得到
+        #   ``plugins/<id>/plugins/<id>/plugin.py``（实测：永远不存在）。
+        #
+        #   注册表根**不能**用 ``source.parents[N]`` 推：清单在
+        #   ``<registry>/plugins/<id>/`` 时 ``parents[1]`` 是 ``<registry>/plugins``
+        #   而不是 ``<registry>``（实测拼出 ``plugins/plugins/<id>/…``）。
+        #   改用「向上找第一个含 catalog.json 或 plugins/ 的目录」—— 与
+        #   ``build._registry_root`` 同一思路。
+        resolved_source = source.resolve()
+        registry_root = resolved_source.parent
+        for candidate in (resolved_source.parent, *resolved_source.parents):
+            if (candidate / "catalog.json").is_file() or (candidate / "plugins").is_dir():
+                registry_root = candidate
+                break
+        plugin_file = registry_root / str(entry.get("plugin_file") or "")
+        # ★ plugin_file 解析不到时**不**在这里抛：build.py 已有「声明文件不存在」
+        #   的权威判据（`test_missing_declared_plugin_file_rejected` 锁着它的报错文案），
+        #   在 schema 层再抛一次会改变那条报错、并让 schema 单测（用合成相对路径）误红。
+        #   但**必须显式记账**而不是无声跳过：跳过会让这道门在「路径写错」时恒绿。
+        if not plugin_file.is_file():
+            LOGGER.warning(
+                "插件 %s 声明了 plugin_types=%s 但 plugin_file 解析不到（%s）——"
+                "宿主操作名覆盖检查**未执行**；build.py 的存在性判据会另行拒绝",
+                plugin_id, list(declared_types), plugin_file,
+            )
+            return entry
+        gaps, no_evidence = missing_host_operations(
+            plugin_file.read_text(encoding="utf-8"), list(declared_types)
+        )
+        if no_evidence:
+            HOST_OPERATION_GAPS.append(
+                f"{plugin_id}: 声明 {sorted(no_evidence)} 但 handle() 里提不出任何"
+                "可接受的操作字面量（纯动态分发）—— 无法证明它认宿主会发的操作名"
+            )
+        if gaps:
+            HOST_OPERATION_GAPS.append(
+                f"{plugin_id}: handle() 不认宿主会发的操作 {'; '.join(gaps)}"
+            )
     return entry
 
 def _entry_from_template_yaml(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:

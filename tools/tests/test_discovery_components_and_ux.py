@@ -83,9 +83,17 @@ def test_real_catalog_renders_component_across_index_list_and_detail() -> None:
     #   `tools/discovery/_pages.py` 的分类列表）。原断言「首页出现组件详情页文件名」
     #   因此失效。判据改成「首页给出组件分类入口」，这才是现在真正的可达路径；
     #   详情页本身的可达性由下面 pages["tesseract-chi-sim.html"] 那条继续守着。
-    assert "catalog.html?kind=component&amp;cat=component%2F" in index_html, (
-        "首页缺少组件分类入口"
-    )
+    # ★ 2026-12-05（B4-8）：分类改由 recipe 路径的父目录派生（components/ocr/… → ocr），
+    #   不再是 `component/<engine>` 这种伪分类。判据因此改成「入口存在且分类等于
+    #   catalog 里每个组件声明的 category」——钉住真分类，而不是钉死某个字符串。
+    component_categories = {str(c.get("category") or "") for c in (catalog.get("components") or [])}
+    assert component_categories, "组件条目必须带 category（由 recipe 路径父目录派生）"
+    for category in component_categories:
+        assert f"catalog.html?kind=component&amp;cat={category}" in index_html, (
+            f"首页缺少组件分类入口：{category}"
+        )
+    assert "component%2Fgeneric" not in index_html, "伪分类 component/generic 不得出现在首页"
+    assert "component%2Fpaddle" not in index_html, "伪分类 component/paddle 不得出现在首页"
 
     list_html = pages["catalog.html"]
     assert '<option value="component">仅组件</option>' in list_html

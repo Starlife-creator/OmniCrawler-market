@@ -85,6 +85,81 @@
 | `package_manifest_file` / `creator_package_signature_file` / `maintainer_package_signature_file` / `package_manifest_sha256` | string | 与插件相同的现代整包双签字段；模板不再使用较弱的旁路信任模型 |
 | `creator_fingerprint` | string (hex32) | 与插件条目**同一语义、同一取值来源**（`author_fingerprint`）；客户端对 `templates` 用同一套 `(id, creator_fingerprint)` 去重键 |
 
+## 组件条目字段（`components[]`）
+
+组件是**第三分支**（插件 / 模板 / 组件）。它与前两者的根本差别：**市场不托管组件字节**，
+条目里没有包文件、没有包哈希，只有「配方自身的摘要」与「上游构件清单」——
+客户端据此判断「我装的是不是审查过的那份声明」，再自己去上游拉构件并核 sha256。
+
+条目由 `tools/catalog_lib/build.py::_entry_from_component_recipe` 从
+`components/<分类>/<id>/recipe.json` **纯函数**派生（分类子目录与扁平的
+`components/<id>/` 都支持，用 `rglob` 扫描）。因此 `catalog.json` 的 `components[]`
+与配方字节是**强绑定**的：改配方任意字节 ⇒ `recipe_digest` 变 ⇒
+`tools/generate_catalog.py --check` 因「catalog.json 与源不一致」判红。
+（★ 2026-12-05：`validate.yml` 的 push / pull_request `paths` 已补 `components/**`；
+此前 `components-runnable.yml` 只跑「配方能跑」校验、**不跑** `--check`，
+所以配方与 catalog 不同步时 CI 不报告、发现页继续展示旧数据。）
+
+### 必填字段（36/36 条目实测全有）
+
+| 字段 | 类型 | 来源 | 说明 |
+|------|------|------|------|
+| `id` | string | `recipe.json` 所在**目录名**（不是 recipe 内的键） | 组件唯一 ID；重复 ID 生成器直接报错（禁止静默覆盖）。条目按 `id` 升序排列 |
+| `name` | string | `recipe.description`，缺失回落 `id` | 展示名。实测 36/36 均不等于 `id`（即全部来自 `description`） |
+| `version` | string | `recipe.version` | 组件版本（实测 36 条全为 `1.0.0`）。recipe 缺该键 ⇒ 生成失败 |
+| `publisher` | string | `creator.identity` 的 `username`/`name`；缺失或不可解析记 `unknown` | 发布者（实测 36 条全为 `starlife`） |
+| `kind` | string | `recipe.kind`，缺省 `wheel-pack` | 组件种类：`wheel-pack` / `data` / `native`。显式声明后客户端不必靠「有没有 `entry.runner`」推断类型（v1.0.14 曾把纯数据组件误当 Wheel-Pack 去 run）。实测 `wheel-pack` 35 + `data` 1 |
+| `recipe_file` | string | 生成器计算 | 配方相对 registry 根的路径（POSIX 分隔符）。层级不固定（分类子目录），故**不能**写死 `parents[N]` |
+| `recipe_digest` | string (hex64) | 生成器计算 | `sha256(json.dumps(recipe, sort_keys=True, ensure_ascii=False, separators=(",", ":")))`。**稳定排序后哈希**，与文件 mtime / git 时间无关 ⇒ `--check` 可复现。客户端据此核对「装的是不是审查过的那份声明」 |
+| `platforms` | array[string] | `recipe.platforms` | 支持平台。recipe 缺该键 ⇒ 生成失败 |
+| `architectures` | array[string] | `recipe.architectures` | 全局支持架构。recipe 缺该键 ⇒ 生成失败 |
+| `python_abi` | array[string] | `recipe.python_abi`，缺失记 `[]` | ABI 声明。重型 C 扩展与解释器版本强耦合，客户端据此在**下载前**就判断「这台机器装不了」。实测 35 条非空、1 条为空（纯数据组件） |
+| `provides` | array[string] | `recipe.provides`，缺失记 `[]` | 该组件**提供**哪些能力（点分名，如 `convert.locale` / `ocr.paddle`）。与插件的 `requires_components` 对上才能判断「装了没装」——两个字段语义不同、不可互换 |
+| `platform_architectures` | object | `recipe.platform_architectures`，缺失记 `{}` | 平台 × 架构的**细粒度**覆盖，表达「某平台只支持部分架构」（实测 paddlepaddle 的 macOS 轮子只有 arm64）。全局 `architectures` 表达不了这件事。实测 35 条为空对象 |
+| `entry` | object | `recipe.entry` | 入口声明。recipe 缺该键 ⇒ 生成失败。实测子键：`path` 36/36、`protocol` 36/36、`engine` 36/36、`runner` 35/36、`module` 35/36（`data` 类组件无 `runner`/`module`） |
+| `artifacts` | array[object] | `recipe.artifacts` | 上游构件清单，**至少一个**，逐条必须带 64 位 hex `sha256`（否则生成失败——没有 sha256 就无法校验来源）。每项：`source`（`remote` / `builtin`，缺省 `remote`）、`url`（`remote` 时）或 `builtin_path`（`builtin` 时，**没有 url**）、`sha256`、`size`。实测 335 个构件全部 `remote`，单条目 1～95 个 |
+| `declared_total_bytes` | int | `sum(artifact.size or 0)` | 声明总大小：让客户端在**下载前**展示「要拉多少」，而不是装到一半才发现 |
+
+### 可选字段（存在对应文件时才输出）
+
+| 字段 | 类型 | 出现条件 | 说明 |
+|------|------|------|------|
+| `description_file` | string | 同目录存在 `listing.md` | 功能说明相对路径。实测 36/36 全有 |
+| `package_manifest_file` | string | 同目录存在 `package.manifest.json` | 创作者签名的规范整包 manifest 路径。实测 36/36 全有 |
+| `creator_package_signature_file` | string | 同目录存在 `package.manifest.creator.sig` | 创作者对整包 manifest 的签名。实测 36/36 全有 |
+| `creator_identity_file` | string | 同目录存在 `creator.identity` | 创作者身份（`publisher` 的取值来源）。实测 36/36 全有 |
+| `creator_signature_file` | string | 同目录存在 `creator.sig` | 兼容轨：单文件创作者签名（旧版工具可能产出），存在就一并记录。实测 36/36 全有 |
+
+签名轨**与插件/模板用同一组契约键名**，不另造一套。组件条目**没有**
+`maintainer_package_signature_file` / `package_manifest_sha256` /
+`creator_fingerprint` / `signature_file` / `signature_algorithm` ——
+组件不走整包发布双签与 `(id, creator_fingerprint)` 去重键那一套
+（市场不托管字节，维护者背书落在 catalog 签名与组件能跑闸门上）。
+
+### 派生字段（★ B4-8 新增，判据见该任务）
+
+以下两个字段**当前 catalog 中 0/36 存在**，由 B4-8（组件卡片）引入。它们必须是
+**纯函数派生**（不得用 git 时间或文件 mtime，否则 `--check` 每次漂移），
+且必须**先**在本节登记契约，再由生成器实现：
+
+| 字段 | 类型 | 派生来源 | 说明 |
+|------|------|------|------|
+| `summary` | string | `listing.md` 的 H1 之后第一个非空段落 | 一句话功能摘要。**B4-8 派生，判据见该任务** |
+| `category` | string | `recipe_file` 的分类目录名（`components/convert/roman` → `convert`） | 市场业务分类，仅用于展示与检索。**B4-8 派生，判据见该任务**。当前发现页拿 `entry.engine` 当分类，会产生 `generic` / `paddle` 这类伪分类 |
+
+★ `updated_at` **刻意不给组件编造**：实测 36/36 无该字段，而 `--check` 要求可复现，
+用 mtime / git 时间必然漂移；要补就得重签全部 36 个组件包。
+
+### 与门禁的关系
+
+- `tools/generate_catalog.py --check`：`build_catalog` 重新派生 `components[]` 并与
+  磁盘 `catalog.json` 逐键比对（只排除顶层 `generated_at` / `publisher` 两个参数项），
+  **配方字节改动必然判红**。
+- `.github/workflows/components-runnable.yml`：只验「配方声明可从构件字节推导」+ 真实装配运行，
+  **不跑** `--check`。两者互补，不互相替代。
+- `tools/check_component_recipes.py`：配方自洽（平台 / 架构 / ABI / 依赖闭包 / 入口路径）
+  的静态校验，真源在主仓 `OmniCrawler/tools/gates/check_component_recipes.py`。
+
 ## 清单源（`plugins/<id>/market.yaml` overlay）
 
 现代正式条目每个插件一个 `market.yaml` overlay，是 `catalog.json` 条目的市场侧数据源；

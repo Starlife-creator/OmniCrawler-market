@@ -6,11 +6,20 @@ from __future__ import annotations
 import html
 import json
 import re
+import sys
 import urllib.parse
 from pathlib import Path
 
 from ._css import _CSS
 from ._js import _JS_DETAIL, _JS_LIST, _JS_THEME
+
+# 摘要/标题的派生判据**只有一个真源**（catalog_lib.listing）：生成 catalog 时用它
+# 从 listing.md 派生 summary，渲染层兜底时也用它取 H1。两处各写一份必然会漂。
+_TOOLS_DIR = Path(__file__).resolve().parents[1]
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+
+from catalog_lib.listing import listing_title  # noqa: E402
 
 # 站内到仓库文件的链接、站点地址回落值（CI 里由 GITHUB_REPOSITORY 覆盖）
 _FALLBACK_REPO = "Starlife-creator/OmniCrawler-market"
@@ -146,16 +155,15 @@ def _format_bytes(raw: object) -> str:
 
 
 def _component_category(entry: dict) -> str:
-    """提取组件分类（优先显式 category，否则取 entry.engine 或回落 component）。"""
+    """提取组件分类：**只认目录里显式派生的 `category`**，缺失即回落 `component`。
+
+    ★ 不再拿 `entry.engine` 当分类：engine 是配方声明（36 个组件里 34 个恒为
+    `generic`），拿它当分类会在类别下拉里造出 `component/generic`、
+    `component/paddle` 这种**伪分类**。真分类由 catalog 生成期从 recipe 路径的
+    父目录派生（`components/convert/roman` → `convert`），在**产生数据的地方**修。
+    """
     explicit = str(entry.get("category") or "").strip()
-    if explicit:
-        return explicit
-    entry_spec = entry.get("entry")
-    if isinstance(entry_spec, dict):
-        engine = str(entry_spec.get("engine") or "").strip()
-        if engine:
-            return f"component/{engine}"
-    return "component"
+    return explicit or "component"
 
 
 def _entry_category(entry: dict, kind: str) -> str:
@@ -165,15 +173,15 @@ def _entry_category(entry: dict, kind: str) -> str:
 
 
 def _entry_tags(entry: dict, kind: str) -> list[str]:
-    """提取单条目的可筛选标签列表（按条目内大小写折叠去重，保留首次展示名）。"""
+    """提取单条目的可筛选标签列表（按条目内大小写折叠去重，保留首次展示名）。
+
+    ★ 组件**不再**把 `platforms` 与 `entry.engine` 注入标签：36 个组件会贡献
+    `linux 36 / windows 36 / generic 34 / macos 27`，把真实标签全挤出前 20 位
+    （线上标签栏前四位全是平台名）。平台信息在卡片里本来就有独立胶囊，
+    引擎属配方声明、只在详情页「配方声明」面板出现 —— 两者都不该进标签聚合。
+    """
+    _ = kind  # 标签来源对三类条目一致；kind 只用于分类派生，不参与标签
     candidates: list[str] = [str(tag).strip() for tag in (entry.get("tags") or []) if str(tag).strip()]
-    if kind == "component":
-        candidates.extend(str(p).strip() for p in (entry.get("platforms") or []) if str(p).strip())
-        entry_spec = entry.get("entry")
-        if isinstance(entry_spec, dict):
-            engine = str(entry_spec.get("engine") or "").strip()
-            if engine:
-                candidates.append(engine)
     seen: set[str] = set()
     unique: list[str] = []
     for item in candidates:
@@ -524,6 +532,16 @@ def _shell(
 
 # ------------------------------------------------------------------------------ 列表卡片与胶囊栏
 
+#: 仓库根（`tools/discovery/_pages.py` → discovery → tools → 仓库根）。
+#: 列表页卡片摘要兜底要读 listing.md，判据与详情页同一来源。
+_REGISTRY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _default_listing_reader(path: str):
+    """按仓库相对路径取 listing.md（默认读取器；调用方可注入文本用于测试）。"""
+    return _REGISTRY_ROOT / str(path)
+
+
 def _tag_filter_bar(tag_stats: list[tuple[str, str, int]]) -> str:
     """渲染列表页可点击标签胶囊筛选栏（含「全部标签」重置胶囊与卡片外标签兜底位）。"""
     chips = [
@@ -548,7 +566,14 @@ def _tag_filter_bar(tag_stats: list[tuple[str, str, int]]) -> str:
     )
 
 
-def _card(entry: dict, *, kind: str, official: set[str], order: int) -> str:
+def _card(
+    entry: dict,
+    *,
+    kind: str,
+    official: set[str],
+    order: int,
+    listing_markdown: str | None = None,
+) -> str:
     id_ = str(entry.get("id") or "")
     name = str(entry.get("name") or id_)
     version = str(entry.get("version") or "")
@@ -568,15 +593,23 @@ def _card(entry: dict, *, kind: str, official: set[str], order: int) -> str:
         architectures = [str(a) for a in (entry.get("architectures") or [])]
         entry_spec = entry.get("entry") if isinstance(entry.get("entry"), dict) else {}
         engine = str(entry_spec.get("engine") or "")
-        protocol = str(entry_spec.get("protocol") or "")
         size_text = _format_bytes(entry.get("declared_total_bytes"))
+        # ★ 摘要不再拿协议/引擎拼占位句：catalog 生成期已从 listing.md 派生 summary。
+        #   这里只兜底到 listing.md 的 H1 —— 宁可退到标题，也不把配方声明当文案。
+        #   协议与引擎属配方声明，只保留在详情页「配方声明」面板。
         if not summary:
-            summary = f"组件配方声明（引擎 {engine or '—'} · 协议 {protocol or '—'}），构件字节由客户端按 SHA-256 从上游拉取。"
+            summary = listing_title(listing_markdown or "")
+        # ★ 引擎只在 OCR 域显示：36 个组件里 31 个的 engine 恒为 `generic`，
+        #   展示它等于给每张卡片加一个恒同的无信息字段。
+        provides = [str(item) for item in (entry.get("provides") or [])]
+        is_ocr = any(item.startswith("ocr.") for item in provides)
         meta_bits = [
             f'<span class="k">{_esc(category or "—")}</span>',
             f'<span class="k">下载量 {_esc(size_text or "—")}</span>',
             f'<span class="k">{_esc(license_ or "上游许可")}</span>',
         ]
+        if is_ocr and engine:
+            meta_bits.append(f'<span class="k">引擎 {_esc(engine)}</span>')
         if updated:
             meta_bits.append(f'<span class="k">更新 {_esc(updated)}</span>')
         chip_html = " ".join(
@@ -584,7 +617,7 @@ def _card(entry: dict, *, kind: str, official: set[str], order: int) -> str:
             for part in (
                 _tag_buttons(platforms),
                 _chips(architectures, "chip", "arch"),
-                _chips([x for x in (engine, protocol) if x], "chip", "type"),
+                _chips([engine] if (is_ocr and engine) else [], "chip", "type"),
                 _tag_buttons(tags),
             )
             if part
@@ -592,7 +625,7 @@ def _card(entry: dict, *, kind: str, official: set[str], order: int) -> str:
         risk_badge = '<span class="b b-risk b-risk-low">纯数据配方</span>'
         search_attr = _search_blob(
             id_, name, summary, str(entry.get("publisher") or ""),
-            category, tags, platforms, architectures, engine, protocol, "component", "组件", "recipe",
+            category, tags, platforms, architectures, engine, "component", "组件", "recipe",
         )
     else:
         risk_level, risk_label = _permission_risk(entry)
@@ -805,7 +838,9 @@ def _list_page(
     logo: str,
     web_assets: Path | None,
     site_root_url: str,
+    listing_reader=None,
 ) -> str:
+    reader = listing_reader or _default_listing_reader
     plugins = sorted(catalog.get("plugins") or [], key=lambda e: str(e.get("id")))
     templates = sorted(catalog.get("templates") or [], key=lambda e: str(e.get("id")))
     components = sorted(catalog.get("components") or [], key=lambda e: str(e.get("id")))
@@ -826,8 +861,24 @@ def _list_page(
         _card(entry, kind="template", official=official, order=len(plugins) + index)
         for index, entry in enumerate(templates)
     )
+    def _listing_for(entry: dict) -> str | None:
+        """组件卡片摘要兜底要用的 listing.md 文本（无声明/读不到即 None）。"""
+        rel = str(entry.get("description_file") or "")
+        if not rel:
+            return None
+        source = reader(rel)
+        if isinstance(source, Path):
+            return source.read_text(encoding="utf-8") if source.is_file() else None
+        return source  # 直接喂入文本（测试 / 其他来源）
+
     component_cards = "".join(
-        _card(entry, kind="component", official=official, order=len(plugins) + len(templates) + index)
+        _card(
+            entry,
+            kind="component",
+            official=official,
+            order=len(plugins) + len(templates) + index,
+            listing_markdown=_listing_for(entry),
+        )
         for index, entry in enumerate(components)
     )
 
@@ -1026,8 +1077,10 @@ def _detail_page(
         platforms = [str(p) for p in (entry.get("platforms") or [])]
         architectures = [str(a) for a in (entry.get("architectures") or [])]
         size_text = _format_bytes(entry.get("declared_total_bytes"))
+        # 与列表卡片同一判据：摘要兜底到 listing.md 的 H1，而不是拿协议/引擎或
+        # 托管边界标语当文案（托管边界在徽章里已经单独给出）。
         if not summary:
-            summary = f"{name}（{_COMPONENT_BADGE_TEXT}）"
+            summary = listing_title(listing_markdown or "") or name
         install_panel, middle_panel, comp_trust_rows = _component_sections(
             entry, repo=repo, doc_path=doc_path
         )

@@ -35,6 +35,12 @@ on:
       - "signing_transparency.jsonl"
       - "submissions/**"
       - ".github/**"
+      # ★ 2026-12-05：components/** 原先**不在触发面**里，而 components-runnable.yml
+      #   只跑「配方能跑」校验、**不跑 generate_catalog --check** ⇒ 改了配方后
+      #   catalog.json 可以与配方不同步而 CI 一声不吭，发现页继续展示旧数据。
+      #   组件条目由 build_catalog 从 components/<分类>/<id>/recipe.json 派生
+      #   （recipe_digest 等），属 validate-catalog 的校验输入，必须纳入触发面。
+      - "components/**"
   pull_request:
     paths:
       - "plugins/**"
@@ -47,6 +53,9 @@ on:
       - "signing_transparency.jsonl"
       - "submissions/**"
       - ".github/**"
+      # ★ 2026-12-05：与 push 侧同因（见上）。两处必须同时补 —— 只补一侧时
+      #   PR 侧仍拿不到 validate-catalog，required check 永远等不到结果。
+      - "components/**"
 
 jobs:
   validate-catalog:

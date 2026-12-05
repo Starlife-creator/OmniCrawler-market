@@ -50,6 +50,53 @@ CLI 的模板投稿必须显式加入 `--accept-dco`；不想创建 PR 时使用
 - 市场 overlay 和签名目录切换到通过复核的新版本；旧版仍由 Git 历史和版本目录保留；
 - 降级、同版本覆盖、换密钥接管均会被发布工具拒绝。
 
+## 改展示文案：只改 `market.yaml`，不要改 `plugin.py`
+
+`market.yaml` 是**市场侧 overlay**，**不在** `package.manifest.json` 的 `files` 清单里
+（实测 `document-workbench` 与 `academic-paper-downloader` 的签名清单均未声明它）。
+因此它是展示文案的**唯一真源**：
+
+- `tools/finalize_submission.py:136` 的取值优先级是 `market.yaml.summary` → `plugin.py.description`；
+  overlay 优先，且免签。
+- `plugin.py` 里的 `description` 只做**技术兜底**，不承载营销文案。
+
+### 为什么这条值得单独写一节
+
+两条路的成本差不是「麻烦一点」，而是**装得上 / 装不上**：
+
+| 改动 | 必须做的步骤 | 漏一步的后果 |
+| --- | --- | --- |
+| 改 `plugin.py`（含 `description`） | ① 创作者重签整包 ② 重算 `package_manifest_sha256` ③ 重签 `catalog.json` | **安装被拒** |
+| 改 `market.yaml`（`summary` / `tags` / `category`） | ③ 重签 `catalog.json` | 仅元数据不同步 |
+
+提交 `9b81c84` 就是踩了这个坑：重签了 `package.manifest.json`，但忘了同步
+`market.yaml` 里的 `package_manifest_sha256`，客户端在 `market_client.py:515` 直接
+`raise PermissionError("市场包 manifest 哈希与 catalog 不一致")`。
+而 `generate_catalog.py --check` **不校验这一项**（它比的是 manifest 内 `files` 与磁盘文件
+集合），所以本地门禁全绿，问题只在用户安装时爆发。
+
+**结论**：要改插件在市场上显示的一句话、一个标签，就改 `market.yaml`；
+只有确实要改运行时行为或签名载荷时，才去碰 `plugin.py` 并走完整三步。
+
+### 附带陷阱：`plugins/<id>/` 根目录可能是**冻结的历史签名包**
+
+部分插件的 `plugins/<id>/` 根目录仍留着一份**旧的、已签名的**版本载荷，而线上内容在
+`versions/<当前版本>/`。例如 `plugins/academic-paper-downloader/` 根目录同时有：
+
+- `package.manifest.json`（版本 `0.3.0`，带创作者与维护者整包签名）；
+- `plugin.yaml`（版本 `0.6.4`）、`plugin.py`、`listing.md`（描述 0.3.0 时代的三层降级 /
+  Layer 3 机构代理 / 浏览器兜底，而 0.9.0 已全部移除）。
+
+`catalog.json` 实际指向 `versions/0.9.0/listing.md`，**线上没有错**；但根目录这些文件
+看着像「当前文案」，改错文件就会发出过期内容。
+
+**这些字节不能随手删或改**：`listing.md`、`plugin.py`、`plugin.yaml` 都列在根目录那份
+`0.3.0` 签名 manifest 的 `files` 清单里。删除或改写会让该签名包的文件集合 / 哈希与清单
+不再一致。要动它需要维护者决定（重签或整体退役），不是文案改动的一部分。
+
+判断口径：**看 `catalog.json` 里该条目的 `description_file` / `plugin_file` /
+`package_manifest_file` 指向哪里**，那里才是要改的文件。
+
 ## 插件审核要求
 
 - `PLUGIN_METADATA` 必须是可由 AST 字面量读取的映射；

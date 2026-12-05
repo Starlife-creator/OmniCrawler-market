@@ -45,6 +45,9 @@ def check(
     """
     try:
         # P3-2：--check 复用磁盘既有序列号，使一致性比对纳入 sequence 而不误报。
+        # ★ B2-2：先清空缺口台账 —— check() 会被反复调用（本地循环、测试），
+        #   不清空会让上一轮的缺口混进这一轮，报告里出现重复条目。
+        HOST_OPERATION_GAPS.clear()
         catalog = build_catalog(registry, sequence=_existing_catalog_sequence(registry))
         _check_consistency(registry, catalog)
         gate4_warnings = _check_version_rules(
@@ -54,6 +57,11 @@ def check(
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"FAIL registry: {exc}")
         return 1
+    # B2-2：宿主操作名覆盖缺口（**已发布**插件，warning 级）—— 整批输出，不 fail-fast。
+    # 判据与新投稿路径（error）**同一个函数** missing_host_operations，只是严重度分级；
+    # 见 schema.HOST_OPERATION_GAPS 的说明。
+    for gap in HOST_OPERATION_GAPS:
+        print(f"  ! 宿主操作名缺口: {gap}")
     for warning in gate4_warnings:
         print(f"  ! {warning}")
     for warning in warnings:

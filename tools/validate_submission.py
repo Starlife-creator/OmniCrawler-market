@@ -275,6 +275,172 @@ def gate3_dependencies_consistency(root: Path, metadata: dict[str, Any], source:
             )
 
 
+#: 宿主按 plugin_types 会发起的**固定**操作名（主仓真源镜像，与
+#: catalog_lib.common.HOST_OPERATION_BY_PLUGIN_TYPE 同集合；投稿器保持自包含
+#: 不 import 市场库，由 check_plugin_schema_policy.py 锁双侧相等）。
+#:
+#: hook 展开成全部事件，但断言只要求「至少认一个」—— 事件订阅是可选的。
+HOST_OPERATION_BY_PLUGIN_TYPE: dict[str, tuple[str, ...]] = {
+    "source": ("source.seed",),
+    "fetcher": ("fetcher.fetch",),
+    "processor": ("processor.process",),
+    "parser": ("parser.process",),
+    "extractor": ("extractor.process",),
+    "auth_provider": ("auth.prepare",),
+    "transformer": ("transformer.transform",),
+    "exporter": ("exporter.export",),
+    "hook": (
+        "hook.before_run",
+        "hook.before_fetch",
+        "hook.after_fetch",
+        "hook.after_extract",
+        "hook.before_export",
+        "hook.after_export",
+        "hook.after_run",
+        "hook.on_error",
+        "hook.before_reprocess",
+        "hook.after_reprocess",
+    ),
+    "resource_provider": ("resource.inventory",),
+    "view": ("view.describe",),
+}
+
+
+def _accepted_operations(source: str) -> tuple[set[str], set[str]] | None:
+    """AST 提取 handle() 可接受的操作字面量与 startswith 前缀。
+
+    没有顶层 handle() 时返回 None（契约 1 / in_process 不在本门裁决范围）。
+
+    ★ **跟随一层以上的委托**：实测 lumen-drift 的 handle() 只做
+    ``try: return _handle(operation, payload)``，真正的操作分支在模块级
+    ``_handle`` 里。只看 handle 本体会把它判成「提不出任何操作字面量」——
+    那是**假红**（它实际认 view.describe / resource.inventory）。
+
+    只做静态读取，**绝不执行插件代码**。
+    """
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+
+    module_functions: dict[str, ast.AST] = {}
+    handle = None
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            module_functions[node.name] = node
+            if node.name == "handle":
+                handle = node
+    if handle is None:
+        return None
+    names = [
+        arg.arg for arg in getattr(handle.args, "posonlyargs", [])
+    ] + [arg.arg for arg in handle.args.args]
+    if not names:
+        return set(), set()
+    operation = names[0]
+
+    def _is_ref(node: ast.AST) -> bool:
+        return isinstance(node, ast.Name) and node.id == operation
+
+    def _literals(node: ast.AST) -> set[str]:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return {node.value}
+        if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
+            found: set[str] = set()
+            for element in node.elts:
+                found |= _literals(element)
+            return found
+        return set()
+
+    literals: set[str] = set()
+    prefixes: set[str] = set()
+    pending = [handle]
+    visited: set[str] = {"handle"}
+    while pending:
+        current = pending.pop()
+        for node in ast.walk(current):
+            if isinstance(node, ast.Compare) and _is_ref(node.left):
+                for operator, right in zip(node.ops, node.comparators):
+                    values = _literals(right)
+                    if values and isinstance(operator, (ast.Eq, ast.In, ast.NotEq, ast.NotIn)):
+                        literals |= values
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "startswith"
+                and _is_ref(node.func.value)
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                prefixes.add(node.args[0].value)
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in module_functions
+                and node.func.id not in visited
+            ):
+                visited.add(node.func.id)
+                pending.append(module_functions[node.func.id])
+    return literals, prefixes
+
+
+def gate4_host_operation_coverage(root: Path, metadata: dict[str, Any], source: str) -> None:
+    """门 4（B2-2）：handle() 必须认宿主按 plugin_types 会发的操作名。
+
+    宿主此前对未知操作**不判错**：插件回显操作名被当成功，processor 读
+    ``records`` 得空列表、source 读 ``requests`` 得零种子 —— 症状是
+    「一条记录都没抽到」，看起来像站点没数据，而根因是接线断了。
+
+    判据是**至少认一个**（不是全部）：hook 类型宿主对 10 个事件各注册一次回调，
+    插件只订阅其中几个是正常的。
+
+    **空集合判红**：handle() 存在却提不出任何操作字面量（纯动态分发）时拒绝 ——
+    提不出证据不等于没有缺口。
+    """
+    if str(metadata.get("execution_mode", "subprocess") or "subprocess") != "subprocess":
+        return  # in_process 走 register(registry)，不经过 handle()
+    declared = metadata.get("plugin_types")
+    if not declared:
+        # ★ 未声明时**不**在这里判：缺省值由主仓 loader 决定，市场侧无法替它
+        #   决定「未声明等于什么」，编造一个缺省会判错一批 manifest 漏字段
+        #   但功能正常的插件。
+        return
+    extracted = _accepted_operations(source)
+    if extracted is None:
+        return  # 无顶层 handle()：不是契约 2 入口，不归本门管
+    literals, prefixes = extracted
+    # 只对本门**认得**的类型裁决：未知类型由既有的类型白名单门管。
+    normalized = [
+        str(item).strip().casefold()
+        for item in declared
+        if str(item).strip().casefold() in HOST_OPERATION_BY_PLUGIN_TYPE
+    ]
+    if not normalized:
+        return
+    if not literals and not prefixes:
+        raise ValueError(
+            f"{root}: 声明 plugin_types={sorted(normalized)} 但 handle() 里提不出任何"
+            "可接受的操作字面量（纯动态分发）—— 无法证明它认宿主会发的操作名，"
+            "按 fail-closed 拒绝（门 4）"
+        )
+    gaps: list[str] = []
+    for plugin_type in normalized:
+        host_operations = HOST_OPERATION_BY_PLUGIN_TYPE[plugin_type]
+        if not any(
+            operation in literals
+            or any(operation.startswith(prefix) for prefix in prefixes)
+            for operation in host_operations
+        ):
+            gaps.append(f"{plugin_type}（宿主发 {'/'.join(host_operations)}）")
+    if gaps:
+        raise ValueError(
+            f"{root}: handle() 不认宿主会发的操作: {gaps}（门 4）。"
+            "宿主按 plugin_types 发起这些操作，而 handle() 没有对应分支 ——"
+            "宿主会静默得到零产出。请让 handle() 认这些操作名，或修正 plugin_types"
+        )
+
+
 def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:
     source = (root / "plugin.py").read_text(encoding="utf-8")
     try:
@@ -359,6 +525,8 @@ def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:
     # 在投稿 CI 即 fail-closed 阻断，不等安装/加载关口。
     gate1_declaration_consistency(root, metadata, source)
     gate3_dependencies_consistency(root, metadata, source)
+    # B2-2 门 4：handle() 必须认宿主按 plugin_types 会发的操作名。
+    gate4_host_operation_coverage(root, metadata, source)
 
 
 def _validate_template_payload(root: Path, package_id: str, version: str) -> None:

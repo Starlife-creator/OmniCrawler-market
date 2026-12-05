@@ -12,11 +12,15 @@ from catalog_lib import paths as market_paths
 from catalog_lib.common import (
     ALLOWED_CAPABILITIES,
     ALLOWED_PLUGIN_PERMISSIONS,
+    HOST_OPERATION_BY_PLUGIN_TYPE,
     LICENSE_ALLOWLIST,
     OFFICIAL_PLUGIN_TYPES,
 )
 from validate_submission import (
     ALLOWED_CAPABILITIES as SUBMISSION_CAPABILITIES,
+)
+from validate_submission import (
+    HOST_OPERATION_BY_PLUGIN_TYPE as SUBMISSION_HOST_OPERATIONS,
 )
 from validate_submission import (
     ALLOWED_PLUGIN_PERMISSIONS as SUBMISSION_PERMISSIONS,
@@ -65,6 +69,23 @@ def main() -> int:
         name for name, market, submission in REGEX_PAIRS
         if market.pattern != submission.pattern
     ]
+    # B2-2：宿主操作名清单两侧必须**逐项相等**（不是包含、不是交集）。
+    # 这张表决定「插件声明了 X 类型就必须认某个操作名」，两侧漂移意味着
+    # 「投稿器放行的插件在 catalog 生成时被拒」或反之 —— 症状都不指向根因。
+    #
+    # ★ **空集合判红**：任一侧为空都会让下面的差集断言恒真（两侧都空 ⇒ 相等）。
+    host_op_keys = set(HOST_OPERATION_BY_PLUGIN_TYPE)
+    submission_op_keys = set(SUBMISSION_HOST_OPERATIONS)
+    drift_host_op_keys = host_op_keys ^ submission_op_keys
+    drift_host_op_values = sorted(
+        name for name in host_op_keys & submission_op_keys
+        if set(HOST_OPERATION_BY_PLUGIN_TYPE[name]) != set(SUBMISSION_HOST_OPERATIONS[name])
+    )
+    if not host_op_keys or not submission_op_keys:
+        raise SystemExit(
+            "宿主操作名清单有一侧为空 —— 空集合会让双侧相等断言恒真，必须判红。"
+            f"catalog={len(host_op_keys)}, submission={len(submission_op_keys)}"
+        )
     if (
         missing_types
         or missing_catalog
@@ -73,6 +94,8 @@ def main() -> int:
         or drift_capabilities
         or drift_licenses
         or drift_regexes
+        or drift_host_op_keys
+        or drift_host_op_values
     ):
         raise SystemExit(
             "插件 schema 策略不一致: "
@@ -81,11 +104,13 @@ def main() -> int:
             f"permissions_drift={sorted(drift_permissions)}, "
             f"capabilities_drift={sorted(drift_capabilities)}, "
             f"license_drift={sorted(drift_licenses)}, "
-            f"regex_drift={sorted(drift_regexes)}"
+            f"regex_drift={sorted(drift_regexes)}, "
+            f"host_operation_keys_drift={sorted(drift_host_op_keys)}, "
+            f"host_operation_values_drift={drift_host_op_values}"
         )
     print(
-        "OK schema policy: types/permissions, capabilities, license allowlist "
-        "and ID/domain regexes aligned"
+        "OK schema policy: types/permissions, capabilities, license allowlist, "
+        "host operation map and ID/domain regexes aligned"
     )
     return 0
 
