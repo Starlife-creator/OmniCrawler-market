@@ -1,0 +1,16 @@
+id: field-alias
+name: field-alias
+version: 1.1.0
+category: utility
+summary: 按别名表把同义列合并成一列，冲突逐行如实回报；零权限、纯函数。
+plugin_types: [transformer]
+permissions: []
+compatible_core: ">=0.12.0"
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: [transformer, schema, field-mapping, data-cleaning]

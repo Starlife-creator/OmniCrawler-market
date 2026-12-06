@@ -1,0 +1,34 @@
+[
+  {
+    "doi": "10.5555/omnicrawler.fixture.a",
+    "title": "Synthetic Tidal Atlas",
+    "type": "journal-article",
+    "authors": [
+      {
+        "given": "Aster",
+        "family": "Example"
+      },
+      {
+        "name": "Example Survey Group"
+      }
+    ],
+    "publisher": "Fixture Press",
+    "published": [
+      2024,
+      4,
+      16
+    ],
+    "url": "https://doi.org/10.5555/omnicrawler.fixture.a",
+    "license": "https://rights.example.invalid/accepted"
+  },
+  {
+    "doi": "10.5555/omnicrawler.fixture.b",
+    "title": "Synthetic River Catalogue",
+    "type": "dataset",
+    "publisher": "Example Data Press",
+    "published": [
+      2023
+    ],
+    "url": "https://doi.org/10.5555/omnicrawler.fixture.b"
+  }
+]

@@ -1,0 +1,35 @@
+template_version: 1
+template:
+  id: sites/market/hackernews
+  name: Hacker News 榜单 ID
+  version: 1.1.0
+  category: sites/tech
+  description: 读取 Hacker News 热门、最新或最佳榜单，一行一个整型条目 ID；不请求条目详情。
+  tags: [Hacker News, API, 榜单, 公开数据]
+  capabilities: [rest, json, public-data]
+  domains: [hacker-news.firebaseio.com]
+  placeholders:
+    story_type:
+      label: 榜单类型
+      type: string
+      default: topstories
+      enum: [topstories, newstories, beststories]
+  source_urls: [https://github.com/HackerNews/API]
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  verified_at: '2026-12-06'  # Offline synthetic fixture, not a live service check.
+  min_core_version: 1.3.0
+  license: OmniCrawler-MIT；API 使用遵循 Hacker News 官方文档，内容权利归各自权利人。
+  limitations: 只读一个榜单数组，不访问 item 详情，不获取标题、作者、分数、评论数或评论正文，不做历史翻页。
+project: {name: hackernews, workspace: work/hackernews}
+source:
+  kind: rest
+  seeds: ['https://hacker-news.firebaseio.com/v0/{{story_type}}.json']
+crawl: {max_pages: 1, concurrency: 1}
+http: {respect_robots: true, delay_seconds: 2.0, headers: {Accept: application/json}}
+extract:
+  mode: json
+  item_path: '$[*]'
+  fields:
+    id: {path: '$'}
+outputs: {jsonl: true, csv: true, xlsx: true, parquet: false}

@@ -1,0 +1,69 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message": {
+    "total-results": 2,
+    "items": [
+      {
+        "DOI": "10.5555/omnicrawler.fixture.a",
+        "title": [
+          "Synthetic Tidal Atlas",
+          "Alternate fixture title"
+        ],
+        "container-title": [
+          "Synthetic Journal"
+        ],
+        "type": "journal-article",
+        "author": [
+          {
+            "given": "Aster",
+            "family": "Example"
+          },
+          {
+            "name": "Example Survey Group"
+          }
+        ],
+        "publisher": "Fixture Press",
+        "published": {
+          "date-parts": [
+            [
+              2024,
+              4,
+              16
+            ]
+          ]
+        },
+        "URL": "https://doi.org/10.5555/omnicrawler.fixture.a",
+        "license": [
+          {
+            "URL": "https://rights.example.invalid/accepted",
+            "content-version": "am"
+          },
+          {
+            "URL": "https://rights.example.invalid/published",
+            "content-version": "vor"
+          }
+        ]
+      },
+      {
+        "DOI": "10.5555/omnicrawler.fixture.b",
+        "title": [
+          "Synthetic River Catalogue"
+        ],
+        "container-title": [
+          "Synthetic Collection"
+        ],
+        "type": "dataset",
+        "publisher": "Example Data Press",
+        "published-online": {
+          "date-parts": [
+            [
+              2023
+            ]
+          ]
+        },
+        "URL": "https://doi.org/10.5555/omnicrawler.fixture.b"
+      }
+    ]
+  }
+}

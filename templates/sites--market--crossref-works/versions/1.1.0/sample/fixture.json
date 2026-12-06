@@ -1,0 +1,7 @@
+{
+  "url": "https://api.crossref.org/works",
+  "parameters": {
+    "query": "synthetic river survey",
+    "contact_email": "preview@example.invalid"
+  }
+}

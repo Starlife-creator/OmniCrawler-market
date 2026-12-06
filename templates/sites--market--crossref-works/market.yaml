@@ -1,25 +1,25 @@
 id: sites/market/crossref-works
 name: Crossref 学术文献元数据
-version: 1.0.0
+version: 1.1.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/academic
-summary: 使用 Crossref 官方 REST API 按关键词检索论文元数据，并保留 DOI、作者、出版商等结构化信息
-description_file: templates/sites--market--crossref-works/listing.md
+summary: 按关键词读取 Crossref 首个结果页，每项作品一行，保留 DOI、标题及已登记的出版和许可信息。
+description_file: templates/sites--market--crossref-works/versions/1.1.0/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.7.0'
-license: Crossref metadata terms; abstracts may retain publisher copyright
+compatible_core: '>=1.3.0'
+license: Crossref 元数据遵循来源条款；单条作品的许可链接不代表其所有版本或全文均可再利用。
 tags:
 - Crossref
 - DOI
 - 学术
-- 开放元数据
-updated_at: '2026-11-27'
-creator_signature_file: templates/sites--market--crossref-works/creator.sig
-creator_identity_file: templates/sites--market--crossref-works/creator.identity
-package_manifest_file: templates/sites--market--crossref-works/package.manifest.json
-creator_package_signature_file: templates/sites--market--crossref-works/package.manifest.creator.sig
-maintainer_package_signature_file: templates/sites--market--crossref-works/package.manifest.maintainer.sig
-package_manifest_sha256: e796dca3e7b9320ff5e5914fe05b59552c6052ef12abc69d3846460f481cca28
-template_file: templates/sites--market--crossref-works/template.yaml
-signature_file: templates/sites--market--crossref-works/template.yaml.sig
+- 元数据
+updated_at: '2026-12-06'
+creator_signature_file: templates/sites--market--crossref-works/versions/1.1.0/creator.sig
+creator_identity_file: templates/sites--market--crossref-works/versions/1.1.0/creator.identity
+package_manifest_file: templates/sites--market--crossref-works/versions/1.1.0/package.manifest.json
+creator_package_signature_file: templates/sites--market--crossref-works/versions/1.1.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--crossref-works/versions/1.1.0/package.manifest.maintainer.sig
+package_manifest_sha256: a0466375f441ba5d4a35ddd00a34068f480d61b24e069390617d43c7b457ffa0
+template_file: templates/sites--market--crossref-works/versions/1.1.0/template.yaml
+signature_file: templates/sites--market--crossref-works/versions/1.1.0/template.yaml.sig
