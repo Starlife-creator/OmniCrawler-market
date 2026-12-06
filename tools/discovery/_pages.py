@@ -329,12 +329,12 @@ _SAFE_URL_RE = re.compile(r"^(?:https?://|mailto:)", re.IGNORECASE)
 def _md_inline(text: str) -> str:
     """行内格式：**粗** / *斜* / `代码` / [文字](链接)。输入必须是**已转义**文本。
 
-    ★ 只认 http(s)/mailto 链接（其余原样呈现为文字），因此 `javascript:` 之类
-    构造不出可点击链接；图片 `![]()` 一律不渲染（保持零外部请求）。
+    投稿说明中的 HTTP(S)/mailto 出处只显示标签和地址，不生成可点击的外链。
+    其余格式原样保留；仓内导航由页面生成器另行构造。图片一律不渲染。
     """
     out = _LINK_INLINE_RE.sub(
         lambda m: (
-            f'<a href="{m.group(2)}" rel="noopener noreferrer">{m.group(1)}</a>'
+            f"{m.group(1)}（{m.group(2)}）"
             if _SAFE_URL_RE.match(m.group(2))
             else m.group(0)
         ),

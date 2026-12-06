@@ -216,6 +216,20 @@ def check_markdown() -> list[str]:
         problems.append("Markdown 渲染把 javascript: 变成了可点击链接")
     if "javascript:alert(2)" not in rendered:
         problems.append("非 http(s) 链接应以纯文本保留（既不可点击、也不得丢失信息）")
+    citations = markdown_to_html(
+        "[Crossref API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)\n"
+        "[Hacker News API](https://github.com/HackerNews/API)\n"
+        "[联系作者](mailto:example@example.invalid)"
+    )
+    for label, url in (
+        ("Crossref API", "https://www.crossref.org/documentation/retrieve-metadata/rest-api/"),
+        ("Hacker News API", "https://github.com/HackerNews/API"),
+        ("联系作者", "mailto:example@example.invalid"),
+    ):
+        if label not in citations or url not in citations:
+            problems.append(f"说明丢失纯文本出处：{label}")
+    if "<a " in citations or "href=" in citations:
+        problems.append("说明中的站外出处不应生成可点击链接")
     if markdown_to_html("").strip():
         problems.append("空说明文档应渲染为空内容（由调用方给出「未提供说明文档」提示）")
     return problems
