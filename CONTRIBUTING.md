@@ -120,6 +120,19 @@ CLI 的模板投稿必须显式加入 `--accept-dco`；不想创建 PR 时使用
 - 凭据只用 `secret://name` 引用，绝不提交明文；
 - 对第三方数据源写明服务条款、频率限制、是否需要 API Key 和数据许可。
 
+### 示例：区分 USGS 地震模板的现有输出与离线地理试点
+
+现有 `environment/market/usgs-earthquakes` 请求 GeoJSON，但只将
+`event_id`、`magnitude`、`place` 和 `time_ms` 提取为记录。可填的是起始日期和
+最小震级；源数据有几何信息，不等于模板已输出经纬度、支持按区域筛选或提供地图。
+
+若要评估空间关联，先用自制的本地 `FeatureCollection` 做独立试点，不请求 USGS：
+给一个 `Point` 指定 `coordinates: [139.5, 35.5, 12]`，另一个事件保留 ID、
+但设 `geometry: null`、`properties.mag: null`。验收时，第一条应读为经度
+139.5、纬度 35.5、深度 12 千米；第二条可保留为无坐标事件，不得落到 (0, 0)
+或计作零震级。以事件 ID 关联，`properties.time` 保留毫秒单位。
+这是未发布的候选方案，不是模板功能；真要新增字段，另行走模板版本和签名审核流程。
+
 ## DCO
 
 所有 PR 中的提交必须包含 `Signed-off-by`。这表示你同意 Developer Certificate of Origin，
