@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from generate_discovery_page import build_site
 
 _REGISTRY = Path(__file__).resolve().parents[2]
@@ -156,3 +158,66 @@ def test_modern_ux_search_shortcut_reset_filter_and_theme_switcher_present() -> 
         assert 'html[data-theme="dark"]' in html_text
         assert 'html[data-theme="light"]' in html_text
         assert html_text.count("<script") == 1, f"{name} 应保持单内联脚本块契约"
+
+
+def test_component_total_is_not_a_platform_download_estimate() -> None:
+    catalog = _sample_catalog_with_component()
+    component = catalog["components"][0]
+    component.update(artifacts=[
+        {"url": "https://example.invalid/windows.whl", "sha256": "a" * 64, "size": 1024},
+        {"url": "https://example.invalid/linux.whl", "sha256": "b" * 64, "size": 2048},
+    ], declared_total_bytes=3072)
+    pages = build_site(catalog, listing_reader=lambda _p: None)
+    detail = pages[f"{component['id']}.html"]
+    for page in (pages["catalog.html"], detail):
+        assert "全平台构件声明大小合计 3.0 KB（3,072 字节）" in page
+        assert ">下载量 " not in page
+    assert "不代表本机的预计下载量" in detail
+    assert "omnicrawler components inspect-recipe --recipe ./recipe.json" in detail
+    assert "只预览，不下载" in detail
+    assert "先核对已签名目录中的配方摘要" in detail
+    assert 'href="https://example.invalid/' not in detail  # 上游构件仍只作文本展示
+
+    del component["declared_total_bytes"]
+    assert "全平台构件声明大小合计 未提供" in build_site(catalog, listing_reader=lambda _p: None)["catalog.html"]
+
+
+def test_template_import_is_not_plugin_authorization_or_an_offline_promise() -> None:
+    entry = {"id": "demo/config", "template_file": "templates/demo/template.yaml",
+             "signature_file": "templates/demo/template.yaml.sig"}
+    pages = build_site({"templates": [entry]}, repo="example/market")
+    detail = pages["demo/config.html"]
+    for page in (pages["catalog.html"], detail):
+        assert ">运行时网络待核对</span>" in page
+        assert ">低风险</span>" not in page
+    assert "导入项目配置" in detail and "不会授予联网权限" in detail
+    assert "运行采集任务前" in detail and "目标域名" in detail
+    assert "项目插件管理" not in detail and "未请求网络" not in detail
+    assert 'href="https://github.com/example/market/blob/main/templates/demo/template.yaml.sig"' in detail
+
+
+@pytest.mark.parametrize(("declarations", "label"), [
+    ({}, "权限待核对"),
+    ({"permissions": None}, "权限待核对"),
+    ({"permissions": "network:scoped"}, "权限待核对"),
+    ({"permissions": ["future:permission"]}, "权限待核对"),
+    ({"permissions": [None]}, "权限待核对"),
+    ({"permissions": [], "execution_mode": "future"}, "权限待核对"),
+    ({"permissions": []}, "低风险"),
+    ({"permissions": ["records:read"]}, "低风险"),
+    ({"permissions": ["network:scoped", "future:permission"]}, "需授权"),
+    ({"permissions": ["secrets:read", "future:permission"]}, "高风险"),
+    ({"execution_mode": "in_process"}, "高风险"),
+])
+def test_plugin_risk_preserves_known_warnings_and_does_not_guess_missing_values(declarations, label) -> None:
+    entry = {"id": "demo", "plugin_file": "plugins/demo/plugin.py",
+             "signature_file": "plugins/demo/plugin.py.sig", **declarations}
+    pages = build_site({"plugins": [entry]}, repo="example/market")
+    detail = pages["demo.html"]
+    for page in (pages["catalog.html"], detail):
+        assert f">{label}</span>" in page
+        if label != "低风险":
+            assert ">低风险</span>" not in page
+    assert "项目插件管理中逐项批准" in detail
+    assert 'href="https://github.com/example/market/blob/main/plugins/demo/plugin.py"' in detail
+    assert 'href="https://github.com/example/market/blob/main/plugins/demo/plugin.py.sig"' in detail

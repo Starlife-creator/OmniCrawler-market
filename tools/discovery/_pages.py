@@ -19,6 +19,7 @@ _TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
 
+from catalog_lib.common import ALLOWED_PLUGIN_PERMISSIONS  # noqa: E402
 from catalog_lib.listing import listing_title  # noqa: E402
 
 # 站内到仓库文件的链接、站点地址回落值（CI 里由 GITHUB_REPOSITORY 覆盖）
@@ -65,6 +66,7 @@ _MEDIUM_RISK_PERMISSIONS = {
 
 _ID_RE = re.compile(r"^[a-z][a-z0-9_/-]*$")  # 与 catalog_lib.schema 的 id 约束同域
 _COMPONENT_BADGE_TEXT = "只托管配方声明 · 字节从上游拉取"
+_COMPONENT_BYTES_LABEL = "全平台构件声明大小合计"
 _KIND_LABELS = {"plugin": "插件", "template": "模板", "component": "组件"}
 
 
@@ -241,27 +243,53 @@ def _search_blob(*values: object) -> str:
 
 # ------------------------------------------------------------------- M5 语义（镜像客户端）
 
+def _plugin_permissions(entry: dict) -> list[str]:
+    raw = entry.get("permissions")
+    if not isinstance(raw, list):
+        return []
+    return [p.strip() for p in raw if isinstance(p, str) and p.strip()]
+
+
 def _permission_risk(entry: dict) -> tuple[str, str]:
-    """权限风险分级（与客户端 `plugin_market_logic._permission_risk` 同一判据）。"""
-    permissions = {str(item).strip().casefold() for item in (entry.get("permissions") or []) if str(item).strip()}
-    if str(entry.get("execution_mode") or "subprocess") == "in_process" or permissions & _HIGH_RISK_PERMISSIONS:
+    """按客户端判据分级已知插件权限；目录缺项或含未知值时不推断低风险。"""
+    declared = entry.get("permissions")
+    names = _plugin_permissions(entry)
+    permissions = {p.casefold() for p in names}
+    mode = entry.get("execution_mode")  # schema 未声明时默认 subprocess
+    if mode == "in_process" or permissions & _HIGH_RISK_PERMISSIONS:
         return "high", "高风险"
     if permissions & _MEDIUM_RISK_PERMISSIONS:
         return "medium", "需授权"
+    if (
+        not isinstance(declared, list) or len(names) != len(declared)
+        or not permissions <= ALLOWED_PLUGIN_PERMISSIONS or mode not in (None, "subprocess")
+    ):
+        return "unknown", "权限待核对"
     return "low", "低风险"
 
 
 def _risk_reason(entry: dict) -> str:
     level, _label = _permission_risk(entry)
+    permissions = {p.casefold() for p in _plugin_permissions(entry)}
     if level == "high":
-        if str(entry.get("execution_mode") or "subprocess") == "in_process":
+        if entry.get("execution_mode") == "in_process":
             return "执行模式为 in_process（进程内运行）"
-        hit = sorted({str(p) for p in (entry.get("permissions") or [])} & _HIGH_RISK_PERMISSIONS)
+        hit = sorted(permissions & _HIGH_RISK_PERMISSIONS)
         return "请求了高权限：" + "、".join(hit)
     if level == "medium":
-        hit = sorted({str(p) for p in (entry.get("permissions") or [])} & _MEDIUM_RISK_PERMISSIONS)
-        return "请求了需授权权限：" + "、".join(hit) if hit else "请求了需授权权限"
-    return "未请求网络/写入/密钥类权限"
+        return "请求了需授权权限：" + "、".join(sorted(permissions & _MEDIUM_RISK_PERMISSIONS))
+    if level == "unknown":
+        return "目录中的权限或运行模式声明不完整或无法识别，请核对插件清单。"
+    return "已声明的插件权限未命中较高风险等级；这不代表整个项目离线运行。"
+
+
+def _usage_badge(entry: dict, kind: str) -> str:
+    if kind == "template":
+        return '<span class="b b-risk">运行时网络待核对</span>'
+    if kind == "component":
+        return '<span class="b b-risk">纯数据配方</span>'
+    level, label = _permission_risk(entry)
+    return f'<span class="b b-risk b-risk-{level}">{_esc(label)}</span>'
 
 
 def _reviewed(entry: dict) -> bool:
@@ -283,7 +311,7 @@ def _badges(entry: dict, official: set[str], *, kind: str = "") -> str:
         badges.append('<span class="b b-official">官方</span>')
     if _reviewed(entry):
         badges.append('<span class="b b-reviewed">已审核</span>')
-    if _permission_risk(entry)[0] == "high":
+    if kind not in ("template", "component") and _permission_risk(entry)[0] == "high":
         badges.append('<span class="b b-high">高权限</span>')
     publisher = str(entry.get("publisher") or "")
     badges.append(f'<span class="b b-pub">{_esc(publisher or "—")}</span>')
@@ -618,7 +646,7 @@ def _card(
         is_ocr = any(item.startswith("ocr.") for item in provides)
         meta_bits = [
             f'<span class="k">{_esc(category or "—")}</span>',
-            f'<span class="k">下载量 {_esc(size_text or "—")}</span>',
+            f'<span class="k">{_COMPONENT_BYTES_LABEL} {_esc(size_text or "未提供")}</span>',
             f'<span class="k">{_esc(license_ or "上游许可")}</span>',
         ]
         if is_ocr and engine:
@@ -635,15 +663,12 @@ def _card(
             )
             if part
         )
-        risk_badge = '<span class="b b-risk b-risk-low">纯数据配方</span>'
         search_attr = _search_blob(
             id_, name, summary, str(entry.get("publisher") or ""),
             category, tags, platforms, architectures, engine, "component", "组件", "recipe",
         )
     else:
-        risk_level, risk_label = _permission_risk(entry)
-        risk_badge = f'<span class="b b-risk b-risk-{risk_level}">{_esc(risk_label)}</span>'
-        perms = [str(p).strip() for p in (entry.get("permissions") or []) if str(p).strip()]
+        perms = _plugin_permissions(entry) if kind == "plugin" else []
         meta_bits = [
             f'<span class="k">{_esc(category or "—")}</span>',
             f'<span class="k">核心 {_esc(core or "—")}</span>',
@@ -671,7 +696,7 @@ def _card(
         "</div>"
         f'<p class="card-id"><span class="kind-pill kind-{_esc(kind)}">{_esc(kind_label)}</span>'
         f"<code>{_esc(id_)}</code></p>"
-        f'<p class="badges">{_badges(entry, official, kind=kind)} {risk_badge}</p>'
+        f'<p class="badges">{_badges(entry, official, kind=kind)} {_usage_badge(entry, kind)}</p>'
         f'<p class="summary">{_esc(summary)}</p>'
         f"{tags_block}"
         f'<p class="meta">{"".join(meta_bits)}</p>'
@@ -702,7 +727,7 @@ def _index_page(
     )
     entries = [e for _k, e in tagged_entries]
     reviewed = sum(1 for entry in entries if _reviewed(entry))
-    high_risk = sum(1 for _k, entry in tagged_entries if _k != "component" and _permission_risk(entry)[0] == "high")
+    high_risk = sum(1 for entry in plugins if _permission_risk(entry)[0] == "high")
     latest = sorted(tagged_entries, key=lambda pair: str(pair[1].get("updated_at") or ""), reverse=True)[:6]
     certified = sorted(
         [(k, entry) for k, entry in tagged_entries if _official(entry, official) and _reviewed(entry)],
@@ -795,7 +820,7 @@ def _index_page(
 <div><dt>组件</dt><dd>{len(components)}</dd></div>
 <div><dt>官方作者条目</dt><dd>{sum(1 for e in entries if _official(e, official))}</dd></div>
 <div><dt>维护者已复签</dt><dd>{reviewed}</dd></div>
-<div><dt>高权限条目</dt><dd>{high_risk}</dd></div>
+<div><dt>高权限插件</dt><dd>{high_risk}</dd></div>
 <div><dt>目录序列</dt><dd>{_esc(catalog.get("sequence"))}</dd></div>
 </dl>
 <p class="cta"><a class="btn" href="{_LIST}">浏览全部 {len(entries)} 个条目</a>
@@ -989,7 +1014,8 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     )
     install_panel = f"""<section class="panel">
 <h2>安装指引（配方拉取）</h2>
-<p>在 OmniCrawler 客户端或 CLI 中按组件 ID 预览并拉取：<code>omnicrawler components inspect-recipe</code>（仅预览声明，零下载）或显式带 <code>--download</code> 执行拉取与本地 SHA-256 核验。</p>
+<p>要查看本机适用的构件及其声明大小，在本地配方文件所在目录运行 <code>omnicrawler components inspect-recipe --recipe ./recipe.json</code>。客户端按平台和架构筛选，只预览，不下载。</p>
+<p>确认需要后，请在客户端组件市场按 ID 安装。客户端先核对已签名目录中的配方摘要，再拉取适用构件。</p>
 <p class="note"><strong>{_esc(_COMPONENT_BADGE_TEXT)}</strong>：市场仓库不托管大型二进制或模型字节；下载经客户端受控出站完成，任一构件 SHA-256 不匹配即拒绝装配。</p>
 <p class="note">{links}</p>
 </section>"""
@@ -1020,7 +1046,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
         ("目标引擎", f"<code>{_esc(entry_engine)}</code>" if entry_engine else ""),
         ("入口协议", f"<code>{_esc(entry_protocol)}</code>" if entry_protocol else ""),
         ("装配路径", f"<code>{_esc(entry_path)}</code>" if entry_path else ""),
-        ("声明总大小", _esc(size_text)),
+        (_COMPONENT_BYTES_LABEL, _esc(size_text or "未提供")),
         ("许可声明", _esc(license_ or "以上游构件各自的许可证为准")),
         ("配方 SHA-256", f'<code class="hash">{_esc(recipe_digest)}</code>' if recipe_digest else ""),
     ]
@@ -1028,6 +1054,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     recipe_panel = f"""<section class="panel">
 <h2>配方声明与上游构件</h2>
 {_facts(recipe_rows)}
+<p class="note">这里只合计配方中各平台构件已声明的字节数，不代表本机的预计下载量。</p>
 <h3>上游构件清单</h3>
 {artifacts_html}
 <p class="note">配方是纯数据声明而非可执行脚本（禁止安装钩子与路径穿越）；本页只展示上游声明地址，不发起任何外部请求。</p>
@@ -1102,9 +1129,8 @@ def _detail_page(
         version_rows: list[tuple[str, str]] = [
             ("当前配方版本", f"<code>v{_esc(version)}</code>" if version else ""),
             ("配方 SHA-256", f'<code class="hash">{_esc(entry.get("recipe_digest"))}</code>' if entry.get("recipe_digest") else ""),
-            ("声明总字节数", _esc(size_text)),
+            (_COMPONENT_BYTES_LABEL, _esc(size_text or "未提供")),
         ]
-        risk_badge = '<span class="b b-risk b-risk-low">纯数据配方</span>'
         head_tags = " ".join(
             part
             for part in (_chips(platforms, "tag"), _chips(architectures, "chip", "arch"), _chips(tags, "tag"))
@@ -1112,14 +1138,12 @@ def _detail_page(
         )
         meta_line = (
             f'<span class="k">版本 v{_esc(version)}</span>'
-            f'<span class="k">下载量 {_esc(size_text or "—")}</span>'
+            f'<span class="k">{_COMPONENT_BYTES_LABEL} {_esc(size_text or "未提供")}</span>'
             f'<span class="k">{_esc(license_ or "上游许可")}</span>'
             f'<span class="k">发布者 {_esc(publisher or "—")}</span>'
         )
         trust_facts_html = _facts(comp_trust_rows)
     else:
-        risk_level, risk_label = _permission_risk(entry)
-        risk_badge = f'<span class="b b-risk b-risk-{risk_level}">{_esc(risk_label)}</span>'
         head_tags = " ".join(
             part for part in (_chips(tags, "tag"), _chips(types, "chip", "type")) if part
         )
@@ -1128,14 +1152,6 @@ def _detail_page(
             f'<span class="k">{_esc(license_ or "—")}</span><span class="k">更新 {_esc(updated or "—")}</span>'
             f'<span class="k">发布者 {_esc(publisher or "—")}</span>'
         )
-        permission_rows: list[tuple[str, str]] = [
-            ("权限", _chips([str(p) for p in (entry.get("permissions") or [])], "chip", "perm")),
-            ("访问域名", _chips([str(d) for d in (entry.get("domains") or [])], "chip", "domain")),
-            ("运行模式", f'<code>{_esc(entry.get("execution_mode"))}</code>' if entry.get("execution_mode") else ""),
-            ("需求能力", _chips(_pairs(entry.get("required_capabilities")), "chip", "cap")),
-            ("输入文件", _chips([str(f) for f in (entry.get("input_files") or [])], "chip", "file")),
-            ("依赖", _chips(_pairs(entry.get("dependencies")), "chip", "dep")),
-        ]
         version_rows = []
         versions = entry.get("versions")
         if isinstance(versions, dict) and versions:
@@ -1150,23 +1166,38 @@ def _detail_page(
         if manifest_sha:
             version_rows.append(("包清单 SHA-256", f'<code class="hash">{_esc(manifest_sha)}</code>'))
 
-        install_hint = (
-            "<p>在 OmniCrawler 客户端的「OmniCrawler 市场」面板中按名称或 ID 找到该条目并安装。</p>"
-            if kind == "plugin"
-            else "<p>在 OmniCrawler 客户端的市场面板中按名称或 ID 找到该条目并安装。</p>"
-        )
-        install_panel = f"""<section class="panel">
-<h2>安装指引</h2>
-{install_hint}
-<p class="note">安装仅下载并验签；启用这些权限时仍需在项目插件管理中逐项批准（与客户端一致的须知）。本页不代安装，也不给出验签结论；最终验签在客户端完成。</p>
-<p class="note">{_repo_link(repo, str(entry.get("plugin_file") or entry.get("template_file") or ""), "该条目的包内文件")}
-· {_repo_link(repo, doc_path, "说明文档源文件")}</p>
+        if kind == "template":
+            install_title = "模板导入指引"
+            install_hint = "在 OmniCrawler 客户端市场中找到模板并安装；验签通过后可从模板库导入项目配置。"
+            install_note = "下载模板可能需要联网；导入不会运行采集任务，也不会授予联网权限。"
+            middle_panel = """<section class="panel">
+<h2>运行时网络访问</h2>
+<p>采集任务可能访问外部站点，模板目录不提供运行时域名清单。运行采集任务前，请在项目中核对数据源、目标域名和网络设置。</p>
 </section>"""
-        middle_panel = f"""<section class="panel">
+        else:
+            install_title = "安装指引"
+            install_hint = "在 OmniCrawler 客户端的「OmniCrawler 市场」面板中按名称或 ID 找到该条目并安装。"
+            install_note = "安装仅下载并验签；启用这些权限时仍需在项目插件管理中逐项批准（与客户端一致的须知）。"
+            permission_rows = [
+                ("权限", _chips(_plugin_permissions(entry), "chip", "perm")),
+                ("访问域名", _chips([str(d) for d in (entry.get("domains") or [])], "chip", "domain")),
+                ("运行模式", f'<code>{_esc(entry.get("execution_mode"))}</code>' if entry.get("execution_mode") else ""),
+                ("需求能力", _chips(_pairs(entry.get("required_capabilities")), "chip", "cap")),
+                ("输入文件", _chips([str(f) for f in (entry.get("input_files") or [])], "chip", "file")),
+                ("依赖", _chips(_pairs(entry.get("dependencies")), "chip", "dep")),
+            ]
+            middle_panel = f"""<section class="panel">
 <h2>权限与域名</h2>
-<p class="risk-line"><span class="b b-risk b-risk-{risk_level}">{_esc(risk_label)}</span> <span class="note">{_esc(_risk_reason(entry))}</span></p>
+<p class="risk-line">{_usage_badge(entry, kind)} <span class="note">{_esc(_risk_reason(entry))}</span></p>
 {_facts(permission_rows)}
 <p class="note">风险分级判据与客户端同一套（进程内执行，或请求 <code>secrets:read</code> / <code>responses:payload</code> / <code>render:scripted</code> ⇒ 高风险）。</p>
+</section>"""
+        install_panel = f"""<section class="panel">
+<h2>{install_title}</h2>
+<p>{install_hint}</p>
+<p class="note">{install_note}本页只作展示，不给出验签结论；最终验签在客户端完成。</p>
+<p class="note">{_repo_link(repo, str(entry.get("plugin_file") or entry.get("template_file") or ""), "该条目的包内文件")}
+· {_repo_link(repo, doc_path, "说明文档源文件")}</p>
 </section>"""
         trust_facts_html = _facts([
             ("签名算法", f'<code>{_esc(entry.get("signature_algorithm"))}</code>'),
@@ -1188,7 +1219,7 @@ def _detail_page(
 <h1>{_esc(name)}</h1>
 <p class="card-id"><code id="entry-id">{_esc(id_)}</code>
 <button type="button" class="copy" data-copy="{_esc(id_)}">复制 ID</button></p>
-<p class="badges">{_badges(entry, official, kind=kind)} {risk_badge}</p>
+<p class="badges">{_badges(entry, official, kind=kind)} {_usage_badge(entry, kind)}</p>
 <p class="summary">{_esc(summary)}</p>
 <p class="meta">{meta_line}</p>
 {head_tags_block}
