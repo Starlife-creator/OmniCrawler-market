@@ -1,0 +1,16 @@
+id: robots-preflight
+name: robots 预检
+version: 1.0.1
+publisher: starlife
+description: 在批量抓取前批量核对 robots.txt 的 Allow/Disallow 与 Crawl-delay，逐条给出可抓/禁抓及依据。
+license: MIT
+compatible_core: '>=1.2.7'
+execution_mode: subprocess
+plugin_types:
+- processor
+permissions: []
+tags:
+- fetcher
+- robots
+- compliance
+- preflight

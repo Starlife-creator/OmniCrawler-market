@@ -1,0 +1,156 @@
+"""CSV/TSV 转记录插件：把「下载到的表格文件内容」变成结构化记录。
+
+## 为什么需要
+
+CSV 看起来简单，但真实文件里到处都是坑：
+
+- Excel 导出的 **UTF-8 BOM** 会让第一个列名变成 `\ufeff名称`；
+- 字段里有**换行**（引号包起来的正文），逐行 `split` 会直接把表拆坏；
+- 分隔符可能是逗号、分号或制表符；
+- 行尾混用 CRLF/LF；
+- 结尾有空行 / 列数与表头不符的行。
+
+宿主的 CSV 导出侧已经处理了这些；这里是**导入侧**的对应实现。
+
+## 判据（不猜）
+
+1. 用标准库 `csv`（`QUOTE_MINIMAL` 语义），**不手写 split**；
+2. 分隔符：显式给就用给的，否则**只在 `,` `;` `\t` 三者中嗅探**
+   （不引入更多候选，避免把正文里的竖线当分隔符）；
+3. 列数不符的行**不丢弃**，标出问题并放进 `problems` —— 用户能看见丢了什么；
+4. 空行跳过且计数，不静默。
+
+## 契约约束
+
+运行于隔离沙箱子进程，**不能 import omnicrawler**；只用标准库；无 IO（内容由 payload 传入）。
+"""
+
+import csv
+import io
+
+PLUGIN_METADATA = {
+    "name": "csv-to-records",
+    "version": "1.0.1",
+    "description": "稳健解析 CSV/TSV（BOM/引号内换行/分隔符嗅探），并报告逐行问题",
+    "plugin_types": ["processor"],
+    "permissions": [],
+    "license": "MIT",
+    "execution_mode": "subprocess",
+    "dependencies": [],
+}
+
+#: 嗅探候选。刻意只有三个：加更多会让「正文里的竖线」被误判成分隔符。
+_CANDIDATES = (",", ";", "\t")
+
+
+def _sniff(text: str) -> str:
+    sample = "\n".join(text.splitlines()[:20])
+    if not sample:
+        return ","
+    best, best_score = ",", -1
+    for candidate in _CANDIDATES:
+        counts = [line.count(candidate) for line in sample.splitlines() if line.strip()]
+        if not counts:
+            continue
+        # 一致性比总量更重要：每行都一样多才像分隔符
+        score = min(counts) if len(set(counts)) == 1 else min(counts) * 0.5
+        if score > best_score:
+            best, best_score = candidate, score
+    return best
+
+
+def to_records(text, *, delimiter=None, has_header=True):
+    """CSV 文本 → `{records, fields, problems, skipped_blank, delimiter}`。"""
+    raw = "" if text is None else str(text)
+    # 去 BOM：Excel 导出的 UTF-8 文件几乎都带，留着会让第一个列名永不匹配
+    raw = raw.lstrip("\ufeff")
+    if not raw.strip():
+        return {
+            "records": [], "fields": [], "problems": [],
+            "skipped_blank": 0, "delimiter": delimiter or ",",
+        }
+
+    chosen = delimiter or _sniff(raw)
+    reader = csv.reader(io.StringIO(raw, newline=""), delimiter=chosen)
+    rows = []
+    skipped_blank = 0
+    for row in reader:
+        if not row or all(not cell.strip() for cell in row):
+            skipped_blank += 1
+            continue
+        rows.append(row)
+
+    if not rows:
+        return {
+            "records": [], "fields": [], "problems": [],
+            "skipped_blank": skipped_blank, "delimiter": chosen,
+        }
+
+    if has_header:
+        fields = [str(cell).strip() for cell in rows[0]]
+        body = rows[1:]
+    else:
+        fields = [f"col_{i + 1}" for i in range(len(rows[0]))]
+        body = rows
+
+    records = []
+    problems = []
+    for index, row in enumerate(body, start=1):
+        if len(row) != len(fields):
+            problems.append({
+                "row": index,
+                "reason": "column_count_mismatch",
+                "expected": len(fields),
+                "actual": len(row),
+            })
+            # 不丢数据：多出的列用 col_extra_N 承接，少的留空
+            if len(row) > len(fields):
+                padded = list(row[:len(fields)])
+                for extra_index, value in enumerate(row[len(fields):], start=1):
+                    padded.append(value)
+                fields_ext = fields + [f"col_extra_{i}" for i in range(1, len(row) - len(fields) + 1)]
+                records.append(dict(zip(fields_ext, padded, strict=False)))
+                fields = fields_ext
+                continue
+            row = list(row) + [""] * (len(fields) - len(row))
+        records.append(dict(zip(fields, row, strict=False)))
+
+    return {
+        "records": records,
+        "fields": fields,
+        "problems": problems,
+        "skipped_blank": skipped_blank,
+        "delimiter": chosen,
+    }
+
+
+def handle(operation, payload):
+    if operation == "processor.process":
+        from base64 import b64decode
+
+        result = payload["result"]
+        options = payload.get("options") or {}
+        body = b64decode(result["body_b64"], validate=True)
+        text = body.decode(options.get("encoding") or "utf-8-sig")
+        parsed = to_records(
+            text, delimiter=options.get("delimiter"), has_header=options.get("has_header", True),
+        )
+        records = [
+            {"source_url": result["final_url"], "record_type": "csv_row", "data": row}
+            for row in parsed["records"]
+        ]
+        if parsed["problems"]:
+            records.append({
+                "source_url": result["final_url"],
+                "record_type": "csv_diagnostic",
+                "data": {"problems": parsed["problems"]},
+            })
+        return {"records": records}
+
+    if operation in {"process", "to_records"}:
+        return to_records(
+            payload.get("text") or payload.get("csv"),
+            delimiter=payload.get("delimiter"),
+            has_header=payload.get("has_header", True),
+        )
+    return {"operation": operation}

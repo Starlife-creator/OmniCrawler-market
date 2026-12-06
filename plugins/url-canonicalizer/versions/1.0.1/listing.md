@@ -1,0 +1,37 @@
+# URL 规范化
+
+把「同一个页面的多种写法」收敛成一个去重键。
+
+## 解决什么
+
+同一篇内容在站内常有多种 URL 形态：
+
+| 写法 A | 写法 B | 是不是同一页 |
+|---|---|---|
+| `/post/1` | `/post/1#comments` | 是 |
+| `/post/1` | `/post/1/?utm_source=wx` | 是 |
+| `/post/1` | `/post/1/?b=2&a=1` | 是（参数顺序不同）|
+| `/post/1` | `/post/1?page=2` | **不是** |
+
+不去重的话，增量抓取会把同一页当成多条记录，**变更通知也跟着变吵**。
+
+## 判据（刻意保守）
+
+1. 只做**确定性归一**：小写 scheme/host、去默认端口、去 fragment、排序 query、去跟踪参数；
+2. **不删有语义的参数**（`page` / `id` / `q`）—— 删了会把不同页面合并成一条；
+3. **不解析相对路径**：没有 base 就原样返回并标 `relative: true`；
+4. **不跟随重定向**：本插件无网络能力。
+
+## 操作
+
+- `process`：批量给记录补 `_url_key`，并标出 `_url_duplicate_of`；
+- `canonicalize`：单条 URL 归一。
+
+## 限制
+
+只按前缀匹配跟踪参数（`utm_`/`gclid`/`fbclid`/…）；站点自定义的追踪参数名需要在其前面加上并在插件里补充。
+不处理 IDN（国际化域名）的 punycode 互转。
+
+## 宿主契约 2
+
+使用 transformer 处理已提取的记录。options 支持 field、drop_tracking、sort_query 和 keep_fragment。

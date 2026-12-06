@@ -1,0 +1,17 @@
+id: csv-to-records
+name: CSV 转记录
+version: 1.0.1
+publisher: starlife
+description: 稳健解析 CSV/TSV（引号内换行、BOM、分隔符嗅探），转成记录并给出逐行问题清单。
+license: MIT
+compatible_core: '>=1.2.7'
+execution_mode: subprocess
+plugin_types:
+- processor
+permissions: []
+tags:
+- processor
+- csv
+- tsv
+- parsing
+- ingestion

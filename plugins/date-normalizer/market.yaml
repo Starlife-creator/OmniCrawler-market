@@ -1,0 +1,35 @@
+id: date-normalizer
+name: 日期时间归一
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: processor
+summary: 把中文/英文/相对时间统一成 ISO 8601（含时区），无法确定时如实标 unparsed 而不猜。
+description_file: plugins/date-normalizer/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=1.2.7'
+license: MIT
+tags:
+- processor
+- date
+- datetime
+- normalization
+- timezone
+updated_at: '2026-12-06'
+creator_signature_file: plugins/date-normalizer/versions/1.0.1/creator.sig
+creator_identity_file: plugins/date-normalizer/versions/1.0.1/creator.identity
+package_manifest_file: plugins/date-normalizer/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/date-normalizer/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/date-normalizer/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 90d3f463ac267fe5dbb3535140a55800b1955e6fcc3718be46e6876ee8d663bf
+plugin_file: plugins/date-normalizer/versions/1.0.1/plugin.py
+signature_file: plugins/date-normalizer/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- transformer
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

@@ -1,0 +1,34 @@
+id: robots-preflight
+name: robots 预检
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: processor
+summary: 在批量抓取前批量核对 robots.txt 的 Allow/Disallow 与 Crawl-delay，逐条给出可抓/禁抓及依据。
+description_file: plugins/robots-preflight/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=1.2.7'
+license: MIT
+tags:
+- fetcher
+- robots
+- compliance
+- preflight
+updated_at: '2026-12-06'
+creator_signature_file: plugins/robots-preflight/versions/1.0.1/creator.sig
+creator_identity_file: plugins/robots-preflight/versions/1.0.1/creator.identity
+package_manifest_file: plugins/robots-preflight/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/robots-preflight/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/robots-preflight/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 2e33efd2610eb10413c10b2ff333ad7656f08d883a5a812da65812a4796c902d
+plugin_file: plugins/robots-preflight/versions/1.0.1/plugin.py
+signature_file: plugins/robots-preflight/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

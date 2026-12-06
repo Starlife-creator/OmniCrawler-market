@@ -1,0 +1,17 @@
+id: html-to-text
+name: HTML 转纯文本
+version: 1.0.1
+publisher: starlife
+description: 把 HTML 片段转成可读纯文本：去脚本/样式、保留段落与列表结构、解码实体、压缩空白。
+license: MIT
+compatible_core: '>=1.2.7'
+execution_mode: subprocess
+plugin_types:
+- processor
+- transformer
+permissions: []
+tags:
+- processor
+- html
+- text
+- cleanup

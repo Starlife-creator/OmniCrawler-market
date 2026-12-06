@@ -1,0 +1,17 @@
+id: date-normalizer
+name: 日期时间归一
+version: 1.0.1
+publisher: starlife
+description: 把中文/英文/相对时间统一成 ISO 8601（含时区），无法确定时如实标 unparsed 而不猜。
+license: MIT
+compatible_core: '>=1.2.7'
+execution_mode: subprocess
+plugin_types:
+- transformer
+permissions: []
+tags:
+- processor
+- date
+- datetime
+- normalization
+- timezone

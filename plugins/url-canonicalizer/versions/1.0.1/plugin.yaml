@@ -1,0 +1,16 @@
+id: url-canonicalizer
+name: URL 规范化
+version: 1.0.1
+publisher: starlife
+description: 把同一页面的不同 URL 写法归一（去 fragment/排序 query/统一大小写/去默认端口），产出稳定去重键。
+license: MIT
+compatible_core: '>=1.2.7'
+execution_mode: subprocess
+plugin_types:
+- transformer
+permissions: []
+tags:
+- processor
+- url
+- dedup
+- canonicalization
