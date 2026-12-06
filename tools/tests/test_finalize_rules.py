@@ -12,6 +12,7 @@ from pathlib import Path
 import finalize_submission as finalize
 import pytest
 import yaml
+from catalog_lib.contract import read_plugin_contract
 
 
 # --- SemVer 单调键 -------------------------------------------------------------
@@ -88,7 +89,8 @@ def test_market_metadata_category_overrides_fallback(tmp_path: Path) -> None:
 
 def test_literal_metadata_missing_returns_empty_dict(tmp_path: Path) -> None:
     (tmp_path / "plugin.py").write_text("x = 1\n", encoding="utf-8")
-    assert finalize._literal_metadata(tmp_path / "plugin.py") == {}
+    metadata, manifest, _ = read_plugin_contract(tmp_path)
+    assert metadata == manifest == {}
 
 
 # --- 模板元数据提取 --------------------------------------------------------------

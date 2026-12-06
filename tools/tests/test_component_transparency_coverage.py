@@ -156,7 +156,7 @@ def test_backfill_refuses_unverifiable_signature(tmp_path: Path) -> None:
 
 
 def test_logged_entry_matches_on_disk_signature_evidence() -> None:
-    """补录条目的字段必须与盘上现状逐项一致（不得凭空造）。"""
+    """签名和补录条目的字段都必须与盘上的证据逐项一致。"""
     entries = load_log_entries(_REGISTRY / LOG_NAME)
     by_manifest = {
         str(e.get("package_manifest_file")): e
@@ -172,5 +172,6 @@ def test_logged_entry_matches_on_disk_signature_evidence() -> None:
         assert entry["version"] == record["version"]
         assert entry["creator_username"] == record["creator_username"]
         assert entry["creator_signature_file"].endswith(COMPONENT_SIGNATURE_NAME)
-        assert entry["operation"] == "backfill-component-signature"
-        assert "追溯补录" in str(entry["note"])
+        assert entry["operation"] in {"sign-component", "backfill-component-signature"}
+        if entry["operation"] == "backfill-component-signature":
+            assert "追溯补录" in str(entry["note"])
