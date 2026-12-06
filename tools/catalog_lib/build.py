@@ -139,6 +139,8 @@ def _entry_from_component_recipe(recipe_path: Path) -> dict[str, Any]:
             "（应为 components/<分类>/<id>/recipe.json）"
         )
     entry["category"] = category
+    if "deprecated" in recipe:
+        entry["deprecated"] = _validated_deprecation(recipe["deprecated"], component_id)
 
     # 签名轨：**与插件/模板用同一组契约键名**，不另造一套。
     # 早先这里只找 `recipe.json.sig`（单文件签名轨），而 `creator-sign`
@@ -374,6 +376,9 @@ def build_catalog(
                 if not resolved.is_file():
                     raise ValueError(f"模板 {entry['id']} 的 {key} 不存在: {rel}")
 
+    tombstones = _load_tombstones(registry)
+    for group in (entries, template_entries, component_entries):
+        _validate_deprecations(group, tombstones=tombstones)
     entries.sort(key=lambda item: str(item["id"]))
     template_entries.sort(key=lambda item: str(item["id"]))
     publisher = publisher_override or (publishers[0] if publishers else "unknown")
@@ -396,7 +401,6 @@ def build_catalog(
         "templates": template_entries,
         "components": component_entries,
     }
-    tombstones = _load_tombstones(registry)
     if tombstones:
         catalog["tombstones"] = tombstones
     return catalog

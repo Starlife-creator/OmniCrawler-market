@@ -1,6 +1,6 @@
 name: deploy-pages
 
-# §10.12 Web 发现页：push main ⇒ fail-closed 验签 catalog ⇒ 生成三级静态站（首页/列表/详情）
+# §10.12 Web 发现页：站点输入推送 main ⇒ fail-closed 验签 catalog ⇒ 生成三级静态站（首页/列表/详情）
 # ⇒ 部署 Pages。安全语义：生成器先验 catalog.json.sig（信任根公钥），验签失败拒绝生成——
 # 被篡改的目录永远上不了 Pages。动作全部钉 commit SHA（与 validate.yml 同惯例）。
 # 站点资产（favicon / og / manifest）按 §10.12.3 #4 **构建期从主仓取用**：
@@ -10,6 +10,23 @@ name: deploy-pages
 on:
   push:
     branches: [main]
+    # 目录生成工具、源码测试和流程配置本身不会改变现有已签名的目录。
+    # 仅调整工作流配置或外部主仓资产引用时，保留手工调度。
+    paths:
+      - "catalog.json"
+      - "catalog.json.sig"
+      - "keys/**"
+      - "assets/**"
+      - "authors/**"
+      - "plugins/**"
+      - "templates/**"
+      - "components/**"
+      - "tools/generate_discovery_page.py"
+      - "tools/discovery/**"
+      - "tools/catalog_lib/__init__.py"
+      - "tools/catalog_lib/common.py"
+      - "tools/catalog_lib/listing.py"
+      - "tools/catalog_lib/signing.py"
   workflow_dispatch:
 
 permissions:
