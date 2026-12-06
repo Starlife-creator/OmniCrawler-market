@@ -566,6 +566,20 @@ def _tag_filter_bar(tag_stats: list[tuple[str, str, int]]) -> str:
     )
 
 
+def _component_engine_label(entry: dict) -> str:
+    """Use a signed OCR capability when the recipe uses the generic adapter."""
+    spec = entry.get("entry")
+    engine = str(spec.get("engine") or "") if isinstance(spec, dict) else ""
+    if engine != "generic":
+        return engine
+    names = {
+        str(capability).removeprefix("ocr.")
+        for capability in (entry.get("provides") or [])
+        if str(capability) in {"ocr.doctr", "ocr.easyocr", "ocr.rapidocr"}
+    }
+    return names.pop() if len(names) == 1 else engine
+
+
 def _card(
     entry: dict,
     *,
@@ -591,8 +605,7 @@ def _card(
     if kind == "component":
         platforms = [str(p) for p in (entry.get("platforms") or [])]
         architectures = [str(a) for a in (entry.get("architectures") or [])]
-        entry_spec = entry.get("entry") if isinstance(entry.get("entry"), dict) else {}
-        engine = str(entry_spec.get("engine") or "")
+        engine = _component_engine_label(entry)
         size_text = _format_bytes(entry.get("declared_total_bytes"))
         # ★ 摘要不再拿协议/引擎拼占位句：catalog 生成期已从 listing.md 派生 summary。
         #   这里只兜底到 listing.md 的 H1 —— 宁可退到标题，也不把配方声明当文案。
@@ -960,7 +973,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     platforms = [str(p) for p in (entry.get("platforms") or [])]
     architectures = [str(a) for a in (entry.get("architectures") or [])]
     entry_spec = entry.get("entry") if isinstance(entry.get("entry"), dict) else {}
-    entry_engine = str(entry_spec.get("engine") or "")
+    entry_engine = _component_engine_label(entry)
     entry_protocol = str(entry_spec.get("protocol") or "")
     entry_path = str(entry_spec.get("path") or "")
     size_text = _format_bytes(entry.get("declared_total_bytes"))
