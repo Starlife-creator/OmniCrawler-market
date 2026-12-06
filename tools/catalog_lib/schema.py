@@ -27,6 +27,43 @@ LOGGER = logging.getLogger(__name__)
 HOST_OPERATION_GAPS: list[str] = []
 
 
+def _validated_deprecation(value: Any, entry_id: str) -> Any:
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    if isinstance(value, dict) and set(value) <= {"reason", "replacement"}:
+        reason, replacement = value.get("reason"), value.get("replacement")
+        if isinstance(reason, str) and reason.strip() and (
+            "replacement" not in value or isinstance(replacement, str) and replacement.strip()
+        ):
+            return {"reason": reason.strip(), **({"replacement": replacement.strip()} if replacement else {})}
+    raise ValueError(f"{entry_id}: deprecated 需要非空 reason；replacement 可选且必须非空")
+
+
+def _validate_deprecations(entries: list[dict[str, Any]]) -> None:
+    links = {}
+    ids = {entry["id"] for entry in entries}
+    for entry in entries:
+        if "deprecated" not in entry:
+            continue
+        entry_id = entry["id"]
+        value = entry["deprecated"] = _validated_deprecation(entry["deprecated"], entry_id)
+        replacement = value.get("replacement") if isinstance(value, dict) else None
+        if replacement:
+            if replacement == entry_id or replacement not in ids:
+                raise ValueError(f"{entry_id}: 无效的同类替代条目 {replacement}")
+            links[entry_id] = replacement
+    done = set()
+    for entry_id in links:
+        seen = set()
+        node = entry_id
+        while node in links and node not in done:
+            if node in seen:
+                raise ValueError(f"{entry_id}: 停更替代条目形成循环")
+            seen.add(node)
+            node = links[node]
+        done.update(seen)
+
+
 def _validate_compatible_core(entry_id: str, declared: Any, source: Path) -> None:
     """P1-5：compatible_core semver 区间格式校验（schema/投稿/发现页共用同一解析器）。"""
     try:
@@ -153,12 +190,8 @@ def _entry_from_yaml(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
             isinstance(v, str) and v.strip() for v in revoked_versions
         ):
             raise ValueError(f"插件 {entry['id']} 的 revoked_versions 须为版本字符串列表")
-    deprecated = entry.get("deprecated")
-    if deprecated is not None and not (
-        isinstance(deprecated, str) and deprecated.strip()
-        or isinstance(deprecated, dict)
-    ):
-        raise ValueError(f"插件 {entry['id']} 的 deprecated 须为非空字符串或映射")
+    if "deprecated" in entry:
+        entry["deprecated"] = _validated_deprecation(entry["deprecated"], str(entry["id"]))
     # P2-2：source_base 仅允许 http/https 同源基址（egress 策略由安装侧二次约束）。
     source_base = entry.get("source_base")
     if source_base is not None:
@@ -326,6 +359,8 @@ def _entry_from_template_yaml(path: Path) -> tuple[dict[str, Any], dict[str, Any
         entry["creator_identity_file"] = (
             f"{_TEMPLATES_DIR}/{template_dir.name}/creator.identity"
         )
+    if "deprecated" in block and block["deprecated"] is not False:
+        entry["deprecated"] = _validated_deprecation(block["deprecated"], template_id)
     if listing.is_file():
         entry["description_file"] = f"{_TEMPLATES_DIR}/{template_dir.name}/listing.md"
     for key in ("homepage",):

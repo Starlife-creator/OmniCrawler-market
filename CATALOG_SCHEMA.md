@@ -219,3 +219,10 @@ overlay 只承载市场展示与审核状态字段。字段与上表一致，另
   并在市场面板标记该条目不可信。
 - 撤销：生态注册表 `EcosystemRegistry.revoke(package_id, version, advisory)` 记录撤回；
   重新生成 catalog 时把被撤回条目移除或标记。
+
+## 停更及替代指引
+
+插件、模板、组件可声明 `deprecated`：接受非空原因字符串（旧格式），或
+`{reason: 非空原因, replacement: 可选条目 ID}`。替代 ID 必须指向同一目录内已存在的
+同类条目，不可引用自己或形成循环。组件从 recipe 投影，模板从市场 overlay
+或兼容的 template 元数据块投影。停更不等于吊销，不改变已有任务，也不自动迁移。
