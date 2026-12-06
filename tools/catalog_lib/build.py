@@ -376,8 +376,9 @@ def build_catalog(
                 if not resolved.is_file():
                     raise ValueError(f"模板 {entry['id']} 的 {key} 不存在: {rel}")
 
+    tombstones = _load_tombstones(registry)
     for group in (entries, template_entries, component_entries):
-        _validate_deprecations(group)
+        _validate_deprecations(group, tombstones=tombstones)
     entries.sort(key=lambda item: str(item["id"]))
     template_entries.sort(key=lambda item: str(item["id"]))
     publisher = publisher_override or (publishers[0] if publishers else "unknown")
@@ -400,7 +401,6 @@ def build_catalog(
         "templates": template_entries,
         "components": component_entries,
     }
-    tombstones = _load_tombstones(registry)
     if tombstones:
         catalog["tombstones"] = tombstones
     return catalog

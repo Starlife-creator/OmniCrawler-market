@@ -39,9 +39,14 @@ def _validated_deprecation(value: Any, entry_id: str) -> Any:
     raise ValueError(f"{entry_id}: deprecated 需要非空 reason；replacement 可选且必须非空")
 
 
-def _validate_deprecations(entries: list[dict[str, Any]]) -> None:
+def _validate_deprecations(
+    entries: list[dict[str, Any]], *, tombstones: list[dict[str, Any]] | None = None,
+) -> None:
     links = {}
-    ids = {entry["id"] for entry in entries}
+    by_id = {entry["id"]: entry for entry in entries}
+    tombstones_by_id: dict[str, list[dict[str, Any]]] = {}
+    for tombstone in tombstones or []:
+        tombstones_by_id.setdefault(tombstone["id"], []).append(tombstone)
     for entry in entries:
         if "deprecated" not in entry:
             continue
@@ -49,7 +54,30 @@ def _validate_deprecations(entries: list[dict[str, Any]]) -> None:
         value = entry["deprecated"] = _validated_deprecation(entry["deprecated"], entry_id)
         replacement = value.get("replacement") if isinstance(value, dict) else None
         if replacement:
-            if replacement == entry_id or replacement not in ids:
+            if replacement == entry_id:
+                raise ValueError(f"{entry_id}: 无效的同类替代条目 {replacement}")
+            replacement_entry = by_id.get(replacement, {})
+            version = str(replacement_entry.get("version", ""))
+            revoked_versions = replacement_entry.get("revoked_versions")
+            tombstoned = False
+            for tombstone in tombstones_by_id.get(replacement, []):
+                removed_versions = tombstone.get("version") or tombstone.get("versions")
+                if isinstance(removed_versions, str):
+                    removed_versions = [removed_versions]
+                if not removed_versions or not version or version in removed_versions:
+                    tombstoned = True
+                    break
+            if (
+                replacement_entry.get("revoked")
+                or isinstance(revoked_versions, list) and version in revoked_versions
+                or tombstoned
+            ):
+                # Do not block publication of the revocation because of a stale
+                # recommendation. Keep the deprecation reason, not the unsafe link.
+                LOGGER.warning("%s: 移除指向已吊销或下架条目的替代指引 %s", entry_id, replacement)
+                value.pop("replacement")
+                continue
+            if replacement not in by_id:
                 raise ValueError(f"{entry_id}: 无效的同类替代条目 {replacement}")
             links[entry_id] = replacement
     done = set()
@@ -389,6 +417,9 @@ def _entry_from_template_market(path: Path) -> tuple[dict[str, Any], dict[str, A
     # P1-5：compatible_core semver 区间格式校验。
     _validate_compatible_core(template_id, raw.get("compatible_core"), path)
     entry = {key: raw[key] for key in _TEMPLATE_ENTRY_KEYS if key in raw}
+    # Match legacy template metadata: exactly False means no deprecation.
+    if entry.get("deprecated") is False:
+        entry.pop("deprecated")
     return entry, {
         "id": template_id,
         "publisher": str(raw["publisher"]),
