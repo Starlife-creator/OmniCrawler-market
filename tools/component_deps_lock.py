@@ -16,11 +16,11 @@ urllib3、annotated-types …）。
 ## 用法
 
 ```bash
-# 算一份快照（需要联网）。--root 指向含 recipe.json 的组件目录
-python tools/market/component_deps_lock.py --recipe market/components/ocr-paddle/recipe.json
+# 算一份快照（需要联网）。--recipe 指向组件配方
+python tools/component_deps_lock.py --recipe "/path/to/my-component/recipe.json"
 
 # 校验快照与配方一致（零网络，门禁用这个）
-python tools/market/component_deps_lock.py --recipe ... --check
+python tools/component_deps_lock.py --recipe "/path/to/my-component/recipe.json" --check
 ```
 
 ## 判据（--check 模式）
@@ -38,18 +38,19 @@ import re
 import sys
 import urllib.request
 from pathlib import Path
-from typing import Any
+
+if __package__:
+    from . import check_component_recipes as recipe_checks
+else:
+    import check_component_recipes as recipe_checks
+
+_normalize = recipe_checks.normalize_distribution
 
 #: 环境标记评估口径（CI 与本机都按 linux/cp313 算；只影响条件依赖的取舍）。
 _ENV = {"python_version": "3.13", "sys_platform": "linux", "platform_system": "Linux"}
 
 #: 不需要单独装的标准库/特殊项。
 _BUILTIN = {"argparse", "typing", "dataclasses"}
-
-
-def _normalize(name: str) -> str:
-    """PEP 503 规范名：`-` / `.` / `_` 等价。"""
-    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def _marker_ok(marker: str, platform: str = "windows") -> bool:
@@ -154,13 +155,6 @@ def compute_closure(seed_packages: list[str]) -> dict[str, list[str]]:
     return edges
 
 
-def _wheel_names(recipe: dict[str, Any]) -> str:
-    """把配方里所有 wheel 文件名拼成一串（用于子串匹配）。"""
-    return " ".join(
-        str(a.get("url") or "").rsplit("/", 1)[-1].lower() for a in recipe.get("artifacts") or []
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="组件依赖闭包快照")
     parser.add_argument("--recipe", required=True, type=Path)
@@ -174,35 +168,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     # 市场仓是独立 checkout，不依赖主仓 `omnicrawler` 包：
     # 用内联的结构校验与摘要（与主仓同算法）。
-    from check_component_recipes import _recipe_digest, load_recipe
-
-    recipe = load_recipe(recipe_path)
-    digest = _recipe_digest(recipe)
+    recipe = recipe_checks.load_recipe(recipe_path)
     out_path = args.out or recipe_path.parent / "deps.lock.json"
 
     if args.check:
         if not out_path.is_file():
             print(f"缺少依赖闭包快照：{out_path}", file=sys.stderr)
             return 1
-        snapshot = json.loads(out_path.read_text(encoding="utf-8"))
-        if snapshot.get("recipe_digest") != digest:
-            print(
-                "依赖闭包快照已过期：配方的 recipe_digest 变了但快照没重算。"
-                "请运行 component_deps_lock.py 重新生成。",
-                file=sys.stderr,
-            )
+        count, problems = recipe_checks.check_wheel_lock(recipe, out_path)
+        if problems:
+            for problem in problems:
+                print(problem, file=sys.stderr)
             return 1
-        haystack = _wheel_names(recipe)
-        missing = [
-            name
-            for name in snapshot.get("packages") or []
-            if _normalize(name) not in haystack.replace("-", "_").replace(".", "_")
-            and _normalize(name).replace("-", "_") not in haystack.replace("-", "_")
-        ]
-        if missing:
-            print(f"配方缺少闭包声明的包：{missing}", file=sys.stderr)
-            return 1
-        print(f"依赖闭包一致：{len(snapshot.get('packages') or [])} 个包")
+        print(f"依赖快照已核对：{count} 个包均有对应的 wheel 文件名（未下载、未安装）")
         return 0
 
     # 算闭包：种子 = 配方里 wheel 名对应的包（去掉版本与标签）
@@ -220,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     closure = sorted({pkg for deps in edges.values() for pkg in deps} | set(edges))
     snapshot = {
         "_comment": "依赖闭包快照（工具生成，勿手改）：改配方后请重新运行 component_deps_lock.py",
-        "recipe_digest": digest,
+        "recipe_digest": recipe_checks._recipe_digest(recipe),
         "python_version": _ENV["python_version"],
         "packages": closure,
     }

@@ -17,7 +17,7 @@ v1.0.13→v1.0.29 的 17 轮排查里，配方缺陷**全是同一类**——声
 ## 为什么能在本地跑（零网络、零下载）
 
 依赖闭包要联网查 PyPI，但那件事已经**固化成快照**（`deps.lock.json`，由
-`tools/market/component_deps_lock.py` 生成）。本门禁只读两个 JSON 做集合运算，
+`tools/component_deps_lock.py` 生成）。本门禁只读两个 JSON 做集合运算，
 **毫秒级，不联网，不下载任何 wheel**。
 
 维护者约束：不给本地开发机增加负担 —— 新增耗时目标 < 0.3 秒。
@@ -31,6 +31,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 #: 市场仓**不依赖主仓的 `omnicrawler` 包**：本工作流用的是独立 checkout。
 #: 所以这里不 import `component_recipe`，而是把必要的结构校验内联成本文件的函数
@@ -146,6 +147,55 @@ def _wheel_names(recipe: dict) -> list[str]:
         str(a.get("url") or "").rsplit("/", 1)[-1].lower()
         for a in recipe.get("artifacts") or []
     ]
+
+
+def normalize_distribution(name: str) -> str:
+    """PEP 503 distribution name, not the Python import or artifact name."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+# Read only the distribution field of a wheel basename. No downloads, imports or
+# version resolution: a similar project name or a tag is not evidence for a package.
+_WHEEL_BASENAME = re.compile(
+    r"([a-z0-9](?:[a-z0-9._]*[a-z0-9])?)-v?[0-9][a-z0-9.!+_]*-"
+    r"(?:[0-9][^/\\-]*-)?[a-z0-9_.]+-[a-z0-9_.]+-[a-z0-9_.]+\.whl",
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def check_wheel_lock(recipe: dict, lock_path: Path) -> tuple[int, list[str]]:
+    """Shared read-only result for the recipe gate and the author's --check command."""
+    try:
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return 0, [f"{lock_path.name} 无法读取：{exc}"]
+    if not isinstance(lock, dict):
+        return 0, [f"{lock_path.name} 必须是 JSON 对象"]
+    problems = []
+    if lock.get("recipe_digest") != _recipe_digest(recipe):
+        problems.append(f"{lock_path.name} 已过期（配方的 recipe_digest 与快照不符）")
+    packages = lock.get("packages")
+    if not isinstance(packages, list) or not packages or not all(
+        isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", name)
+        for name in packages
+    ):
+        return 0, [*problems, f"{lock_path.name} 的 packages 必须是非空的发行包名称列表"]
+    expected = {normalize_distribution(name) for name in packages}
+    available = set()
+    for artifact in recipe["artifacts"]:
+        if artifact.get("format") not in (None, "whl"):
+            continue
+        try:
+            path = urlsplit(str(artifact.get("url") or "")).path
+        except ValueError:
+            continue  # An invalid URL is no evidence for a distribution.
+        match = _WHEEL_BASENAME.fullmatch(unquote(path.rsplit("/", 1)[-1]))
+        if match:
+            available.add(normalize_distribution(match[1]))
+    missing = sorted(expected - available)
+    if missing:
+        problems.append(f"配方缺少闭包声明的包 {missing}（按 wheel 文件名中的完整发行包名核对）")
+    return len(expected), problems
 
 
 def _arch_from_filename(filename: str) -> set[str]:
@@ -306,7 +356,6 @@ def check_recipe(recipe_path: Path) -> list[str]:
     except RecipeError as exc:
         return [f"{recipe_path.parent.name}: 配方不合法 —— {exc}"]
     wheels = _wheel_names(recipe)
-    haystack = " ".join(wheels)
     kind = component_kind(recipe)
     problems.extend(_check_provides(recipe_path, recipe))
     # 清单完整性：**改过配方就必须重签**，这一项专门抓「忘了重签」。
@@ -434,22 +483,8 @@ def check_recipe(recipe_path: Path) -> list[str]:
     # ── 6) 依赖闭包快照：配方的 wheel 必须覆盖快照里的每个包 ─────────────
     lock_path = recipe_path.parent / "deps.lock.json"
     if lock_path.is_file():
-        snapshot = json.loads(lock_path.read_text(encoding="utf-8"))
-        if snapshot.get("recipe_digest") != _recipe_digest(recipe):
-            problems.append(
-                f"{recipe_path.parent.name}: deps.lock.json 已过期"
-                f"（配方改过但快照没重算）"
-            )
-        normalized_hay = haystack.replace("-", "_").replace(".", "_")
-        missing_pkgs = [
-            name
-            for name in snapshot.get("packages") or []
-            if re.sub(r"[-_.]+", "_", name).lower() not in normalized_hay
-        ]
-        if missing_pkgs:
-            problems.append(
-                f"{recipe_path.parent.name}: 配方缺少闭包声明的包 {missing_pkgs}"
-            )
+        _, lock_problems = check_wheel_lock(recipe, lock_path)
+        problems.extend(f"{recipe_path.parent.name}: {problem}" for problem in lock_problems)
     elif component_kind(recipe) == "wheel-pack":
         # **只有 wheel-pack 需要依赖闭包快照**：它装的是 Python 包集合，
         # 「装了哪些包」是它的核心声明。
@@ -459,7 +494,7 @@ def check_recipe(recipe_path: Path) -> list[str]:
         # （`component_deps_lock.py` 会报「没有可识别的 wheel 文件名」）。
         problems.append(
             f"{recipe_path.parent.name}: 缺少依赖闭包快照 deps.lock.json"
-            f"（运行 tools/market/component_deps_lock.py 生成）"
+            f"（用 tools/component_deps_lock.py 为草稿生成快照）"
         )
 
     return problems
@@ -581,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
         problems.extend(check_recipe(recipe_path))
 
     if problems:
-        print("组件配方声明与构件字节不一致：", file=sys.stderr)
+        print("组件配方静态检查未通过：", file=sys.stderr)
         for item in problems:
             print(f"  - {item}", file=sys.stderr)
         return 1

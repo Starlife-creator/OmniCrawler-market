@@ -189,6 +189,15 @@ python tools/check_component_recipes.py --root "/path/to/my-component"
 请一起处理输出中的能力、清单和数据构件问题；退出码 0 仅表示这些静态检查通过，
 不代表已经验签、下载、安装或运行。
 
+## 离线自查 wheel-pack 组件的依赖快照
+
+对于 `wheel-pack` 组件，同一条配方检查还会核对 `deps.lock.json`。若只想检查依赖快照，
+可运行 `python tools/component_deps_lock.py --recipe "/path/to/my-component/recipe.json" --check`
+（只读、离线；不要省略 `--check`）。清单里的每个发行包必须有自己的 wheel 文件名：
+例如 `demo_widget_extra-1.0-py3-none-any.whl` 对应 `demo-widget-extra`，不能代替
+`demo-widget`。大小写和名称中的 `-`、`_`、`.` 不造成误报。先核对配方列出的构件和依赖，
+不要为了消除缺包提示而从快照中删包。该检查不重新解析上游依赖，也不代表已下载构件或能在目标平台运行。
+
 ## DCO
 
 所有 PR 中的提交必须包含 `Signed-off-by`。这表示你同意 Developer Certificate of Origin，
