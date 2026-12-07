@@ -24,7 +24,11 @@ class Control extends EventTarget {
 
 function listPage(search) {
   const cards = data.cards.map(attrs => new Control(attrs));
-  const buttons = data.buttons.map(attrs => new Control(attrs));
+  const buttons = data.buttons.map(attrs => {
+    const b = new Control(attrs), count = attrs['data-tag-chip'] ? new Control() : null;
+    b.querySelector = selector => selector === '.tag-chip-num' ? count : null;
+    return b;
+  });
   const ids = Object.fromEntries(buttons.filter(b => b.attrs.id).map(b => [b.attrs.id, b]));
   for (const id of ['q', 'live', 'nomatch']) ids[id] = new Control();
   for (const [id, values] of Object.entries(data.options)) {
@@ -58,6 +62,55 @@ function listPage(search) {
 }
 
 const p = listPage('');
+if (data.contextual_tag_counts) {
+  function count(page, tag, n, active = false) {
+    const chip = page.find('data-tag-chip', tag);
+    assert.equal(chip.querySelector('.tag-chip-num').textContent, String(n), tag);
+    assert.equal(chip.disabled, n === 0 && !active, tag);
+    assert.equal(chip.getAttribute('aria-pressed'), String(active), tag);
+    assert.ok(chip.getAttribute('aria-label').includes('匹配 ' + n + ' 个条目'), tag);
+  }
+  function select(page, id, value) {
+    page.ids[id].value = value;
+    page.ids[id].emit(id === 'q' ? 'input' : 'change');
+  }
+  count(p, 'pdf', 3);
+  select(p, 'kind', 'plugin');
+  p.find('data-tag-chip', '学术').emit('click');
+  assert.deepEqual(p.shownLinks(), ['zeta-downloader.html']);
+  count(p, '学术', 1, true);
+  count(p, 'pdf', 2); // replacements, not the intersection with 学术
+  count(p, '抽取', 1);
+  count(p, '工具', 0);
+  p.find('data-tag-chip', 'pdf').emit('click');
+  assert.equal(p.shownLinks().length, 2);
+  select(p, 'q', 'alpha');
+  count(p, 'pdf', 1, true);
+  count(p, '学术', 0);
+  select(p, 'q', '');
+  select(p, 'cat', 'plugin:utility');
+  count(p, 'pdf', 1, true);
+  count(p, '抽取', 0);
+  p.ids['reset-filters'].emit('click');
+  count(p, 'pdf', 3);
+  count(p, '工具', 2);
+  select(p, 'platform', 'linux');
+  count(p, 'pdf', 1);
+  count(p, '工具', 1);
+  select(p, 'platform', 'windows');
+  count(p, 'pdf', 0);
+  count(p, '工具', 1);
+  // Existing zero-result URLs still keep their tag. It is enabled so one click removes just the tag.
+  const legacy = listPage('?platform=windows&tag=pdf');
+  assert.deepEqual(legacy.shownLinks(), []);
+  assert.equal(new URLSearchParams(legacy.location.search).get('tag'), 'pdf');
+  count(legacy, 'pdf', 0, true);
+  legacy.find('data-tag-chip', 'pdf').emit('click');
+  assert.deepEqual(legacy.shownLinks(), ['win-pack.html']);
+  assert.equal(new URLSearchParams(legacy.location.search).get('platform'), 'windows');
+  count(legacy, 'pdf', 0);
+  return;
+}
 if (data.result_jump) {
   const q = p.ids.q, jump = p.ids['jump-result'];
   assert.equal(jump.getAttribute('type'), 'button'); // never implicitly submit on IME/Enter

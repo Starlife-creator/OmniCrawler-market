@@ -129,6 +129,7 @@ border-radius:10px;padding:.46rem .82rem;cursor:pointer}
 .tag-bar-label{font-size:.75rem;font-weight:600;letter-spacing:.04em;color:var(--muted);margin-right:.2rem}
 .tag-chip{font:inherit;font-size:.79rem;font-weight:500;color:var(--muted);background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:.22rem .68rem;cursor:pointer;display:inline-flex;align-items:center;gap:.34rem;line-height:1.4}
 .tag-chip:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.tag-chip:disabled{color:var(--muted);background:transparent;border:1px dashed var(--line);cursor:not-allowed}
 .tag-chip.is-active{color:#fff;background:var(--accent);border-color:var(--accent);font-weight:600}
 html[data-theme="dark"] .tag-chip.is-active{color:#081612;background:var(--accent);border-color:var(--accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag-chip.is-active{color:#081612;background:var(--accent);border-color:var(--accent)}}

@@ -38,8 +38,11 @@ _JS_LIST = """
   var groups=[].slice.call(document.querySelectorAll('section.group[data-kind]'));
   var segTabs=[].slice.call(document.querySelectorAll('[data-kind-tab]'));
   var tagChips=[].slice.call(document.querySelectorAll('[data-tag-chip]'));
+  var clearTagBtn=tagChips.find(function(btn){return btn!==customTagBtn&&!btn.getAttribute('data-tag-chip');});
   var cardTags=[].slice.call(document.querySelectorAll('[data-card-tag]'));
   var platformChips=[].slice.call(document.querySelectorAll('[data-card-platform]'));
+  // Immutable renderer data: count and filter the same tags without decoding them per keystroke.
+  var tagsByCard=new Map(cards.map(function(el){return [el,values(el,'data-tags')];}));
   var total=cards.length;
   var activeTag='',activeTagLabel='',committedQuery='',composing=false;
   function category(){
@@ -65,13 +68,19 @@ _JS_LIST = """
       tab.setAttribute('aria-selected',on?'true':'false');
     });
   }
-  function syncTagChips(t){
+  function syncTagChips(t,counts){
     var hitStatic=false;
     tagChips.forEach(function(chip){
       if(chip===customTagBtn){return;}
       var val=chip.getAttribute('data-tag-chip')||'';
       var on=(val===t);
       if(t&&on){hitStatic=true;}
+      if(val){
+        var n=counts.get(val)||0;
+        chip.querySelector('.tag-chip-num').textContent=String(n);
+        chip.setAttribute('aria-label',(chip.getAttribute('data-tag-label')||val)+'，匹配 '+n+' 个条目');
+        chip.disabled=!on&&n===0; // An active zero-result tag from a shared URL can still be cleared.
+      }
       chip.classList.toggle('is-active',on);
       chip.setAttribute('aria-pressed',on?'true':'false');
     });
@@ -94,14 +103,12 @@ _JS_LIST = """
       btn.setAttribute('aria-pressed',String(on));
     });
   }
-  function hasValue(el,attr,t){
-    if(!t){return true;}
+  function values(el,attr){
     try{
       var arr=JSON.parse(el.getAttribute(attr)||'[]');
-      return Array.isArray(arr)&&arr.indexOf(t)>=0;
-    }catch(_e){return false;}
+      return Array.isArray(arr)?arr:[];
+    }catch(_e){return [];}
   }
-  function hasTag(el,t){return hasValue(el,'data-tags',t);}
   function nums(v){var m=String(v||'').match(/\\d+/g)||[];return m.map(Number);}
   function cmpOrder(a,b){return Number(a.dataset.order)-Number(b.dataset.order);}
   function cmpText(x,y){
@@ -145,6 +152,7 @@ _JS_LIST = """
   }
   function apply(){
     var needle=committedQuery.toLowerCase(),k=kind.value,c=category(),s=sort.value,shown=0;
+    var tagCounts=new Map();
     if(platform){
       platform.disabled=(k!=='all'&&k!=='component');
       if(k!=='component'){platform.value='';}
@@ -156,7 +164,6 @@ _JS_LIST = """
       btn.setAttribute('aria-pressed',String(on));
     });
     syncTabs(k);
-    syncTagChips(activeTag);
     groups.forEach(function(g){
       var list=g.querySelector('.grid');
       if(!list){return;}
@@ -166,8 +173,13 @@ _JS_LIST = """
         if(needle&&String(el.dataset.search||'').indexOf(needle)<0){ok=false;}
         if(ok&&c&&el.dataset.category!==c){ok=false;}
         if(ok&&k!=='all'&&el.dataset.kind!==k){ok=false;}
-        if(ok&&!hasTag(el,activeTag)){ok=false;}
-        if(ok&&!hasValue(el,'data-platforms',p)){ok=false;}
+        if(ok&&p&&values(el,'data-platforms').indexOf(p)<0){ok=false;}
+        if(ok){
+          // Selecting a tag replaces the active tag; all other filters still apply.
+          var tags=tagsByCard.get(el);
+          tags.forEach(function(t){tagCounts.set(t,(tagCounts.get(t)||0)+1);});
+          if(activeTag&&tags.indexOf(activeTag)<0){ok=false;}
+        }
         el.hidden=!ok;
         if(ok){n++;}
       });
@@ -176,6 +188,7 @@ _JS_LIST = """
       if(badge){badge.textContent=String(n);}
       shown+=n;
     });
+    syncTagChips(activeTag,tagCounts);
     var dirty=Boolean(needle||k!=='all'||c||activeTag||s!=='order');
     if(resetBtn){resetBtn.hidden=!dirty;}
     syncUrl(committedQuery,k,c,activeTag,s,p);
@@ -201,7 +214,9 @@ _JS_LIST = """
     chip.addEventListener('click',function(){
       var val=chip.getAttribute('data-tag-chip')||'';
       var lbl=chip.getAttribute('data-tag-label')||val;
+      var focused=(document.activeElement===chip);
       toggleTag(val,lbl);
+      if(focused&&(chip.disabled||chip.hidden)&&clearTagBtn){clearTagBtn.focus();}
     });
   });
   cardTags.forEach(function(btn){

@@ -161,9 +161,8 @@ def test_tag_filter_chips_derived_sorted_and_rendered_harmoniously() -> None:
     assert [] in parsed_tags
     assert 'data-card-tag="pdf"' in list_html
 
-    # 客户端脚本联动：胶囊切换、URL ?tag= 同步、重置按钮恢复全部标签
-    assert "syncTagChips(activeTag)" in list_html
-    assert "hasTag(el,activeTag)" in list_html
+    # 表明数字口径；具体的筛选、切换与清空行为另经交互脚本回归。
+    assert "保留其他条件时的匹配数" in list_html
     assert "sp.set('tag',t)" in list_html
 
     # 首页热门标签直达链接与迷你卡片摘要
@@ -267,6 +266,14 @@ def _run_script_fixture(controls: _Controls, **extra) -> None:
 
 def test_rendered_result_jump_only_offered_for_nonempty_results() -> None:
     _run_script_fixture(_Controls(discovery.render(_multi_entry_catalog())), result_jump=True)
+
+
+def test_tag_counts_keep_other_filters_but_replace_the_current_tag() -> None:
+    catalog = _multi_entry_catalog()
+    linux = catalog["components"][0]
+    linux["tags"] = ["PDF", "工具"]
+    catalog["components"].append({**linux, "id": "win-pack", "platforms": ["windows"], "tags": ["工具"]})
+    _run_script_fixture(_Controls(discovery.render(catalog)), contextual_tag_counts=True)
 
 
 def test_current_catalog_filter_results_match_declared_platforms_and_tags() -> None:

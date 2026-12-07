@@ -597,7 +597,7 @@ def _tag_filter_bar(tag_stats: list[tuple[str, str, int]]) -> str:
     )
     return (
         '<div class="tag-bar" id="tag-filters" role="group" aria-label="按标签胶囊筛选">'
-        '<span class="tag-bar-label">标签筛选</span>'
+        '<span class="tag-bar-label">标签筛选（保留其他条件时的匹配数）</span>'
         + "".join(chips)
         + "</div>"
     )
