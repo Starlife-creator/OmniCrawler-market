@@ -118,16 +118,17 @@ def _chips(items: list[object], cls: str = "chip", kind: str = "") -> str:
     return out
 
 
-def _tag_buttons(items: list[object]) -> str:
+def _tag_buttons(items: list[object], *, platform: bool = False) -> str:
     """渲染卡片内可点击筛选的标签胶囊（全部经 HTML 实体转义）。"""
     values = [_text(item).strip() for item in items]
     values = [v for v in values if v]
     if not values:
         return ""
     head, rest = values[:_FACTS_LIMIT], values[_FACTS_LIMIT:]
+    attr, label = ("data-card-platform", "组件平台") if platform else ("data-card-tag", "标签")
     out = "".join(
-        f'<button type="button" class="tag tag-btn" data-card-tag="{_esc(v.casefold())}"'
-        f' title="按标签「{_esc(v)}」筛选">{_esc(v)}</button>'
+        f'<button type="button" class="tag tag-btn" {attr}="{_esc(v.casefold())}"'
+        f' aria-pressed="false" title="按{label}「{_esc(v)}」筛选">{_esc(v)}</button>'
         for v in head
     )
     if rest:
@@ -194,31 +195,33 @@ def _entry_tags(entry: dict, kind: str) -> list[str]:
     return unique
 
 
+def _catalog_tag_sets(tagged_entries: list[tuple[str, dict]]) -> list[list[str]]:
+    """首页计数和列表筛选共用：仅当整份目录无标签时，才把类别当作标签。"""
+    tags = [_entry_tags(entry, kind) for kind, entry in tagged_entries]
+    if any(tags):
+        return tags
+    categories = [_entry_category(entry, kind).strip() for kind, entry in tagged_entries]
+    return [[category] if category else [] for category in categories]
+
+
+def _tag_counts(tag_sets: list[list[str]], limit: int) -> list[tuple[str, str, int]]:
+    counts: dict[str, int] = {}
+    labels: dict[str, str] = {}
+    for tags in tag_sets:
+        for label in tags:
+            key = label.casefold()
+            counts[key] = counts.get(key, 0) + 1
+            labels.setdefault(key, label)
+    ordered_keys = sorted(counts, key=lambda k: (-counts[k], k, labels[k]))
+    return [(key, labels[key], counts[key]) for key in ordered_keys[:limit]]
+
+
 def _collect_catalog_tags(
     tagged_entries: list[tuple[str, dict]],
     *,
     limit: int = _TAG_CHIP_LIMIT,
 ) -> list[tuple[str, str, int]]:
-    """聚合全目录标签并返回确定性排序的 `[(key_casefold, display_label, count), ...]`。
-
-    若目录中所有条目均未声明标签/平台（如极简测试样例），则回退使用条目类别派生胶囊。
-    """
-    counts: dict[str, int] = {}
-    labels: dict[str, str] = {}
-    for kind, entry in tagged_entries:
-        for label in _entry_tags(entry, kind):
-            key = label.casefold()
-            counts[key] = counts.get(key, 0) + 1
-            labels.setdefault(key, label)
-    if not counts:
-        for kind, entry in tagged_entries:
-            cat = _entry_category(entry, kind).strip()
-            if cat:
-                key = cat.casefold()
-                counts[key] = counts.get(key, 0) + 1
-                labels.setdefault(key, cat)
-    ordered_keys = sorted(counts, key=lambda k: (-counts[k], k, labels[k]))
-    return [(key, labels[key], counts[key]) for key in ordered_keys[:limit]]
+    return _tag_counts(_catalog_tag_sets(tagged_entries), limit)
 
 
 def _repo_link(repo: str, path: str, label: str) -> str:
@@ -615,6 +618,7 @@ def _card(
     official: set[str],
     order: int,
     listing_markdown: str | None = None,
+    filter_tags: list[str] | None = None,
 ) -> str:
     id_ = str(entry.get("id") or "")
     name = str(entry.get("name") or id_)
@@ -624,14 +628,17 @@ def _card(
     updated = str(entry.get("updated_at") or "")
     license_ = str(entry.get("license") or "")
     core = str(entry.get("compatible_core") or "")
-    tags = [str(tag) for tag in (entry.get("tags") or [])]
+    tags = _entry_tags(entry, kind)
     types = [str(item) for item in (entry.get("plugin_types") or [])]
     kind_label = _KIND_LABELS.get(kind, "条目")
-    tag_keys = [item.casefold() for item in _entry_tags(entry, kind)]
+    tag_keys = [item.casefold() for item in (tags if filter_tags is None else filter_tags)]
     tags_attr = _esc(json.dumps(tag_keys, ensure_ascii=False))
+    platform_attr = ""
 
     if kind == "component":
         platforms = [str(p) for p in (entry.get("platforms") or [])]
+        platform_keys = [item.strip().casefold() for item in platforms if item.strip()]
+        platform_attr = f' data-platforms="{_esc(json.dumps(platform_keys, ensure_ascii=False))}"'
         architectures = [str(a) for a in (entry.get("architectures") or [])]
         engine = _component_engine_label(entry)
         size_text = _format_bytes(entry.get("declared_total_bytes"))
@@ -656,7 +663,7 @@ def _card(
         chip_html = " ".join(
             part
             for part in (
-                _tag_buttons(platforms),
+                _tag_buttons(platforms, platform=True),
                 _chips(architectures, "chip", "arch"),
                 _chips([engine] if (is_ocr and engine) else [], "chip", "type"),
                 _tag_buttons(tags),
@@ -687,7 +694,7 @@ def _card(
     tags_block = f'<p class="tags">{chip_html}</p>' if chip_html.strip() else ""
     return (
         f'<article class="card" data-kind="{_esc(kind)}" data-name="{_esc(name)}"'
-        f' data-category="{_esc(category)}" data-tags="{tags_attr}"'
+        f' data-category="{_esc(category)}" data-tags="{tags_attr}"{platform_attr}'
         f' data-version="{_esc(version)}" data-updated="{_esc(updated)}" data-order="{order}"'
         f' data-search="{search_attr}">'
         '<div class="card-head">'
@@ -888,17 +895,9 @@ def _list_page(
         + [("template", e) for e in templates]
         + [("component", e) for e in components]
     )
-    tag_stats = _collect_catalog_tags(tagged_entries, limit=_TAG_CHIP_LIMIT)
-    tag_bar_html = _tag_filter_bar(tag_stats)
+    tag_sets = _catalog_tag_sets(tagged_entries)
+    tag_bar_html = _tag_filter_bar(_tag_counts(tag_sets, _TAG_CHIP_LIMIT))
 
-    plugin_cards = "".join(
-        _card(entry, kind="plugin", official=official, order=index)
-        for index, entry in enumerate(plugins)
-    )
-    template_cards = "".join(
-        _card(entry, kind="template", official=official, order=len(plugins) + index)
-        for index, entry in enumerate(templates)
-    )
     def _listing_for(entry: dict) -> str | None:
         """组件卡片摘要兜底要用的 listing.md 文本（无声明/读不到即 None）。"""
         rel = str(entry.get("description_file") or "")
@@ -909,16 +908,30 @@ def _list_page(
             return source.read_text(encoding="utf-8") if source.is_file() else None
         return source  # 直接喂入文本（测试 / 其他来源）
 
-    component_cards = "".join(
-        _card(
-            entry,
-            kind="component",
-            official=official,
-            order=len(plugins) + len(templates) + index,
-            listing_markdown=_listing_for(entry),
+    cards: dict[str, list[str]] = {"plugin": [], "template": [], "component": []}
+    for index, ((kind_key, entry), filter_tags) in enumerate(zip(tagged_entries, tag_sets, strict=True)):
+        cards[kind_key].append(
+            _card(
+                entry, kind=kind_key, official=official, order=index, filter_tags=filter_tags,
+                listing_markdown=_listing_for(entry) if kind_key == "component" and not entry.get("summary") else None,
+            )
         )
-        for index, entry in enumerate(components)
-    )
+    platform_labels: dict[str, str] = {}
+    for entry in components:
+        for value in entry.get("platforms") or []:
+            label = str(value).strip()
+            if label:
+                platform_labels.setdefault(label.casefold(), label)
+    platform_field = ""
+    if platform_labels:
+        options = "".join(
+            f'<option value="{_esc(key)}">{_esc(label)}</option>' for key, label in sorted(platform_labels.items())
+        )
+        platform_field = (
+            '<label class="field"><span class="lbl">组件平台</span>'
+            '<select id="platform" aria-label="按组件声明的支持平台筛选">'
+            '<option value="">不限平台</option>' + options + '</select></label>'
+        )
 
     def _options(entries: list[dict], kind_key: str) -> str:
         seen = sorted({_entry_category(e, kind_key) for e in entries if _entry_category(e, kind_key)})
@@ -939,7 +952,7 @@ def _list_page(
 <div>
 <p class="eyebrow">CATALOG EXPLORER · PLUGINS · TEMPLATES · RECIPES</p>
 <h1 class="page-title">全部条目 <span class="count">{total}</span></h1>
-<p class="lede">搜索与筛选只作用于本页展示；按 <kbd>/</kbd> 可快速聚焦搜索框，点击下方标签胶囊或卡片标签可组合筛选，点进任意条目查看权限、配方声明、版本与信任信息。</p>
+<p class="lede">按 <kbd>/</kbd> 搜索，或组合类别和标签筛选。{"要找适合自己平台的组件，可选「组件平台」或点击组件卡片上的平台名。" if platform_field else ""}点开条目查看权限、版本和信任信息。</p>
 </div>
 <div class="seg-tabs" role="tablist" aria-label="按市场分支快速切换">
 <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-kind-tab="all">全部 <span class="seg-num">{total}</span></button>
@@ -953,6 +966,7 @@ def _list_page(
 <span class="search-wrap"><input id="q" type="search" aria-label="搜索市场条目" placeholder="按 / 搜索名称、标签、ID…" autocomplete="off"><kbd class="search-kbd" aria-hidden="true">/</kbd></span></label>
 <label class="field"><span class="lbl">范围</span>
 <select id="kind" aria-label="按市场分支筛选"><option value="all">全部</option><option value="plugin">仅插件</option><option value="template">仅模板</option><option value="component">仅组件</option></select></label>
+{platform_field}
 <label class="field"><span class="lbl">类别</span>
 <select id="cat" aria-label="按条目类别筛选"><option value="all">全部类别</option>{category_groups}</select></label>
 <label class="field"><span class="lbl">排序</span>
@@ -963,15 +977,15 @@ def _list_page(
 {tag_bar_html}
 <section class="group" data-kind="plugin" id="plugins">
 <h2>插件 <span class="count">{len(plugins)}</span></h2>
-<div class="grid">{plugin_cards}</div>
+<div class="grid">{"".join(cards["plugin"])}</div>
 </section>
 <section class="group" data-kind="template" id="templates">
 <h2>模板 <span class="count">{len(templates)}</span></h2>
-<div class="grid">{template_cards}</div>
+<div class="grid">{"".join(cards["template"])}</div>
 </section>
 <section class="group" data-kind="component" id="components">
 <h2>组件 <span class="count">{len(components)}</span></h2>
-<div class="grid">{component_cards}</div>
+<div class="grid">{"".join(cards["component"])}</div>
 </section>
 <p class="nomatch" id="nomatch" hidden>没有匹配的条目，试着换个关键词、切换标签或点击「重置筛选」。</p>
 """
@@ -1218,7 +1232,8 @@ def _detail_page(
 <header class="detail-head">
 <h1>{_esc(name)}</h1>
 <p class="card-id"><code id="entry-id">{_esc(id_)}</code>
-<button type="button" class="copy" data-copy="{_esc(id_)}">复制 ID</button></p>
+<button type="button" class="copy" data-copy="{_esc(id_)}">复制 ID</button>
+<span id="copy-status" role="status"></span></p>
 <p class="badges">{_badges(entry, official, kind=kind)} {_usage_badge(entry, kind)}</p>
 <p class="summary">{_esc(summary)}</p>
 <p class="meta">{meta_line}</p>

@@ -6,10 +6,14 @@ from __future__ import annotations
 import html
 import json
 import re
+import shutil
+import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import discovery
 import generate_discovery_page as legacy_entry
+import pytest
 from discovery import _css, _js, _pages
 from discovery import build as discovery_build
 
@@ -174,6 +178,97 @@ def test_tag_filter_falls_back_to_categories_when_no_tags_declared() -> None:
     assert 'data-tag-chip="utility"' in list_html
     assert 'data-tag-chip="processor"' in list_html
     assert 'data-tag-chip="sites/academic"' in list_html
+    assert sorted(json.loads(html.unescape(raw)) for raw in re.findall(r'data-tags="([^"]*)"', list_html)) == [
+        ["component"], ["processor"], ["sites/academic"], ["utility"],
+    ]
+
+
+class _Controls(HTMLParser):
+    """Feed only decoded renderer controls (not executable listing content) to the JS fixture."""
+
+    def __init__(self, page: str) -> None:
+        super().__init__()
+        self.cards: list[dict] = []
+        self.buttons: list[dict] = []
+        self.options: dict[str, list[str]] = {}
+        self.current_select = ""
+        self.feed(page)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        data = dict(attrs)
+        if tag == "article":
+            self.cards.append(data)
+        elif tag == "button":
+            self.buttons.append(data)
+        elif tag == "select":
+            self.current_select = str(data["id"])
+            self.options[self.current_select] = []
+        elif tag == "option" and self.current_select:
+            self.options[self.current_select].append(str(data["value"]))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "select":
+            self.current_select = ""
+
+
+def test_platform_controls_come_from_recipes_not_business_tags() -> None:
+    catalog = _multi_entry_catalog()
+    # Category matches a *different* entry's tag; an explicit business tag may even have a platform's name.
+    catalog["templates"][0].update(category="pdf", tags=["linux"])
+    controls = _Controls(discovery.render(catalog))
+    cards = {card["data-kind"]: card for card in controls.cards}
+    assert json.loads(cards["component"]["data-platforms"]) == ["linux"]
+    assert json.loads(cards["component"]["data-tags"]) == []
+    assert json.loads(cards["template"]["data-tags"]) == ["linux"]
+    assert "data-platforms" not in cards["template"]
+    assert controls.options["platform"] == ["", "linux"]
+    for attr in ("data-card-platform", "data-card-tag"):
+        assert sum(button.get(attr) == "linux" for button in controls.buttons) == 1
+    assert all(not (b.get("data-card-platform") and b.get("data-card-tag")) for b in controls.buttons)
+
+
+def _run_script_fixture(controls: _Controls, **extra) -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("interactive script regression requires Node.js (no npm dependencies)")
+    payload = dict(cards=controls.cards, buttons=controls.buttons, options=controls.options,
+                   list_js=_js._JS_LIST, detail_js=_js._JS_DETAIL, **extra)
+    subprocess.run(
+        [node, str(Path(__file__).with_name("discovery_controls.cjs"))],
+        input=json.dumps(payload), text=True, check=True, timeout=10,
+    )
+
+
+def test_current_catalog_filter_results_match_declared_platforms_and_tags() -> None:
+    catalog = json.loads((_REGISTRY / "catalog.json").read_bytes())
+    components = catalog["components"]
+    entries = catalog["plugins"] + catalog["templates"] + components
+    controls = _Controls(discovery.render(catalog))
+    # Read independent expectations from the catalogue, not the card's HTML data attributes.
+    platforms: dict[str, list[str]] = {}
+    tags: dict[str, list[str]] = {}
+    for entry in components:
+        for key in {p.strip().casefold() for p in entry.get("platforms", [])}:
+            platforms.setdefault(key, []).append(entry.get("name") or entry["id"])
+    for entry in entries:
+        for key in {t.strip().casefold() for t in entry.get("tags", [])}:
+            tags.setdefault(key, []).append(entry.get("name") or entry["id"])
+    _run_script_fixture(controls, inventory={"platforms": platforms, "tags": tags})
+
+
+def test_filter_and_copy_interactions_using_rendered_controls() -> None:
+    catalog = _multi_entry_catalog()
+    catalog["templates"][0].update(category="PDF", tags=["linux"])
+    catalog["components"].append({
+        "id": "second-recipe", "name": "Windows 配方", "platforms": ["windows"],
+        "tags": ["PDF"],
+    })
+    pages = discovery.build_site(catalog)
+    controls = _Controls(pages["catalog.html"])
+    detail = pages["sites/market/demo-scholar.html"]
+    assert 'id="copy-status" role="status"' in detail
+    assert '<code id="entry-id">sites/market/demo-scholar</code>' in detail
+    _run_script_fixture(controls, entry_id="sites/market/demo-scholar")
 
 
 def test_hostile_tags_and_names_in_chips_and_data_attributes_escaped() -> None:
