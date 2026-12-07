@@ -296,9 +296,14 @@ def _usage_badge(entry: dict, kind: str) -> str:
     return f'<span class="b b-risk b-risk-{level}">{_esc(label)}</span>'
 
 
+def _file_reference(entry: dict, field: str) -> str:
+    value = entry.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _reviewed(entry: dict) -> bool:
-    """已审核＝维护者复签文件存在（M5：已审核＝流程状态）。"""
-    return bool(str(entry.get("maintainer_package_signature_file") or "").strip())
+    """M5 已审核徽章认目录中的复签文件引用；缺少引用不代表文件不存在。"""
+    return bool(_file_reference(entry, "maintainer_package_signature_file"))
 
 
 def _official(entry: dict, official: set[str]) -> bool:
@@ -1022,6 +1027,29 @@ def _list_page(
     )
 
 
+def _package_trust_rows(entry: dict, *, official: set[str], repo: str) -> list[tuple[str, str]]:
+    """只展示目录实际索引的文件，区分创作者单文件签名、整包签名和维护者复签。"""
+    review = (
+        "目录已列出复签文件（已审核）" if _reviewed(entry)
+        else "目录未列出复签文件，不能据此判断是否已复签。"
+    )
+    rows = [
+        ("官方认证作者", "是" if _official(entry, official) else "否"),
+        ("维护者复签", review),
+    ]
+    for label, field, link_label in (
+        ("包清单", "package_manifest_file", "查看包清单"),
+        ("创作者包签名", "creator_package_signature_file", "查看创作者包签名"),
+        ("维护者包签名", "maintainer_package_signature_file", "查看维护者包签名"),
+        ("创作者单文件签名（兼容）", "creator_signature_file", "查看单文件签名"),
+        ("创作者身份", "creator_identity_file", "查看创作者身份文件"),
+    ):
+        path = _file_reference(entry, field)
+        if path:
+            rows.append((label, _repo_link(repo, path, link_label)))
+    return rows
+
+
 def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, str, list[tuple[str, str]]]:
     """渲染组件专属的（安装指引面板、配方与上游构件面板、信任事实行）。"""
     recipe_file = str(entry.get("recipe_file") or "")
@@ -1096,8 +1124,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
         ("条目类型", "组件配方（<code>components</code>）"),
         ("配方文件", _repo_link(repo, recipe_file, "recipe.json")),
         ("配方摘要", f'<code class="hash">{_esc(recipe_digest)}</code>' if recipe_digest else ""),
-        ("配方签名", _repo_link(repo, str(entry.get("recipe_signature_file") or ""), "recipe.json.sig")),
-        ("创作者身份", _repo_link(repo, str(entry.get("creator_identity_file") or ""), "creator.identity")),
+        ("配方签名", _repo_link(repo, _file_reference(entry, "recipe_signature_file"), "recipe.json.sig")),
     ]
     return install_panel, recipe_panel, trust_rows
 
@@ -1156,8 +1183,6 @@ def _detail_page(
         install_panel, middle_panel, comp_trust_rows = _component_sections(
             entry, repo=repo, doc_path=doc_path
         )
-        comp_trust_rows.insert(1, ("官方认证作者", "是" if _official(entry, official) else "否"))
-        comp_trust_rows.insert(2, ("维护者复签", "有（已审核）" if _reviewed(entry) else "无"))
         version_rows: list[tuple[str, str]] = [
             ("当前配方版本", f"<code>v{_esc(version)}</code>" if version else ""),
             ("配方 SHA-256", f'<code class="hash">{_esc(entry.get("recipe_digest"))}</code>' if entry.get("recipe_digest") else ""),
@@ -1174,7 +1199,7 @@ def _detail_page(
             f'<span class="k">{_esc(license_ or "上游许可")}</span>'
             f'<span class="k">发布者 {_esc(publisher or "—")}</span>'
         )
-        trust_facts_html = _facts(comp_trust_rows)
+        trust_facts_html = _facts([*comp_trust_rows, *_package_trust_rows(entry, official=official, repo=repo)])
     else:
         head_tags = " ".join(
             part for part in (_chips(tags, "tag"), _chips(types, "chip", "type")) if part
@@ -1233,13 +1258,8 @@ def _detail_page(
 </section>"""
         trust_facts_html = _facts([
             ("签名算法", f'<code>{_esc(entry.get("signature_algorithm"))}</code>'),
-            ("官方认证作者", "是" if _official(entry, official) else "否"),
-            ("维护者复签", "有（已审核）" if _reviewed(entry) else "无"),
-            ("包清单", _repo_link(repo, str(entry.get("package_manifest_file") or ""), "package.manifest.json")),
-            ("创作者包签名", _repo_link(repo, str(entry.get("creator_package_signature_file") or ""), "creator 签名")),
-            ("维护者包签名", _repo_link(repo, str(entry.get("maintainer_package_signature_file") or ""), "maintainer 签名")),
+            *_package_trust_rows(entry, official=official, repo=repo),
             ("条目签名", _repo_link(repo, str(entry.get("signature_file") or ""), "签名文件")),
-            ("创作者身份", _repo_link(repo, str(entry.get("creator_identity_file") or ""), "creator.identity")),
             ("兼容核心", f'<code>{_esc(core)}</code>' if core else ""),
             ("状态 schema", f'<code>v{_esc(entry.get("state_schema_version"))}</code>' if entry.get("state_schema_version") is not None else ""),
         ])
@@ -1274,6 +1294,7 @@ def _detail_page(
 
 <details class="panel">
 <summary>信任信息（默认折叠）</summary>
+<p class="note">这里展示目录声明的文件引用，验签结果以客户端为准。</p>
 {trust_facts_html}
 </details>
 
