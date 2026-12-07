@@ -1,0 +1,16 @@
+id: hourly-weather-rows
+name: Open-Meteo 逐小时记录
+version: 1.0.1
+plugin_types:
+- processor
+permissions: []
+execution_mode: subprocess
+dependencies: []
+license: MIT
+compatible_core: '>=1.3.0'
+publisher: starlife
+description: 把 Open-Meteo 单地点逐小时平行数组转换成逐行记录。
+category: environment
+tags:
+- weather
+- json

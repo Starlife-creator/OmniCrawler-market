@@ -1,11 +1,11 @@
 id: environment/market/openmeteo-weather
 name: Open-Meteo 天气预报
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: environment/weather
 summary: 采集单个位置的逐小时温度、降水和风速预报。
-description_file: templates/environment--market--openmeteo-weather/versions/1.1.0/listing.md
+description_file: templates/environment--market--openmeteo-weather/versions/1.1.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.3.0'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
@@ -15,11 +15,11 @@ tags:
 - 预报
 - 公开数据
 updated_at: '2026-12-07'
-creator_signature_file: templates/environment--market--openmeteo-weather/versions/1.1.0/creator.sig
-creator_identity_file: templates/environment--market--openmeteo-weather/versions/1.1.0/creator.identity
-package_manifest_file: templates/environment--market--openmeteo-weather/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/environment--market--openmeteo-weather/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/environment--market--openmeteo-weather/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: 4c9a05ef0d83a3fec025bd4cbd23129bb473b942b2e672cb99c4b925004a5aa6
-template_file: templates/environment--market--openmeteo-weather/versions/1.1.0/template.yaml
-signature_file: templates/environment--market--openmeteo-weather/versions/1.1.0/template.yaml.sig
+creator_signature_file: templates/environment--market--openmeteo-weather/versions/1.1.1/creator.sig
+creator_identity_file: templates/environment--market--openmeteo-weather/versions/1.1.1/creator.identity
+package_manifest_file: templates/environment--market--openmeteo-weather/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/environment--market--openmeteo-weather/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/environment--market--openmeteo-weather/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 654828f64d3828c00fed501beba5c579b0a0862f1ba2ce3d2301848561aff7b5
+template_file: templates/environment--market--openmeteo-weather/versions/1.1.1/template.yaml
+signature_file: templates/environment--market--openmeteo-weather/versions/1.1.1/template.yaml.sig
