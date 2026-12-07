@@ -115,3 +115,53 @@ def test_malformed_metadata_never_prints_ok(
     assert check_draft.main([str(draft)]) == 1
     output = capsys.readouterr().out
     assert error in output and "[OK]" not in output
+
+
+def test_template_author_can_find_and_fix_shadowed_params(tmp_path: Path) -> None:
+    root = tmp_path / "模板 draft"
+    created = _run(
+        tmp_path, "new_submission.py", "template", "demo/metrics", "Demo", "1.0.0",
+        "--summary", "Offline", "--out", root.name,
+    )
+    assert created.returncode == 0, created.stderr
+    config = root / "template.yaml"
+    metadata = yaml.safe_load(config.read_text(encoding="utf-8"))["template"]
+    metadata["domains"] = ["data.example.invalid"]
+    footer = yaml.safe_dump({"project": {"name": "demo"}, "template": metadata}, allow_unicode=True)
+    # The two seed maps may share keys. Explicitly overriding a merged default is valid.
+    head = (
+        "source:\n  kind: rest\n  seeds:\n"
+        "    - &first {url: https://data.example.invalid/a}\n"
+        "    - {<<: *first, url: https://data.example.invalid/b}\n"
+    )
+    config.write_text(head + "  params: {limit: 10}\n  params: {language: en}\n" + footer, encoding="utf-8")
+    # The regular safe reader used by the host silently discards the first parameter map.
+    assert yaml.safe_load(config.read_text(encoding="utf-8"))["source"]["params"] == {"language": "en"}
+    before = _snapshot(root)
+    failed = _run(tmp_path, "check_draft.py", root.name)
+    assert failed.returncode == 1 and "[OK]" not in failed.stdout, (failed.stdout, failed.stderr)
+    assert "template.yaml" in failed.stdout and "首次在第 6 行第 3 列，再次在第 7 行第 3 列" in failed.stdout
+    assert "language" not in failed.stdout and "limit" not in failed.stdout
+    assert _snapshot(root) == before
+
+    config.write_text(head + "  params: {limit: 10, language: en}\n" + footer, encoding="utf-8")
+    before = _snapshot(root)
+    result = _run(tmp_path, "check_draft.py", root.name)
+    assert result.returncode == 0 and "未验签、未投稿、未运行" in result.stdout, (result.stdout, result.stderr)
+    assert yaml.safe_load(config.read_text(encoding="utf-8"))["source"]["params"] == {"limit": 10, "language": "en"}
+    assert _snapshot(root) == before
+
+
+@pytest.mark.parametrize(("snippet", "locations"), [
+    ("summary: &key 'id'\nid: first\n*key : second\n", "第 2 行第 1 列，再次在第 3 行第 1 列"),
+    ("{name: first, 'name': second}\n", "第 1 行第 2 列，再次在第 1 行第 15 列"),
+    ("{true: first, 1: second}\n", "第 1 行第 2 列，再次在第 1 行第 15 列"),
+])
+def test_plugin_yaml_uses_actual_keys_and_marks_each_occurrence(
+    draft: Path, capsys: pytest.CaptureFixture[str], snippet: str, locations: str,
+) -> None:
+    (draft / "plugin.yaml").write_text(snippet, encoding="utf-8")
+    capsys.readouterr()
+    assert check_draft.main([str(draft)]) == 1
+    output = capsys.readouterr().out
+    assert "plugin.yaml" in output and locations in output and "[OK]" not in output

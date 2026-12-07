@@ -8,7 +8,7 @@ import argparse
 import ast
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import yaml
 
@@ -23,6 +23,35 @@ else:  # python tools/check_draft.py
 _SCAFFOLD_YAML_KEYS = set(common._ENTRY_KEYS) | common._TOP_LEVEL_EXTRA
 DRAFT_VERSION_RE = re.compile(validator._SEMVER_VERSION)
 _NON_DRAFT_MARKERS = validator.GENERATED | {"creator.identity", "plugin.py.sig", "template.yaml.sig"}
+
+
+class _DraftLoader(yaml.SafeLoader):
+    """Check explicit mapping keys before SafeLoader flattens legitimate YAML merges."""
+
+    def __init__(self, stream: TextIO) -> None:
+        super().__init__(stream)
+        self._key_marks: dict[yaml.MappingNode, dict[Any, yaml.error.Mark]] = {}
+
+    def compose_node(self, parent: yaml.Node | None, index: yaml.Node | int | None) -> yaml.Node:
+        if not isinstance(parent, yaml.MappingNode) or index is not None:
+            return super().compose_node(parent, index)
+        # Capture the occurrence, not the anchor definition if the key is an alias.
+        mark = self.peek_event().start_mark
+        node = super().compose_node(parent, index)
+        if isinstance(node, yaml.ScalarNode) and node.tag != "tag:yaml.org,2002:merge":
+            # Compare the keys SafeLoader will actually put in the dict. Its special
+            # '=' key is normalized to a string when flatten_mapping runs later.
+            key = node.value if node.tag == "tag:yaml.org,2002:value" else self.construct_object(node)
+            marks = self._key_marks.setdefault(parent, {})
+            if key in marks:
+                first = marks[key]
+                raise ValueError(
+                    f"{Path(mark.name).name}: 同一映射中重复的 YAML 键：首次在第 {first.line + 1} 行"
+                    f"第 {first.column + 1} 列，再次在第 {mark.line + 1} 行第 {mark.column + 1} 列；"
+                    "请合并两处设置或改正键名。"
+                )
+            marks[key] = mark
+        return node
 
 
 def _self_check_plugin(root: Path, package_id: str, yaml_meta: dict[str, Any]) -> None:
@@ -75,7 +104,8 @@ def check_draft(root: Path) -> tuple[str, str, str]:
         path = root / name
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"草稿需要普通文件: {name}")
-    document = yaml.safe_load((root / config).read_text(encoding="utf-8"))
+    with (root / config).open(encoding="utf-8") as stream:
+        document = yaml.load(stream, Loader=_DraftLoader)
     if not isinstance(document, dict):
         raise TypeError(f"{config} 须为 YAML 映射")
     block = document if plugin else document.get("template")
