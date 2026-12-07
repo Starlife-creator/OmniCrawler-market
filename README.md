@@ -161,3 +161,14 @@ plugin-folder/
 把整个目录复制到目标仓库或静态服务，并将应用的 `plugins.catalog_url` 指向新基址即可。
 离线发行版可以使用内置快照。客户端仍须验证原始 catalog 和包签名，并拒绝 catalog sequence
 或可信时间回退。镜像方不得用自己的签名替换原签名来冒充原市场。
+
+在干净的本地市场副本上，可将快照导出到仓库外的新目录或空目录，再断网复核。不会覆盖或合并已有快照：
+
+```bash
+python tools/snapshot_catalog.py export --dest ../market-snapshot
+python tools/snapshot_catalog.py verify --snapshot ../market-snapshot
+```
+
+除了插件和模板，快照也携带组件配方、说明、包清单及其声明的文件，并保留已有的本地锁文件和维护者签名。
+它不会下载配方里的上游 wheel 或数据文件。`verify` 校验目录签名、新鲜度策略和索引所指组件本地文件是否存在，
+不替代安装时的整包验签、构件哈希校验，也不证明组件已能离线运行。旧快照若提示缺少组件文件，请从完整副本重新导出。
