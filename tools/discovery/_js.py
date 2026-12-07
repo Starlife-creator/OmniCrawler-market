@@ -150,7 +150,7 @@ _JS_LIST = """
     var next=location.pathname+(qs?('?'+qs):'')+location.hash;
     try{history.replaceState(null,'',next);}catch(_e){}
   }
-  function apply(){
+  function apply(writeUrl){
     var needle=committedQuery.toLowerCase(),k=kind.value,c=category(),s=sort.value,shown=0;
     var tagCounts=new Map();
     if(platform){
@@ -191,7 +191,7 @@ _JS_LIST = """
     syncTagChips(activeTag,tagCounts);
     var dirty=Boolean(needle||k!=='all'||c||activeTag||s!=='order');
     if(resetBtn){resetBtn.hidden=!dirty;}
-    syncUrl(committedQuery,k,c,activeTag,s,p);
+    if(writeUrl!==false){syncUrl(committedQuery,k,c,activeTag,s,p);}
     live.textContent='显示 '+shown+' / '+total;
     nomatch.hidden=(shown!==0);
     if(jumpBtn){jumpBtn.hidden=(shown===0);}
@@ -288,21 +288,26 @@ _JS_LIST = """
       q.value='';commitQuery();
     }
   });
-  var params=new URLSearchParams(location.search);
-  var initQ=params.get('q');
-  if(initQ){q.value=initQ;}
-  committedQuery=q.value.trim();
-  ['kind','sort','platform'].forEach(function(key){
-    var value=params.get(key),el=document.getElementById(key);
-    if(!value||!el){return;}
-    var exists=[].some.call(el.options||[],function(opt){return opt.value===value;});
-    if(exists){el.value=value;}
-  });
-  if(platform&&platform.value&&kind.value==='all'){kind.value='component';}
-  selectCategory(params.get('cat'),kind.value,true);
-  var initTag=(params.get('tag')||'').trim().toLowerCase();
-  if(initTag){activeTag=initTag;activeTagLabel=params.get('tag').trim();}
-  apply();
+  function readUrl(writeUrl){
+    var params=new URLSearchParams(location.search);
+    q.value=params.get('q')||'';committedQuery=q.value.trim();composing=false;
+    ['kind','sort','platform'].forEach(function(key){
+      var el=document.getElementById(key);
+      if(!el){return;}
+      var value=params.get(key);
+      el.selectedIndex=0;
+      if(value&&[].some.call(el.options,function(opt){return opt.value===value;})){el.value=value;}
+    });
+    if(platform&&platform.value&&kind.value==='all'){kind.value='component';}
+    selectCategory(params.get('cat'),kind.value,true);
+    activeTagLabel=(params.get('tag')||'').trim();
+    activeTag=activeTagLabel.toLowerCase();
+    apply(writeUrl);
+  }
+  readUrl(true);
+  // Following the skip link makes a same-document history entry. Back/Forward do not reload
+  // the script; restore every filter (including absent ones) without rewriting the visited URL.
+  window.addEventListener('popstate',function(){readUrl(false);});
 })();
 """
 

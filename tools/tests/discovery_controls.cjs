@@ -42,7 +42,8 @@ function listPage(search) {
     });
   }
   const groups = ['plugin', 'template', 'component'].map(kind => {
-    const grid = {dataset: {}, children: cards.filter(c => c.dataset.kind === kind)};
+    const grid = {dataset: {}, children: cards.filter(c => c.dataset.kind === kind),
+      appendChild(item) { this.children.splice(this.children.indexOf(item), 1); this.children.push(item); }};
     const count = new Control();
     return {querySelector: s => s === '.grid' ? grid : count};
   });
@@ -54,14 +55,41 @@ function listPage(search) {
   });
   ids.q.focus = () => { document.activeElement = ids.q; };
   const location = {pathname: '/mirror/catalog.html', search, hash: ''};
-  const history = {replaceState: (_a, _b, next) => { location.search = new URL(next, 'https://example.invalid').search; }};
-  vm.runInNewContext(data.list_js, {document, location, history, window: {history}, URLSearchParams});
+  const history = {writes: 0, replaceState(_a, _b, next) {
+    const url = new URL(next, 'https://example.invalid');
+    location.search = url.search; location.hash = url.hash; this.writes++;
+  }};
+  const window = Object.assign(new Control(), {history});
+  const traverse = (search, hash = '') => { Object.assign(location, {search, hash}); window.emit('popstate'); };
+  vm.runInNewContext(data.list_js, {document, location, history, window, URLSearchParams});
   const shown = () => cards.filter(c => !c.hidden).map(c => c.dataset.name).sort();
   const shownLinks = () => data.card_links.filter((_href, i) => !cards[i].hidden).sort();
-  return {ids, find, shown, shownLinks, location, document};
+  return {ids, find, shown, shownLinks, location, document, history, traverse};
 }
 
 const p = listPage('');
+if (data.catalog_history) {
+  // A returned entry must agree with opening its URL afresh, not inherit filters from its neighbor.
+  const snapshot = page => ({
+    filters: ['q', 'kind', 'cat', 'sort', 'platform'].map(id => page.ids[id].value),
+    tag: page.find('data-tag-chip', 'pdf').getAttribute('aria-pressed'),
+    links: page.shownLinks(), live: page.ids.live.textContent,
+  });
+  const writes = p.history.writes;
+  for (const [search, hash] of [
+    ['?q=alpha&kind=plugin&cat=processor&tag=pdf&sort=name', '#main'],
+    ['?platform=linux', ''], // existing shorthand: component scope without an explicit kind
+    ['?kind=template&cat=utility&tag=old-custom', '#main'], // keep a shared zero-match intersection
+    ['?kind=unknown&sort=unknown&platform=unknown', ''],
+    ['', ''], ['?platform=linux', '#main'],
+  ]) {
+    p.traverse(search, hash);
+    assert.deepEqual(snapshot(p), snapshot(listPage(search)), search);
+    assert.equal(p.location.search, search); assert.equal(p.location.hash, hash);
+    assert.equal(p.history.writes, writes); // navigation itself must not rewrite the visited entry
+  }
+  return;
+}
 if (data.contextual_tag_counts) {
   function count(page, tag, n, active = false) {
     const chip = page.find('data-tag-chip', tag);

@@ -268,6 +268,10 @@ def test_rendered_result_jump_only_offered_for_nonempty_results() -> None:
     _run_script_fixture(_Controls(discovery.render(_multi_entry_catalog())), result_jump=True)
 
 
+def test_history_traversal_matches_a_fresh_catalog_without_rewriting_the_url() -> None:
+    _run_script_fixture(_Controls(discovery.render(_multi_entry_catalog())), catalog_history=True)
+
+
 def test_tag_counts_keep_other_filters_but_replace_the_current_tag() -> None:
     catalog = _multi_entry_catalog()
     linux = catalog["components"][0]
