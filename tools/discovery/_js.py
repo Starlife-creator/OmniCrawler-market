@@ -30,7 +30,7 @@ _JS_LIST = """
   var q=document.getElementById('q'),kind=document.getElementById('kind'),
       cat=document.getElementById('cat'),sort=document.getElementById('sort'),
       platform=document.getElementById('platform'),
-      resetBtn=document.getElementById('reset-filters'),
+      resetBtn=document.getElementById('reset-filters'),jumpBtn=document.getElementById('jump-result'),
       customTagBtn=document.getElementById('active-custom-tag'),
       live=document.getElementById('live'),nomatch=document.getElementById('nomatch');
   if(!q||!live){return;}
@@ -181,6 +181,7 @@ _JS_LIST = """
     syncUrl(committedQuery,k,c,activeTag,s,p);
     live.textContent='显示 '+shown+' / '+total;
     nomatch.hidden=(shown!==0);
+    if(jumpBtn){jumpBtn.hidden=(shown===0);}
   }
   function toggleTag(val,label){
     if(!val||activeTag===val){
@@ -240,6 +241,16 @@ _JS_LIST = """
     q.addEventListener(type,function(ev){if(!composing&&!ev.isComposing){commitQuery();}});
     sort.addEventListener(type,apply);
   });
+  if(jumpBtn){
+    jumpBtn.addEventListener('click',function(){
+      // The current DOM order includes both sorting and filters; the original cards array does not.
+      var link=document.querySelector('section.group:not([hidden]) article.card:not([hidden]) h3 a');
+      if(link){
+        link.focus({preventScroll:true});
+        link.scrollIntoView({block:'center',inline:'nearest'});
+      }
+    });
+  }
   if(resetBtn){
     resetBtn.addEventListener('click',function(){
       q.value='';committedQuery='';kind.value='all';cat.value='all';activeTag='';activeTagLabel='';sort.value='order';

@@ -58,6 +58,22 @@ function listPage(search) {
 }
 
 const p = listPage('');
+if (data.result_jump) {
+  const q = p.ids.q, jump = p.ids['jump-result'];
+  assert.equal(jump.getAttribute('type'), 'button'); // never implicitly submit on IME/Enter
+  assert.equal(jump.getAttribute('aria-describedby'), 'live');
+  q.focus();
+  assert.equal(jump.hidden, false);
+  q.value = 'absent-' + 'xyz'.repeat(100);
+  q.emit('input');
+  assert.equal(p.shownLinks().length, 0);
+  assert.equal(jump.hidden, true);
+  q.value = '';
+  q.emit('input');
+  assert.equal(jump.hidden, false);
+  assert.equal(p.document.activeElement, q); // updating results never takes focus from the editor
+  return;
+}
 if (data.ime_search) {
   const prefix = '开放', full = '开放数据', draft = prefix + 'shu';
   const scope = 'template';

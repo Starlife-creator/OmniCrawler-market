@@ -980,6 +980,7 @@ def _list_page(
 <form class="toolbar" role="search" onsubmit="return false">
 <label class="field field-search"><span class="lbl">搜索</span>
 <span class="search-wrap"><input id="q" type="search" aria-label="搜索市场条目" placeholder="按 / 搜索名称、标签、ID…" autocomplete="off"><kbd class="search-kbd" aria-hidden="true">/</kbd></span></label>
+<button type="button" class="btn-jump" id="jump-result" aria-describedby="live" hidden>跳到首条结果</button>
 <label class="field"><span class="lbl">范围</span>
 <select id="kind" aria-label="按市场分支筛选"><option value="all">全部</option><option value="plugin">仅插件</option><option value="template">仅模板</option><option value="component">仅组件</option></select></label>
 {platform_field}

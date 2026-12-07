@@ -265,6 +265,10 @@ def _run_script_fixture(controls: _Controls, **extra) -> None:
     )
 
 
+def test_rendered_result_jump_only_offered_for_nonempty_results() -> None:
+    _run_script_fixture(_Controls(discovery.render(_multi_entry_catalog())), result_jump=True)
+
+
 def test_current_catalog_filter_results_match_declared_platforms_and_tags() -> None:
     catalog = json.loads((_REGISTRY / "catalog.json").read_bytes())
     components = catalog["components"]

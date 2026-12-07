@@ -120,9 +120,10 @@ border-radius:10px;padding:.46rem .68rem;min-width:10.2rem;max-width:100%}
 input:hover,select:hover{border-color:var(--line-strong)}
 input:focus,select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-glow)}
 input[type=search]{min-width:15rem}
-.btn-reset{font:inherit;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);
+.btn-reset,.btn-jump{font:inherit;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);
 border-radius:10px;padding:.46rem .82rem;cursor:pointer}
 .btn-reset:hover{background:var(--accent);color:#fff}
+.btn-jump:hover{text-decoration:underline}
 .live{margin:0 0 .35rem auto;color:var(--muted);font-size:.85rem;font-weight:500;font-variant-numeric:tabular-nums}
 .tag-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.42rem;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.62rem .92rem;margin:0 0 1.45rem;box-shadow:var(--shadow)}
 .tag-bar-label{font-size:.75rem;font-weight:600;letter-spacing:.04em;color:var(--muted);margin-right:.2rem}
@@ -228,7 +229,9 @@ footer{border-top:1px solid var(--line);margin-top:2rem;padding-top:1.15rem}
 .card:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:var(--shadow-hover)}
 .mini-list a:hover,.cat-list a:hover{transform:translateY(-1px)}
 }
-@media (max-width:720px){.toolbar{position:static}.list-hero{align-items:flex-start}}
+/* In short windows a wrapped sticky toolbar can cover the focused result. */
+@media (max-width:720px),(max-height:36rem){.toolbar{position:static}}
+@media (max-width:720px){.list-hero{align-items:flex-start}}
 @media (max-width:36rem){
 .facts{grid-template-columns:minmax(0,1fr)}
 .facts dt{white-space:normal;padding-bottom:0;border-bottom:0}
