@@ -8,6 +8,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -246,7 +247,7 @@ def _verify_package_manifest(
     registry: Path,
     package_dir: Path,
     manifest: dict[str, Any],
-    manifest_path: Path,
+    manifest_bytes: bytes,
     identity_path: Path,
     creator_sig_path: Path,
     maintainer_sig_path: Path | None,
@@ -258,7 +259,7 @@ def _verify_package_manifest(
 ) -> None:
     """整包 manifest 构建态校验（对齐主仓 verify_package 规则集）。
 
-    - schema_version 区间校验；规范 JSON 字节；manifest sha256 与条目固化值一致；
+    - schema_version 校验；规范 JSON 字节（当前目录条目的摘要与身份另在调用处比对）；
     - manifest 指纹/用户名 ↔ creator.identity 公钥交叉核对；
     - 精确文件集合相等；拒绝符号链接、私钥文件名/后缀；文件哈希 sha256 比对；
     - 创作者整包签名验签；维护者复签按需强制。
@@ -268,11 +269,12 @@ def _verify_package_manifest(
             f"包 {entry_id} manifest schema_version 不受支持: {manifest.get('schema_version')}"
         )
     data = _canonical_manifest(manifest)
-    if manifest_path.read_bytes() != data:
+    if manifest_bytes != data:
         raise ValueError(f"包 {entry_id} 的 manifest 不是规范 JSON")
     expected_digest = str(manifest.get("package_manifest_sha256", ""))
-    actual_digest = hashlib.sha256(data).hexdigest()
-    if expected_digest and not hmac.compare_digest(expected_digest, actual_digest):
+    if expected_digest and not hmac.compare_digest(
+        expected_digest, hashlib.sha256(data).hexdigest()
+    ):
         raise ValueError(f"包 {entry_id} 的 manifest sha256 不一致")
     if not identity_path.is_file():
         raise ValueError(f"包 {entry_id} 缺少 creator.identity")
@@ -322,11 +324,38 @@ def _verify_package_manifest(
         raise ValueError(f"包 {entry_id} 维护者整包签名无效")
 
 
+def _read_catalog_manifest(
+    entry: dict[str, Any], kind: str, path: Path,
+) -> tuple[dict[str, Any], bytes]:
+    """Read once: the pin, canonical JSON and signature must refer to the same bytes."""
+    label = f"{kind} {entry['id']}@{entry['version']} ({entry['package_manifest_file']})"
+    expected = entry.get("package_manifest_sha256")
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError(f"{label}: 目录 package_manifest_sha256 必须为 64 位小写十六进制")
+    data = path.read_bytes()
+    actual = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(expected, actual):
+        raise ValueError(f"{label}: package_manifest_sha256 不一致；目录={expected}，文件={actual}")
+    try:
+        manifest = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{label}: manifest 不是有效的 UTF-8 JSON") from exc
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{label}: manifest 必须为 JSON 对象")
+    for field, value in (
+        ("package_type", kind), ("package_id", entry["id"]), ("version", entry["version"]),
+    ):
+        if manifest.get(field) != value:
+            raise ValueError(f"{label}: manifest.{field} 与目录条目不一致")
+    return manifest, data
+
+
 def _verify_package_manifest_entry(
     registry: Path,
     entry: dict[str, Any],
     trust: str,
     *,
+    kind: str,
     require_maintainer: bool,
 ) -> None:
     rel = entry.get("package_manifest_file")
@@ -345,7 +374,7 @@ def _verify_package_manifest_entry(
     )
     if not manifest_path.is_file() or not creator_sig_path.is_file():
         raise ValueError(f"包 {entry.get('id')} 缺少 manifest 或创作者整包签名")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest, manifest_bytes = _read_catalog_manifest(entry, kind, manifest_path)
     identity_path = _require_contained(
         registry, registry, str(entry.get("creator_identity_file", "")), "creator identity"
     )
@@ -353,7 +382,7 @@ def _verify_package_manifest_entry(
         registry,
         manifest_path.parent,
         manifest,
-        manifest_path,
+        manifest_bytes,
         identity_path,
         creator_sig_path,
         maintainer_sig_path,
@@ -394,7 +423,7 @@ def _verify_signatures(
         )
     for entry in catalog.get("plugins", []):
         _verify_package_manifest_entry(
-            registry, entry, trust, require_maintainer=require_maintainer
+            registry, entry, trust, kind="plugin", require_maintainer=require_maintainer
         )
         plugin_path = registry / str(entry["plugin_file"])
         sig = entry.get("signature_file")
@@ -445,7 +474,7 @@ def _verify_signatures(
             )
     for entry in catalog.get("templates", []):
         _verify_package_manifest_entry(
-            registry, entry, trust, require_maintainer=require_maintainer
+            registry, entry, trust, kind="template", require_maintainer=require_maintainer
         )
         template_path = registry / str(entry["template_file"])
         sig_path = registry / str(entry["signature_file"])
@@ -491,7 +520,8 @@ def verify_historical_versions(
             continue
         for manifest_path in sorted(container.rglob("versions/*/package.manifest.json")):
             package_dir = manifest_path.parent
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest_bytes = manifest_path.read_bytes()
+            manifest = json.loads(manifest_bytes.decode("utf-8"))
             creator_sig = package_dir / "package.manifest.creator.sig"
             maintainer_sig = package_dir / "package.manifest.maintainer.sig"
             identity = package_dir / "creator.identity"
@@ -499,7 +529,7 @@ def verify_historical_versions(
                 registry,
                 package_dir,
                 manifest,
-                manifest_path,
+                manifest_bytes,
                 identity,
                 creator_sig,
                 maintainer_sig if maintainer_sig.is_file() else None,

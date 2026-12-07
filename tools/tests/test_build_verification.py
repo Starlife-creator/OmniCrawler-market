@@ -112,7 +112,7 @@ def _verify(spec: dict, *, require_maintainer: bool = False) -> None:
         spec["registry"],
         spec["package_dir"],
         spec["manifest"],
-        spec["manifest_path"],
+        spec["manifest_path"].read_bytes(),
         spec["identity_path"],
         spec["creator_sig_path"],
         spec["maintainer_sig_path"],

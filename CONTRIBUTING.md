@@ -91,8 +91,9 @@ python tools/validate_submission.py --submission "submissions/plugins/{创作者
 （实测 `document-workbench` 与 `academic-paper-downloader` 的签名清单均未声明它）。
 因此它是展示文案的**唯一真源**：
 
-- `tools/finalize_submission.py:136` 的取值优先级是 `market.yaml.summary` → `plugin.py.description`；
-  overlay 优先，且免签。
+- 首次发布时，`tools/finalize_submission.py` 优先用投稿的 `market_metadata.summary`
+  写入 `market.yaml`，缺省才用插件的 `description`。后续只改展示文案无需重签创作者包，
+  但发布更新的目录仍要由维护者签名。
 - `plugin.py` 里的 `description` 只做**技术兜底**，不承载营销文案。
 
 ### 为什么这条值得单独写一节
@@ -101,17 +102,18 @@ python tools/validate_submission.py --submission "submissions/plugins/{创作者
 
 | 改动 | 必须做的步骤 | 漏一步的后果 |
 | --- | --- | --- |
-| 改 `plugin.py`（含 `description`） | ① 创作者重签整包 ② 重算 `package_manifest_sha256` ③ 重签 `catalog.json` | **安装被拒** |
-| 改 `market.yaml`（`summary` / `tags` / `category`） | ③ 重签 `catalog.json` | 仅元数据不同步 |
+| 改 `plugin.py`（含 `description`） | 升版、创作者重签；按正常审核及维护者复签流程更新 manifest 路径和 `package_manifest_sha256`，再生成并签名目录 | 市场门禁或客户端安装拒绝 |
+| 只改 `market.yaml` 的展示字段（`summary` / `tags` / `category`） | 重新生成并签名 `catalog.json` | 线上仍显示旧文案，或目录验签失败 |
 
-提交 `9b81c84` 就是踩了这个坑：重签了 `package.manifest.json`，但忘了同步
-`market.yaml` 里的 `package_manifest_sha256`，客户端在 `market_client.py:515` 直接
-`raise PermissionError("市场包 manifest 哈希与 catalog 不一致")`。
-而 `generate_catalog.py --check` **不校验这一项**（它比的是 manifest 内 `files` 与磁盘文件
-集合），所以本地门禁全绿，问题只在用户安装时爆发。
+提交 `9b81c84` 曾漏同步 `market.yaml` 里的 `package_manifest_sha256`，直到客户端
+安装才发现。现在可在市场仓根目录运行只读检查 `python tools/generate_catalog.py --check`：
+对声明了 `package_manifest_file` 的插件和模板，它会核对该文件**原始字节**的 SHA-256，
+并比对包类型、ID 和版本。若目录与文件摘要不符，报错会给出条目、版本、路径和两边的摘要。
+先确认该版本指向人工审核过的文件，不要直接复制报错里的摘要。上述检查不会写回条目，
+也不取代创作者、维护者或目录签名。没有声明整包路径的旧条目沿用原检查，不推测 manifest 位置。
 
 **结论**：要改插件在市场上显示的一句话、一个标签，就改 `market.yaml`；
-只有确实要改运行时行为或签名载荷时，才去碰 `plugin.py` 并走完整三步。
+只有确实要改运行时行为或签名载荷时，才去碰 `plugin.py` 并走[已有包更新流程](#更新已有包)。
 
 ### 附带陷阱：`plugins/<id>/` 根目录可能是**冻结的历史签名包**
 

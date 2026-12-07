@@ -56,7 +56,7 @@
 | `package_manifest_file` | string | 现代包必填 | 创作者签名的规范整包 manifest 路径 |
 | `creator_package_signature_file` | string | 现代包必填 | 创作者对整包 manifest 的签名 |
 | `maintainer_package_signature_file` | string | 发布态必填 | 维护者对同一 manifest 字节的复签 |
-| `package_manifest_sha256` | string | 现代包必填 | catalog 固定的 manifest SHA-256 |
+| `package_manifest_sha256` | string | 现代包必填 | `package_manifest_file` 所指文件原始字节的 SHA-256，64 个小写十六进制字符，无前缀。该 manifest 的类型、ID 和版本也须与当前条目一致 |
 | `tags` | array[string] | | 标签，便于检索 |
 | `updated_at` | string (date) | | 最近更新日期 |
 | `homepage` | string (URL) | | 插件主页（可选） |
