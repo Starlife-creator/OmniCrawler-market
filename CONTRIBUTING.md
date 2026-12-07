@@ -170,6 +170,22 @@ python tools/validate_submission.py --submission "submissions/plugins/{创作者
 或计作零震级。以事件 ID 关联，`properties.time` 保留毫秒单位。
 这是未发布的候选方案，不是模板功能；真要新增字段，另行走模板版本和签名审核流程。
 
+## 离线自查纯数据组件的配方
+
+对词表、语言包等 `kind: data` 组件，用市场仓库的静态工具检查自己的配方目录：
+
+```bash
+python tools/check_component_recipes.py --root "/path/to/my-component"
+```
+
+目录内应有 `recipe.json`。在顶层用非空的 `provides` 列出能力（例如
+`["text.lexicon"]`），插件才知道可以用它满足哪项需求。通用数据文件要声明
+`size`。支持平台列在顶层，不要给数据构件单独标 `platforms`；不需要 wheel
+文件名或 `deps.lock.json`。
+如果已有 `package.manifest.json`，检查还会核对其中列出的本地文件和摘要。
+请一起处理输出中的能力、清单和数据构件问题；退出码 0 仅表示这些静态检查通过，
+不代表已经验签、下载、安装或运行。
+
 ## DCO
 
 所有 PR 中的提交必须包含 `Signed-off-by`。这表示你同意 Developer Certificate of Origin，

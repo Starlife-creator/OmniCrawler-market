@@ -316,7 +316,9 @@ def check_recipe(recipe_path: Path) -> list[str]:
     # 字节是通用数据文件，文件名里不会有 `win_amd64` / `manylinux` 这类标记。
     # 对它套用「每个平台都要有平台标记构件」是**判据过严**，会逼出假阳性。
     if kind == "data":
-        return _check_data_recipe(recipe_path, recipe)
+        # 数据专用结果与前面已发现的能力和清单问题要一起报告。
+        problems.extend(_check_data_recipe(recipe_path, recipe))
+        return problems
 
     # **内置构件**（`source: builtin`）不适用「按文件名反推平台/架构」：
     # 它是一整个目录（浏览器内核 310 个文件），文件名里不会有
@@ -468,8 +470,8 @@ def _check_data_recipe(recipe_path: Path, recipe: dict) -> list[str]:
 
     数据组件的正确判据与 Wheel-Pack 不同：
 
-    * 构件**不应**带平台/架构标记（带了反而说明选错了内容）；
-    * 必须声明 `declared_total_bytes`（用户要知道下载多少）；
+    * 构件**不应**单独标 `platforms`；
+    * 每个构件要声明 `size`，目录的 `declared_total_bytes` 由它们汇总；
     * **可以有** `platforms` / `architectures` 声明（表示「这份数据在三平台都可用」），
       但构件本身不该分平台。
     """
