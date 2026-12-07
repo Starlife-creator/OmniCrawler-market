@@ -165,3 +165,30 @@ def test_plugin_yaml_uses_actual_keys_and_marks_each_occurrence(
     assert check_draft.main([str(draft)]) == 1
     output = capsys.readouterr().out
     assert "plugin.yaml" in output and locations in output and "[OK]" not in output
+
+
+@pytest.mark.parametrize(("kind", "package_id"), [("plugin", "my-metrics"), ("template", "demo/metrics")])
+def test_cli_checks_intersection_of_core_version_constraints(tmp_path: Path, kind: str, package_id: str) -> None:
+    root = tmp_path / "version draft"
+    created = _run(
+        tmp_path, "new_submission.py", kind, package_id, "Demo", "1.0.0",
+        "--summary", "Offline", "--out", root.name,
+    )
+    assert created.returncode == 0, (created.stdout, created.stderr)
+    configs = [root / "template.yaml"] if kind == "template" else [root / "plugin.yaml", root / "plugin.py"]
+    originals = {p: p.read_text(encoding="utf-8") for p in configs}
+    for declared, expected_code in (
+        (">1.3.0,<=1.3.0", 1), (">=2.0.0,^1.5.0", 1), (">=1.3.0-rc.2,<1.3.0", 0),
+    ):
+        for path, original in originals.items():
+            assert ">=0.11.2" in original
+            path.write_text(original.replace(">=0.11.2", declared), encoding="utf-8")
+        before = _snapshot(root)
+        result = _run(tmp_path, "check_draft.py", root.name)
+        assert result.returncode == expected_code, (result.stdout, result.stderr)
+        if expected_code:
+            assert "[OK]" not in result.stdout
+            assert "compatible_core" in result.stdout and "没有满足全部条件的版本" in result.stdout
+        else:
+            assert "未验签、未投稿、未运行" in result.stdout
+        assert _snapshot(root) == before

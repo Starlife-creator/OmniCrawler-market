@@ -78,7 +78,7 @@ def _self_check_template(root: Path, package_id: str, block: dict[str, Any]) -> 
     missing = [key for key in required if not isinstance(block.get(key), str) or not block[key].strip()]
     if missing:
         raise ValueError(f"template: 块缺少非空字符串字段 {missing}")
-    if not validator._COMPATIBLE_CORE_RE.fullmatch(block["compatible_core"]):
+    if block["compatible_core"] != block["compatible_core"].strip():
         raise ValueError(f"compatible_core 非法 semver 区间: {block['compatible_core']!r}")
     validator._validate_template_payload(root, package_id, block["version"])
 

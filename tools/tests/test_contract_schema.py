@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
+from catalog_lib.cli import main as catalog_main
 from catalog_lib.schema import _entry_from_yaml
 
 
@@ -78,3 +80,21 @@ def test_bad_api_version_rejected() -> None:
     manifest["api_version"] = "latest"
     with pytest.raises(ValueError, match="非法 semver"):
         _entry_from_yaml(manifest, Path("plugin.yaml"))
+
+
+def test_maintainers_check_reports_empty_range_before_any_signature_is_needed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "plugins" / "demo"
+    folder.mkdir(parents=True)
+    manifest = _baseline()
+    manifest["compatible_core"] = ">=2.0.0,^1.5.0"
+    stub = folder / "market.yaml"
+    stub.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    before = stub.read_bytes(), stub.stat().st_mtime_ns
+    assert catalog_main(["--registry", str(tmp_path), "--check"]) == 1
+    report = capsys.readouterr().out
+    assert "demo-processor" in report and "没有满足全部条件的版本" in report
+    assert "OK" not in report
+    assert (stub.read_bytes(), stub.stat().st_mtime_ns) == before
+    assert not (tmp_path / "catalog.json").exists()

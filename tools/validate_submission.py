@@ -21,8 +21,10 @@ from urllib.parse import urlsplit
 import yaml
 
 if __package__:  # python -m tools.validate_submission
+    from .core_compatibility import parse_compatible_core
     from .host_operation_evidence import compare_host_operations
 else:  # python tools/validate_submission.py
+    from core_compatibility import parse_compatible_core
     from host_operation_evidence import compare_host_operations
 
 MANIFEST = "package.manifest.json"
@@ -70,13 +72,8 @@ _DEP_CONSTRAINT_RE = re.compile(
 _HOST_CORE_PREFIXES = ("omnicrawler.",)
 _SUBPROCESS_FORBIDDEN_PERMISSION_PREFIXES = ("ui:", "hook")
 
-# P1-5：compatible_core semver 区间格式（与 catalog_lib.core_version.parse_compatible_core
-# 同一口径；投稿器保持自包含不 import 市场库，格式正则在此镜像，语义判定由共享模块提供）。
+# 包自身的版本格式与 compatible_core 的范围是两个字段。
 _SEMVER_VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
-_COMPATIBLE_CORE_RE = re.compile(
-    rf"^(>=|<=|==|~=|~|\^|>|<)?{_SEMVER_VERSION}"
-    rf"(?:\s*,\s*(>=|<=|==|~=|~|\^|>|<)?{_SEMVER_VERSION})*$"
-)
 ALLOWED_PLUGIN_PERMISSIONS = {
     "records:read", "records:write", "artifacts:read", "artifacts:write",
     "responses:read", "responses:payload", "network:scoped", "temp:write",
@@ -420,6 +417,15 @@ def gate4_host_operation_coverage(root: Path, metadata: dict[str, Any], source: 
         raise ValueError(f"{root / 'plugin.py'}{label}: {finding.describe()}（门 4，拒绝投稿）")
 
 
+def _validate_core_declaration(root: Path, metadata: dict[str, Any]) -> None:
+    if "compatible_core" not in metadata:
+        return  # Older submissions declare only min_core_version.
+    try:
+        parse_compatible_core(metadata["compatible_core"])
+    except ValueError as exc:
+        raise ValueError(f"{root}: compatible_core 非法 semver 区间: {exc}") from exc
+
+
 def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:
     source = (root / "plugin.py").read_text(encoding="utf-8")
     try:
@@ -473,15 +479,7 @@ def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:
         raise ValueError(f"{root}: state_schema_version must be a positive integer")
     if metadata.get("execution_mode", "subprocess") not in ("subprocess", "in_process"):
         raise ValueError(f"{root}: invalid execution_mode")
-    # P1-5：compatible_core semver 区间格式校验（口径与 catalog_lib.core_version 对齐）。
-    compatible_core = metadata.get("compatible_core")
-    if compatible_core is not None:
-        if not isinstance(compatible_core, str) or not _COMPATIBLE_CORE_RE.fullmatch(
-            compatible_core.strip()
-        ):
-            raise ValueError(
-                f"{root}: compatible_core 非法 semver 区间: {compatible_core!r}"
-            )
+    _validate_core_declaration(root, metadata)
     # 旧契约 2 投稿未声明 plugin_types 时按历史 source 语义迁移；一旦显式
     # 声明，就必须是合法非空列表，不能用空列表绕过类型门禁。
     plugin_types = metadata.get("plugin_types", ["source"])
@@ -516,6 +514,7 @@ def _validate_template_payload(root: Path, package_id: str, version: str) -> Non
     if not isinstance(document, dict) or not isinstance(document.get("template"), dict):
         raise TypeError(f"{root}: template.yaml is missing the template mapping")
     metadata = document["template"]
+    _validate_core_declaration(root, metadata)
     if metadata.get("id") != package_id:
         raise ValueError(f"{root}: template.id differs from signed package_id")
     if str(metadata.get("version", "")) != version:
