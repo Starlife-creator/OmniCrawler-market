@@ -16,7 +16,7 @@ class Control extends EventTarget {
     this.textContent = '';
     this.value = '';
   }
-  emit(type) { this.dispatchEvent(new Event(type)); }
+  emit(type, attrs = {}) { return this.dispatchEvent(Object.assign(new Event(type, {cancelable: true}), attrs)); }
   getAttribute(key) { return this.attrs[key] ?? null; }
   setAttribute(key, val) { this.attrs[key] = val; }
   focus() {}
@@ -43,20 +43,66 @@ function listPage(search) {
     return {querySelector: s => s === '.grid' ? grid : count};
   });
   const find = (attr, value) => buttons.find(b => b.getAttribute(attr) === value);
-  const document = {
-    getElementById: id => ids[id], addEventListener() {},
+  const document = Object.assign(new Control(), {
+    getElementById: id => ids[id],
     querySelectorAll: s => s === 'article.card' ? cards : s.startsWith('section.group') ? groups
       : buttons.filter(b => b.getAttribute(s.slice(1, -1)) !== null),
-  };
+  });
+  ids.q.focus = () => { document.activeElement = ids.q; };
   const location = {pathname: '/mirror/catalog.html', search, hash: ''};
   const history = {replaceState: (_a, _b, next) => { location.search = new URL(next, 'https://example.invalid').search; }};
   vm.runInNewContext(data.list_js, {document, location, history, window: {history}, URLSearchParams});
   const shown = () => cards.filter(c => !c.hidden).map(c => c.dataset.name).sort();
   const shownLinks = () => data.card_links.filter((_href, i) => !cards[i].hidden).sort();
-  return {ids, find, shown, shownLinks, location};
+  return {ids, find, shown, shownLinks, location, document};
 }
 
 const p = listPage('');
+if (data.ime_search) {
+  const prefix = '开放', full = '开放数据', draft = prefix + 'shu';
+  const scope = 'template';
+  const at = query => listPage('?' + new URLSearchParams({kind: scope, q: query}));
+  const current = at(prefix), q = current.ids.q;
+  const urlQuery = () => new URLSearchParams(current.location.search).get('q');
+  const escape = attrs => current.document.emit('keydown', {key: 'Escape', ...attrs});
+  const confirmed = at(full).shownLinks();
+  q.focus();
+  const initial = current.shownLinks(), live = current.ids.live.textContent;
+  for (const oldFlags of [false, true]) {
+    q.emit('compositionstart');
+    q.value = draft;
+    q.emit('input', {isComposing: !oldFlags});
+    q.emit('change');
+    // A second control updating results still must not read the unfinished search text.
+    current.ids.kind.emit('change');
+    assert.deepEqual(current.shownLinks(), initial);
+    assert.equal(current.ids.live.textContent, live);
+    assert.equal(urlQuery(), prefix);
+    // Returning false also suppresses type=search's native whole-field Escape clear.
+    assert.equal(escape({isComposing: !oldFlags}), false);
+    assert.equal(q.value, draft);
+    q.value = prefix; // the input method cancels just the unfinished candidate
+    q.emit('compositionend');
+    assert.equal(urlQuery(), prefix);
+  }
+  // Some engines deliver the boundary keystroke with only the legacy IME marker.
+  assert.equal(escape({keyCode: 229}), false);
+  assert.equal(q.value, prefix);
+  q.emit('compositionstart');
+  q.value = full;
+  q.emit('input', {isComposing: true});
+  assert.equal(urlQuery(), prefix);
+  q.emit('compositionend'); // no final input event required
+  assert.deepEqual(current.shownLinks(), confirmed);
+  assert.equal(urlQuery(), full);
+  q.emit('input', {isComposing: false}); // also works if a final input follows the end
+  assert.deepEqual(listPage(current.location.search).shownLinks(), confirmed);
+  escape({});
+  assert.equal(q.value, '');
+  assert.equal(urlQuery(), null);
+  assert.deepEqual(current.shownLinks(), at('').shownLinks());
+  return;
+}
 if (data.scoped_categories) {
   const group = {plugin: '插件类别', template: '模板类别', component: '组件类别', all: '跨分支类别'};
   for (const [label, branches] of Object.entries(data.scoped_categories)) {

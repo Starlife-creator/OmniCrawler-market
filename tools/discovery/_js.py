@@ -41,7 +41,7 @@ _JS_LIST = """
   var cardTags=[].slice.call(document.querySelectorAll('[data-card-tag]'));
   var platformChips=[].slice.call(document.querySelectorAll('[data-card-platform]'));
   var total=cards.length;
-  var activeTag='',activeTagLabel='';
+  var activeTag='',activeTagLabel='',committedQuery='',composing=false;
   function category(){
     var opt=cat.options[cat.selectedIndex];
     return opt?opt.getAttribute('data-category')||'':'';
@@ -130,10 +130,10 @@ _JS_LIST = """
     items.forEach(function(el){list.appendChild(el);});
     return items;
   }
-  function syncUrl(needle,k,c,t,s,p){
+  function syncUrl(query,k,c,t,s,p){
     if(!window.history||!history.replaceState){return;}
     var sp=new URLSearchParams();
-    if(needle){sp.set('q',q.value.trim());}
+    if(query){sp.set('q',query);}
     if(k&&k!=='all'){sp.set('kind',k);}
     if(c){sp.set('cat',c);}
     if(t){sp.set('tag',t);}
@@ -144,7 +144,7 @@ _JS_LIST = """
     try{history.replaceState(null,'',next);}catch(_e){}
   }
   function apply(){
-    var needle=q.value.trim().toLowerCase(),k=kind.value,c=category(),s=sort.value,shown=0;
+    var needle=committedQuery.toLowerCase(),k=kind.value,c=category(),s=sort.value,shown=0;
     if(platform){
       platform.disabled=(k!=='all'&&k!=='component');
       if(k!=='component'){platform.value='';}
@@ -178,7 +178,7 @@ _JS_LIST = """
     });
     var dirty=Boolean(needle||k!=='all'||c||activeTag||s!=='order');
     if(resetBtn){resetBtn.hidden=!dirty;}
-    syncUrl(needle,k,c,activeTag,s,p);
+    syncUrl(committedQuery,k,c,activeTag,s,p);
     live.textContent='显示 '+shown+' / '+total;
     nomatch.hidden=(shown!==0);
   }
@@ -229,29 +229,43 @@ _JS_LIST = """
     if(scope){kind.value=scope;}
     apply();
   });
-  [q,sort].forEach(function(el){
-    el.addEventListener('input',apply);
-    el.addEventListener('change',apply);
+  // IME preedit belongs to the editor, not to the results, live region or share URL.
+  function commitQuery(){
+    var value=q.value.trim();
+    if(value!==committedQuery){committedQuery=value;apply();}
+  }
+  q.addEventListener('compositionstart',function(){composing=true;});
+  q.addEventListener('compositionend',function(){composing=false;commitQuery();});
+  ['input','change'].forEach(function(type){
+    q.addEventListener(type,function(ev){if(!composing&&!ev.isComposing){commitQuery();}});
+    sort.addEventListener(type,apply);
   });
   if(resetBtn){
     resetBtn.addEventListener('click',function(){
-      q.value='';kind.value='all';cat.value='all';activeTag='';activeTagLabel='';sort.value='order';
+      q.value='';committedQuery='';kind.value='all';cat.value='all';activeTag='';activeTagLabel='';sort.value='order';
       apply();q.focus();
     });
   }
   document.addEventListener('keydown',function(ev){
+    if(ev.defaultPrevented){return;}
+    if(composing||ev.isComposing||ev.keyCode===229){
+      // Chromium's native search-box Escape also clears the entire committed prefix.
+      if(ev.key==='Escape'&&document.activeElement===q){ev.preventDefault();}
+      return;
+    }
     if(ev.key==='/'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){
       var active=document.activeElement;
       var tag=active&&active.tagName?active.tagName.toUpperCase():'';
       if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(active&&active.isContentEditable)){return;}
       ev.preventDefault();q.focus();if(q.select){q.select();}
     }else if(ev.key==='Escape'&&document.activeElement===q&&q.value){
-      q.value='';apply();
+      q.value='';commitQuery();
     }
   });
   var params=new URLSearchParams(location.search);
   var initQ=params.get('q');
   if(initQ){q.value=initQ;}
+  committedQuery=q.value.trim();
   ['kind','sort','platform'].forEach(function(key){
     var value=params.get(key),el=document.getElementById(key);
     if(!value||!el){return;}

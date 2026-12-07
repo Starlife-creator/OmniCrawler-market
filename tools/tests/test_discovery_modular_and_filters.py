@@ -300,6 +300,12 @@ def test_current_catalog_grouped_category_choices_and_shared_links() -> None:
     _check_category_interactions(json.loads((_REGISTRY / "catalog.json").read_bytes()))
 
 
+def test_current_catalog_search_applies_only_committed_ime_text() -> None:
+    catalog = json.loads((_REGISTRY / "catalog.json").read_bytes())
+    page = _pages._list_page(catalog, repo="fixture/market", official=set(), logo="", web_assets=None, site_root_url="")
+    _run_script_fixture(_Controls(page), ime_search=True)
+
+
 def test_category_selection_keeps_scope_and_raw_labels_separate() -> None:
     catalog = _multi_entry_catalog()
     # Include delimiters and an HTML-sensitive category; overlap all three branches.
