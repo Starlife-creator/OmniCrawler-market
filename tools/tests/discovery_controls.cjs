@@ -47,10 +47,24 @@ function listPage(search) {
   const history = {replaceState: (_a, _b, next) => { location.search = new URL(next, 'https://example.invalid').search; }};
   vm.runInNewContext(data.list_js, {document, location, history, window: {history}, URLSearchParams});
   const shown = () => cards.filter(c => !c.hidden).map(c => c.dataset.name).sort();
-  return {ids, find, shown, location};
+  const shownLinks = () => data.card_links.filter((_href, i) => !cards[i].hidden).sort();
+  return {ids, find, shown, shownLinks, location};
 }
 
 const p = listPage('');
+if (data.capability_search) {
+  for (const [query, targets] of Object.entries(data.capability_search)) {
+    p.ids.q.value = query;
+    p.ids.q.emit('input');
+    const links = p.shownLinks();
+    for (const href of targets) assert.ok(links.includes(href), query + ' should find ' + href);
+    if (data.exact_results) {
+      assert.deepEqual(links, targets.sort());
+      assert.deepEqual(listPage(p.location.search).shownLinks(), links);
+    }
+  }
+  return;
+}
 if (data.inventory) {
   for (const [key, expected] of Object.entries(data.inventory.platforms)) {
     p.find('data-card-platform', key).emit('click');

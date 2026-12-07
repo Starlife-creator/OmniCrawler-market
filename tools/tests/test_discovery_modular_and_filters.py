@@ -189,6 +189,8 @@ class _Controls(HTMLParser):
     def __init__(self, page: str) -> None:
         super().__init__()
         self.cards: list[dict] = []
+        self.card_links: list[str] = []
+        self.in_card = False
         self.buttons: list[dict] = []
         self.options: dict[str, list[str]] = {}
         self.current_select = ""
@@ -198,6 +200,10 @@ class _Controls(HTMLParser):
         data = dict(attrs)
         if tag == "article":
             self.cards.append(data)
+            self.card_links.append("")
+            self.in_card = True
+        elif tag == "a" and self.in_card and not self.card_links[-1]:
+            self.card_links[-1] = str(data["href"])
         elif tag == "button":
             self.buttons.append(data)
         elif tag == "select":
@@ -207,7 +213,9 @@ class _Controls(HTMLParser):
             self.options[self.current_select].append(str(data["value"]))
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "select":
+        if tag == "article":
+            self.in_card = False
+        elif tag == "select":
             self.current_select = ""
 
 
@@ -231,8 +239,10 @@ def _run_script_fixture(controls: _Controls, **extra) -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("interactive script regression requires Node.js (no npm dependencies)")
-    payload = dict(cards=controls.cards, buttons=controls.buttons, options=controls.options,
-                   list_js=_js._JS_LIST, detail_js=_js._JS_DETAIL, **extra)
+    payload = dict(
+        cards=controls.cards, card_links=controls.card_links, buttons=controls.buttons, options=controls.options,
+        list_js=_js._JS_LIST, detail_js=_js._JS_DETAIL, **extra,
+    )
     subprocess.run(
         [node, str(Path(__file__).with_name("discovery_controls.cjs"))],
         input=json.dumps(payload), text=True, check=True, timeout=10,
@@ -254,6 +264,46 @@ def test_current_catalog_filter_results_match_declared_platforms_and_tags() -> N
         for key in {t.strip().casefold() for t in entry.get("tags", [])}:
             tags.setdefault(key, []).append(entry.get("name") or entry["id"])
     _run_script_fixture(controls, inventory={"platforms": platforms, "tags": tags})
+
+
+def test_current_catalog_search_finds_every_declared_capability_provider() -> None:
+    catalog = json.loads((_REGISTRY / "catalog.json").read_bytes())
+    providers: dict[str, list[str]] = {}
+    for entry in catalog["components"]:
+        for cap in entry.get("provides", []):
+            providers.setdefault(cap, []).append(entry["id"] + ".html")
+    assert providers
+    # Free text can legitimately hit other entries' titles or summaries, too.
+    _run_script_fixture(_Controls(discovery.render(catalog)), capability_search=providers, exact_results=False)
+
+
+def test_capability_search_uses_recipe_declarations_not_engine_or_host_requirements() -> None:
+    catalog = _multi_entry_catalog()
+    # Deliberately repeat the display name; users need both distinct detail links.
+    recipe = catalog["components"][0]
+    caps = ["demo.shared", "format.a&b", *[f"fixture.cap-{n}" for n in range(13)]]
+    recipe["provides"] = caps
+    catalog["components"].append({"id": "another-pack", "name": recipe["name"], "provides": ["demo.shared"]})
+    catalog["components"].append({"id": "older-pack", "entry": {"engine": "tesseract"}})
+    catalog["plugins"][0]["required_capabilities"] = {"demo.shared": ">=1"}
+    catalog["templates"][0]["summary"] = "示例需要 format.a&b"  # a real free-text hit, not a provider
+    pages = discovery.build_site(catalog)
+    controls = _Controls(pages["catalog.html"])
+    assert '提供的能力 ID：<span class="chip chip-cap">demo.shared</span>' in pages["catalog.html"]
+    assert '<dt>提供的能力 ID</dt><dd>' in pages["ocr-pack.html"]
+    for key in caps:
+        assert f"<code>{html.escape(key)}</code>" in pages["ocr-pack.html"]
+    assert "提供的能力 ID" not in pages["older-pack.html"]
+    assert "提供的能力 ID" not in pages["zeta-downloader.html"]
+    assert "提供的能力 ID" not in pages["sites/market/demo-scholar.html"]
+    assert all("demo.shared" not in json.loads(card["data-tags"]) for card in controls.cards)
+    assert "demo.shared" not in controls.options["platform"]
+    _run_script_fixture(controls, capability_search={
+        "DEMO.SHARED": ["ocr-pack.html", "another-pack.html"],
+        "fixture.cap-12": ["ocr-pack.html"],
+        "format.a&b": ["ocr-pack.html", "sites/market/demo-scholar.html"],
+        "ocr.tesseract": [],  # engine=tesseract does not imply a declared capability ID
+    }, exact_results=True)
 
 
 def test_filter_and_copy_interactions_using_rendered_controls() -> None:

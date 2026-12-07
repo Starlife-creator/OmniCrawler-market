@@ -597,6 +597,14 @@ def _tag_filter_bar(tag_stats: list[tuple[str, str, int]]) -> str:
     )
 
 
+def _component_provides(entry: dict) -> list[str]:
+    """Only `provides` declares provider IDs; engine names and plugin requirements do not."""
+    raw = entry.get("provides")
+    if not isinstance(raw, list):
+        return []
+    return [cap.strip() for cap in raw if isinstance(cap, str) and cap.strip()]
+
+
 def _component_engine_label(entry: dict) -> str:
     """Use a signed OCR capability when the recipe uses the generic adapter."""
     spec = entry.get("entry")
@@ -604,9 +612,9 @@ def _component_engine_label(entry: dict) -> str:
     if engine != "generic":
         return engine
     names = {
-        str(capability).removeprefix("ocr.")
-        for capability in (entry.get("provides") or [])
-        if str(capability) in {"ocr.doctr", "ocr.easyocr", "ocr.rapidocr"}
+        capability.removeprefix("ocr.")
+        for capability in _component_provides(entry)
+        if capability in {"ocr.doctr", "ocr.easyocr", "ocr.rapidocr"}
     }
     return names.pop() if len(names) == 1 else engine
 
@@ -649,7 +657,7 @@ def _card(
             summary = listing_title(listing_markdown or "")
         # ★ 引擎只在 OCR 域显示：36 个组件里 31 个的 engine 恒为 `generic`，
         #   展示它等于给每张卡片加一个恒同的无信息字段。
-        provides = [str(item) for item in (entry.get("provides") or [])]
+        provides = _component_provides(entry)
         is_ocr = any(item.startswith("ocr.") for item in provides)
         meta_bits = [
             f'<span class="k">{_esc(category or "—")}</span>',
@@ -658,6 +666,8 @@ def _card(
         ]
         if is_ocr and engine:
             meta_bits.append(f'<span class="k">引擎 {_esc(engine)}</span>')
+        if provides:
+            meta_bits.append(f'<span class="k">提供的能力 ID：{_chips(provides, "chip", "cap")}</span>')
         if updated:
             meta_bits.append(f'<span class="k">更新 {_esc(updated)}</span>')
         chip_html = " ".join(
@@ -672,7 +682,7 @@ def _card(
         )
         search_attr = _search_blob(
             id_, name, summary, str(entry.get("publisher") or ""),
-            category, tags, platforms, architectures, engine, "component", "组件", "recipe",
+            category, tags, platforms, architectures, engine, provides, "component", "组件", "recipe",
         )
     else:
         perms = _plugin_permissions(entry) if kind == "plugin" else []
@@ -947,12 +957,13 @@ def _list_page(
         if options:
             category_groups += f'<optgroup label="{_esc(label)}">{options}</optgroup>'
 
+    capability_hint = "也可粘贴组件能力 ID 查找对应配方。" if any(_component_provides(e) for e in components) else ""
     body = f"""
 <header class="list-hero">
 <div>
 <p class="eyebrow">CATALOG EXPLORER · PLUGINS · TEMPLATES · RECIPES</p>
 <h1 class="page-title">全部条目 <span class="count">{total}</span></h1>
-<p class="lede">按 <kbd>/</kbd> 搜索，或组合类别和标签筛选。{"要找适合自己平台的组件，可选「组件平台」或点击组件卡片上的平台名。" if platform_field else ""}点开条目查看权限、版本和信任信息。</p>
+<p class="lede">按 <kbd>/</kbd> 搜索，或组合类别和标签筛选。{capability_hint}{"要找适合自己平台的组件，可选「组件平台」或点击组件卡片上的平台名。" if platform_field else ""}点开条目查看权限、版本和信任信息。</p>
 </div>
 <div class="seg-tabs" role="tablist" aria-label="按市场分支快速切换">
 <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-kind-tab="all">全部 <span class="seg-num">{total}</span></button>
@@ -1055,6 +1066,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
 
     recipe_rows: list[tuple[str, str]] = [
         ("托管边界", f'<span class="b b-recipe">{_esc(_COMPONENT_BADGE_TEXT)}</span>'),
+        ("提供的能力 ID", " ".join(f"<code>{_esc(cap)}</code>" for cap in _component_provides(entry))),
         ("支持平台", _chips(platforms, "chip", "plat")),
         ("支持架构", _chips(architectures, "chip", "arch")),
         ("目标引擎", f"<code>{_esc(entry_engine)}</code>" if entry_engine else ""),
