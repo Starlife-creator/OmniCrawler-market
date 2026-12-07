@@ -17,6 +17,11 @@ window.addEventListener('load', () => {
           return box.left < 0 || box.right > client + 1;
         }),
       };
+      if (frame.title === 'plugins') {
+        // Review the declared domains as visible text, without hover or title attributes.
+        sample.visibleDomains = [...doc.querySelectorAll('.facts .chip-domain')]
+          .filter(el => el.getClientRects().length).map(el => el.innerText);
+      }
       if (frame.title === 'list') {
         const grid = [...doc.querySelectorAll('.grid')].find(g => g.children.length > 1);
         sample.sameRow = grid ? grid.children[0].offsetTop === grid.children[1].offsetTop : null;

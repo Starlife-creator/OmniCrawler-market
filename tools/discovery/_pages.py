@@ -105,18 +105,25 @@ def _pairs(value: object) -> list[str]:
     return []
 
 
-def _chips(items: list[object], cls: str = "chip", kind: str = "") -> str:
-    """渲染一组静态 chip；超量时折叠计数，避免长列表撑爆卡片。"""
+def _chips(
+    items: list[object], cls: str = "chip", kind: str = "", *, limit: int | None = _FACTS_LIMIT
+) -> str:
+    """列表卡片可截断；详情必须把每个声明渲染成可读文本，而非悬浮提示。"""
     values = [_text(item).strip() for item in items]
     values = [v for v in values if v]
     if not values:
         return ""
     classes = f"{cls} {cls}-{kind}" if kind else cls
-    head, rest = values[:_FACTS_LIMIT], values[_FACTS_LIMIT:]
+    head = values[:limit]
+    rest = values[len(head):]
     out = "".join(f'<span class="{classes}">{_esc(v)}</span>' for v in head)
     if rest:
         out += f'<span class="{classes}" title="{_esc("、".join(rest))}">…等 {len(values)} 项</span>'
     return out
+
+
+def _detail_chips(items: list[object], cls: str = "chip", kind: str = "") -> str:
+    return _chips(items, cls, kind, limit=None)
 
 
 def _tag_buttons(items: list[object], *, platform: bool = False) -> str:
@@ -1101,8 +1108,8 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     recipe_rows: list[tuple[str, str]] = [
         ("托管边界", f'<span class="b b-recipe">{_esc(_COMPONENT_BADGE_TEXT)}</span>'),
         ("提供的能力 ID", " ".join(f"<code>{_esc(cap)}</code>" for cap in _component_provides(entry))),
-        ("支持平台", _chips(platforms, "chip", "plat")),
-        ("支持架构", _chips(architectures, "chip", "arch")),
+        ("支持平台", _detail_chips(platforms, "chip", "plat")),
+        ("支持架构", _detail_chips(architectures, "chip", "arch")),
         ("目标引擎", f"<code>{_esc(entry_engine)}</code>" if entry_engine else ""),
         ("入口协议", f"<code>{_esc(entry_protocol)}</code>" if entry_protocol else ""),
         ("装配路径", f"<code>{_esc(entry_path)}</code>" if entry_path else ""),
@@ -1190,7 +1197,9 @@ def _detail_page(
         ]
         head_tags = " ".join(
             part
-            for part in (_chips(platforms, "tag"), _chips(architectures, "chip", "arch"), _chips(tags, "tag"))
+            for part in (
+                _detail_chips(platforms, "tag"), _detail_chips(architectures, "chip", "arch"), _detail_chips(tags, "tag")
+            )
             if part
         )
         meta_line = (
@@ -1202,7 +1211,7 @@ def _detail_page(
         trust_facts_html = _facts([*comp_trust_rows, *_package_trust_rows(entry, official=official, repo=repo)])
     else:
         head_tags = " ".join(
-            part for part in (_chips(tags, "tag"), _chips(types, "chip", "type")) if part
+            part for part in (_detail_chips(tags, "tag"), _detail_chips(types, "chip", "type")) if part
         )
         meta_line = (
             f'<span class="k">版本 v{_esc(version)}</span><span class="k">核心 {_esc(core or "—")}</span>'
@@ -1213,7 +1222,7 @@ def _detail_page(
         versions = entry.get("versions")
         if isinstance(versions, dict) and versions:
             ordered = sorted(versions, key=_version_key, reverse=True)
-            version_rows.append((f"已发布版本（{len(ordered)}）", _chips([f"v{v}" for v in ordered], "chip", "ver")))
+            version_rows.append((f"已发布版本（{len(ordered)}）", _detail_chips([f"v{v}" for v in ordered], "chip", "ver")))
             for item in ordered:
                 payload = versions.get(item)
                 digest = str(payload.get("sha256") or "") if isinstance(payload, dict) else ""
@@ -1236,12 +1245,12 @@ def _detail_page(
             install_hint = "在 OmniCrawler 客户端的「OmniCrawler 市场」面板中按名称或 ID 找到该条目并安装。"
             install_note = "安装仅下载并验签；启用这些权限时仍需在项目插件管理中逐项批准（与客户端一致的须知）。"
             permission_rows = [
-                ("权限", _chips(_plugin_permissions(entry), "chip", "perm")),
-                ("访问域名", _chips([str(d) for d in (entry.get("domains") or [])], "chip", "domain")),
+                ("权限", _detail_chips(_plugin_permissions(entry), "chip", "perm")),
+                ("访问域名", _detail_chips([str(d) for d in (entry.get("domains") or [])], "chip", "domain")),
                 ("运行模式", f'<code>{_esc(entry.get("execution_mode"))}</code>' if entry.get("execution_mode") else ""),
-                ("需求能力", _chips(_pairs(entry.get("required_capabilities")), "chip", "cap")),
-                ("输入文件", _chips([str(f) for f in (entry.get("input_files") or [])], "chip", "file")),
-                ("依赖", _chips(_pairs(entry.get("dependencies")), "chip", "dep")),
+                ("需求能力", _detail_chips(_pairs(entry.get("required_capabilities")), "chip", "cap")),
+                ("输入文件", _detail_chips([str(f) for f in (entry.get("input_files") or [])], "chip", "file")),
+                ("依赖", _detail_chips(_pairs(entry.get("dependencies")), "chip", "dep")),
             ]
             middle_panel = f"""<section class="panel">
 <h2>权限与域名</h2>

@@ -77,9 +77,16 @@ def test_real_catalog_reflows_without_hiding_wide_listing_content(
     catalog = json.loads((root / "catalog.json").read_bytes())
     pages = build_site(catalog)
     cases = {"home": pages["index.html"], "list": pages["catalog.html"]}
+    expected_domains: list[str] = []
     for kind in ("plugins", "templates", "components"):
         if catalog.get(kind):
-            cases[kind] = pages[catalog[kind][0]["id"] + ".html"]
+            entry = (
+                max(catalog[kind], key=lambda item: len(item.get("domains") or []))
+                if kind == "plugins" else catalog[kind][0]
+            )
+            cases[kind] = pages[entry["id"] + ".html"]
+            if kind == "plugins":
+                expected_domains = entry.get("domains") or []
     # Wide blocks must remain readable by scrolling *that block*, not by clipping the page.
     token = "word" * 65
     cases["wide"] = build_site(
@@ -114,6 +121,8 @@ def test_real_catalog_reflows_without_hiding_wide_listing_content(
     for s in samples:
         assert 0 < s["client"] <= s["width"] and s["scroll"] == s["client"], s
         assert s["visibleHeading"] and not s["offscreenFacts"], s
+        if s["page"] == "plugins":
+            assert s["visibleDomains"] == expected_domains, s
         if s["page"] == "list" and s["sameRow"] is not None:
             assert s["sameRow"] == (s["width"] == 1024), s
         if s["page"] == "wide" and s["width"] == 320:
