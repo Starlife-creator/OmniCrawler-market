@@ -1,0 +1,31 @@
+{
+  "vulnerabilities": [
+    {
+      "cve": {
+        "id": "fixture-a",
+        "descriptions": [
+          {
+            "lang": "en",
+            "value": "Synthetic advisory"
+          }
+        ],
+        "metrics": {
+          "cvssMetricV31": [
+            {
+              "cvssData": {
+                "baseScore": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "cve": {
+        "id": "fixture-b",
+        "descriptions": [],
+        "metrics": {}
+      }
+    }
+  ]
+}

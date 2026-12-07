@@ -1,0 +1,9 @@
+{
+  "esearchresult": {
+    "count": "2",
+    "idlist": [
+      "00007",
+      "102"
+    ]
+  }
+}

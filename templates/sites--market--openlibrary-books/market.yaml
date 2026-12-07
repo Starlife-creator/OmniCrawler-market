@@ -1,16 +1,26 @@
 id: sites/market/openlibrary-books
 name: Open Library 图书
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/library
-summary: 使用 Open Library 公开 API 按主题检索图书，采集书名、作者、出版年、ISBN 与封面链接
-description_file: templates/sites--market--openlibrary-books/listing.md
+summary: 通过 Open Library 主题 API 采集作品书名、作者、出版年和源数据提供的封面标识
+description_file: templates/sites--market--openlibrary-books/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据 Open Library 文档; 书目数据以 CC0 为主
-tags: ["Open Library", "图书", "ISBN", "API", "公开数据"]
-updated_at: '2026-11-30'
-template_file: templates/sites--market--openlibrary-books/template.yaml
-signature_file: templates/sites--market--openlibrary-books/template.yaml.sig
-package_manifest_sha256: a9028ac4d47dc7c246a9249a5a70f1c0fe5cce88c8cbe67421c2d48f76d988eb
+tags:
+- Open Library
+- 图书
+- ISBN
+- API
+- 公开数据
+updated_at: '2026-12-07'
+creator_signature_file: templates/sites--market--openlibrary-books/versions/1.0.1/creator.sig
+creator_identity_file: templates/sites--market--openlibrary-books/versions/1.0.1/creator.identity
+package_manifest_file: templates/sites--market--openlibrary-books/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/sites--market--openlibrary-books/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--openlibrary-books/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 3c79f9d984012a801d3edcfb887ab00ca1b0b0b6abcdf59454b7b620a14c8ec5
+template_file: templates/sites--market--openlibrary-books/versions/1.0.1/template.yaml
+signature_file: templates/sites--market--openlibrary-books/versions/1.0.1/template.yaml.sig

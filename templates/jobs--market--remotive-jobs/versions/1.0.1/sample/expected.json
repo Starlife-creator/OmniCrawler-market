@@ -1,0 +1,19 @@
+[
+  {
+    "job_id": 100,
+    "title": "Analyst",
+    "company": "Alpha",
+    "location": "Worldwide",
+    "salary": "$100k",
+    "published": "2026-01-02",
+    "url": "https://remotive.com/fixture-a"
+  },
+  {
+    "job_id": 101,
+    "title": "Researcher",
+    "company": "Beta",
+    "location": "EU",
+    "published": "2026-01-03",
+    "url": "https://remotive.com/fixture-b"
+  }
+]

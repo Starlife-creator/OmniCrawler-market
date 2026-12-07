@@ -1,0 +1,18 @@
+[
+  {
+    "event_id": "fixture-a",
+    "magnitude": 0,
+    "place": "Alpha",
+    "time_ms": 1760000000000,
+    "coordinates": [
+      0,
+      40,
+      2
+    ]
+  },
+  {
+    "event_id": "fixture-b",
+    "place": "Beta",
+    "time_ms": 1760000001000
+  }
+]

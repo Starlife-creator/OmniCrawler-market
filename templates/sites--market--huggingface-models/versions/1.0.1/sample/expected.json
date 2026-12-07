@@ -1,0 +1,14 @@
+[
+  {
+    "model_id": "fixture/a",
+    "downloads": 0,
+    "likes": 0,
+    "task": "classification"
+  },
+  {
+    "model_id": "fixture/b",
+    "downloads": 3,
+    "likes": 1,
+    "task": "summarization"
+  }
+]

@@ -1,0 +1,72 @@
+template_version: 1
+template:
+  id: science/market/pubmed-eutils
+  name: PubMed 文献检索
+  category: science/biomedical
+  description: 使用 NCBI ESearch 检索 PubMed，每条记录交付一个 PMID
+  version: 1.0.1
+  tags:
+  - PubMed
+  - NCBI
+  - E-utilities
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - eutils.ncbi.nlm.nih.gov
+  placeholders:
+    term:
+      label: 检索词（PubMed 语法，如 CRISPR[Title]）
+      required: true
+    retmax:
+      label: 本次返回条数（最多 10000）
+      default: 100
+      type: integer
+      minimum: 1
+      maximum: 10000
+  source_urls:
+  - https://www.ncbi.nlm.nih.gov/books/NBK25499/
+  verified_at: '2026-11-30'
+  limitations: 本模板采集一次 ESearch 响应中的 PMID。命中总数是响应级数据，标题、期刊和年份需通过 ESummary 获取。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: science_pubmed_eutils
+  workspace: work/science_pubmed_eutils
+source:
+  kind: rest
+  seeds:
+  - https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi
+  params:
+    db: pubmed
+    retmode: json
+    retmax: '{{retmax}}'
+    term: '{{term}}'
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.esearchresult.idlist[*]
+  fields:
+    pmid:
+      path: $
+      type: jsonpath
+      description: PubMed 唯一编号
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

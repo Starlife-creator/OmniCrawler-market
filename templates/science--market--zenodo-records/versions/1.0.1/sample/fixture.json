@@ -1,0 +1,6 @@
+{
+  "url": "https://zenodo.org/api/records",
+  "parameters": {
+    "query": "alpha & beta + gamma # 中文"
+  }
+}

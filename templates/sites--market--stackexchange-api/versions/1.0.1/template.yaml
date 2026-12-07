@@ -1,0 +1,94 @@
+template_version: 1
+template:
+  id: sites/market/stackexchange-api
+  name: Stack Exchange 问答
+  category: sites/qa
+  description: 使用 Stack Exchange API 按标签采集问题标题、分数、回答数及 API 标注的回答状态
+  version: 1.0.1
+  tags:
+  - StackExchange
+  - 问答
+  - API
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - api.stackexchange.com
+  placeholders:
+    tagged:
+      label: 标签（分号分隔多标签）
+      required: true
+    pagesize:
+      label: 本次返回条数（最多 100）
+      default: 100
+      type: integer
+      minimum: 1
+      maximum: 100
+  source_urls:
+  - https://api.stackexchange.com/docs
+  verified_at: '2026-11-30'
+  limitations: 本模板取一次 questions 响应。is_answered 是 API 的回答状态；采纳回答编号用 accepted_answer_id
+    表示，源响应未提供时留空。注意 API 配额与退避要求。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: sites_stackexchange_api
+  workspace: work/sites_stackexchange_api
+source:
+  kind: rest
+  seeds:
+  - https://api.stackexchange.com/2.3/questions
+  params:
+    order: desc
+    sort: activity
+    tagged: '{{tagged}}'
+    site: stackoverflow
+    pagesize: '{{pagesize}}'
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.items[*]
+  fields:
+    question_id:
+      path: question_id
+      type: jsonpath
+      description: 问题编号
+    title:
+      path: title
+      type: jsonpath
+      description: 标题
+    score:
+      path: score
+      type: jsonpath
+      description: 分数
+    answers:
+      path: answer_count
+      type: jsonpath
+      description: 回答数
+    is_answered:
+      path: is_answered
+      type: jsonpath
+      description: API 的回答状态
+    accepted_answer_id:
+      path: accepted_answer_id
+      type: jsonpath
+      description: 已采纳回答的编号
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

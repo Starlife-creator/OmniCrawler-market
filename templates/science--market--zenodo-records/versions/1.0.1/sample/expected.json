@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Dataset A",
+    "doi": "10.5555/fixture-a",
+    "license": "cc-zero",
+    "url": "https://zenodo.org/records/fixture-a"
+  },
+  {
+    "title": "Dataset B",
+    "doi": "10.5555/fixture-b",
+    "published": "2026-01-02",
+    "url": "https://zenodo.org/records/fixture-b"
+  }
+]

@@ -1,0 +1,29 @@
+{
+  "hits": {
+    "total": 2,
+    "hits": [
+      {
+        "metadata": {
+          "title": "Dataset A",
+          "doi": "10.5555/fixture-a",
+          "license": {
+            "id": "cc-zero"
+          }
+        },
+        "links": {
+          "html": "https://zenodo.org/records/fixture-a"
+        }
+      },
+      {
+        "metadata": {
+          "title": "Dataset B",
+          "doi": "10.5555/fixture-b",
+          "publication_date": "2026-01-02"
+        },
+        "links": {
+          "html": "https://zenodo.org/records/fixture-b"
+        }
+      }
+    ]
+  }
+}

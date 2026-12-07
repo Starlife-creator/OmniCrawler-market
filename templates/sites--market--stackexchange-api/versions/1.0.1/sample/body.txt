@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "question_id": 1,
+      "title": "Question A",
+      "score": 0,
+      "answer_count": 0,
+      "is_answered": false
+    },
+    {
+      "question_id": 2,
+      "title": "Question B",
+      "score": 1,
+      "answer_count": 2,
+      "is_answered": true,
+      "accepted_answer_id": 9
+    }
+  ],
+  "has_more": false
+}

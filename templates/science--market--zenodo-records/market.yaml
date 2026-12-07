@@ -1,16 +1,25 @@
 id: science/market/zenodo-records
 name: Zenodo 开放科研记录
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: science/repository
-summary: 通过 Zenodo 公开 API 按关键词检索科研数据集与软件记录（DOI、标题、作者、许可）
-description_file: templates/science--market--zenodo-records/listing.md
+summary: 通过 Zenodo 公开 API 按关键词检索科研数据集与软件记录（DOI、标题、日期、许可）
+description_file: templates/science--market--zenodo-records/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
-tags: ["Zenodo", "开放科学", "DOI", "公开数据"]
-updated_at: '2026-11-30'
-template_file: templates/science--market--zenodo-records/template.yaml
-signature_file: templates/science--market--zenodo-records/template.yaml.sig
-package_manifest_sha256: ca768bbca5e5c3c7f3a087f77c89a125f271bc750619c87450326d09c0648cf1
+tags:
+- Zenodo
+- 开放科学
+- DOI
+- 公开数据
+updated_at: '2026-12-07'
+creator_signature_file: templates/science--market--zenodo-records/versions/1.0.1/creator.sig
+creator_identity_file: templates/science--market--zenodo-records/versions/1.0.1/creator.identity
+package_manifest_file: templates/science--market--zenodo-records/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/science--market--zenodo-records/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/science--market--zenodo-records/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 284033cc6089713c720ccefb2273906f63bab5a77e3688ba3e79b53a224828a1
+template_file: templates/science--market--zenodo-records/versions/1.0.1/template.yaml
+signature_file: templates/science--market--zenodo-records/versions/1.0.1/template.yaml.sig

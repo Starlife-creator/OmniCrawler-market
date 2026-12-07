@@ -1,0 +1,6 @@
+{
+  "url": "https://dblp.org/search/publ/api",
+  "parameters": {
+    "query": "alpha & beta + gamma # 中文"
+  }
+}

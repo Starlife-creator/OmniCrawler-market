@@ -1,0 +1,41 @@
+{
+  "result": {
+    "hits": {
+      "hit": [
+        {
+          "@id": "1",
+          "info": {
+            "key": "conf/fixture/a",
+            "title": "Paper A",
+            "authors": {
+              "author": [
+                {
+                  "text": "Author A"
+                },
+                {
+                  "text": "Author B"
+                }
+              ]
+            },
+            "year": "2023",
+            "venue": "Fixture",
+            "doi": "10.5555/paper-a"
+          }
+        },
+        {
+          "@id": "2",
+          "info": {
+            "key": "conf/fixture/b",
+            "title": "Paper B",
+            "authors": {
+              "author": {
+                "text": "Author C"
+              }
+            },
+            "year": "2024"
+          }
+        }
+      ]
+    }
+  }
+}

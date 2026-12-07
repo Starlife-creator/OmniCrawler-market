@@ -1,0 +1,29 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "id": "fixture-a",
+      "properties": {
+        "mag": 0,
+        "place": "Alpha",
+        "time": 1760000000000
+      },
+      "geometry": {
+        "coordinates": [
+          0,
+          40,
+          2
+        ]
+      }
+    },
+    {
+      "id": "fixture-b",
+      "properties": {
+        "mag": null,
+        "place": "Beta",
+        "time": 1760000001000
+      },
+      "geometry": null
+    }
+  ]
+}

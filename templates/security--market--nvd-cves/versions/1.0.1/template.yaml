@@ -1,0 +1,79 @@
+template_version: 1
+template:
+  id: security/market/nvd-cves
+  name: NVD 漏洞库
+  category: security/vulnerability
+  description: 使用 NIST NVD 公开 API 按时间窗采集 CVE 漏洞（编号、CVSS 分数、严重级、描述）
+  version: 1.0.1
+  tags:
+  - NVD
+  - CVE
+  - 漏洞
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - services.nvd.nist.gov
+  placeholders:
+    pub_start:
+      label: 发布日期起（ISO 8601，如 2026-01-01T00:00:00.000）
+      required: true
+    pub_end:
+      label: 发布日期止
+      required: true
+  source_urls:
+  - https://nvd.nist.gov/developers/vulnerabilities
+  verified_at: '2026-11-30'
+  limitations: 'NVD API **无 key 时 5 请求/30 秒**，且**时间窗最大 120 天** —— 超窗会 404 而不是返回空。
+
+    CVSS 有 v2/v3.1/v4 三套，字段路径不同；`baseScore` 可能缺失（新建 CVE 未评分）。
+
+    本模板原样保留 CVSS 对象，不做跨版本归一 —— 那需要明确的换算口径。'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: security_nvd_cves
+  workspace: work/security_nvd_cves
+source:
+  kind: rest
+  seeds:
+  - https://services.nvd.nist.gov/rest/json/cves/2.0
+  params:
+    pubStartDate: '{{pub_start}}'
+    pubEndDate: '{{pub_end}}'
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.vulnerabilities[*]
+  fields:
+    cve_id:
+      path: cve.id
+      type: jsonpath
+      description: CVE 编号
+    descriptions:
+      path: cve.descriptions
+      type: jsonpath
+      description: 多语言描述数组
+    metrics:
+      path: cve.metrics
+      type: jsonpath
+      description: CVSS 指标（v2/v3.1/v4）
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

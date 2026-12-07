@@ -1,16 +1,25 @@
 id: environment/market/usgs-earthquakes
 name: USGS 地震目录
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: environment/geophysics
 summary: 使用 USGS 公开地震目录 API 按时间窗与震级采集地震事件（GeoJSON）
-description_file: templates/environment--market--usgs-earthquakes/listing.md
+description_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
-tags: ["USGS", "地震", "GeoJSON", "公开数据"]
-updated_at: '2026-11-30'
-template_file: templates/environment--market--usgs-earthquakes/template.yaml
-signature_file: templates/environment--market--usgs-earthquakes/template.yaml.sig
-package_manifest_sha256: 8006a80451116969eab61af67e90c205890b6fd11098bf5a43c191fe2e49f8a2
+tags:
+- USGS
+- 地震
+- GeoJSON
+- 公开数据
+updated_at: '2026-12-07'
+creator_signature_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/creator.sig
+creator_identity_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/creator.identity
+package_manifest_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 615931eaf882047c2b7063d05a04476306222ddfe8377db5472dd4b6b31ee8b5
+template_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/template.yaml
+signature_file: templates/environment--market--usgs-earthquakes/versions/1.0.1/template.yaml.sig

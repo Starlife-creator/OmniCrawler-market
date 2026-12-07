@@ -1,0 +1,26 @@
+{
+  "works": [
+    {
+      "key": "/works/fixture-a",
+      "title": "Book A",
+      "authors": [
+        {
+          "name": "Author A"
+        }
+      ],
+      "first_publish_year": 2001,
+      "cover_id": 100
+    },
+    {
+      "key": "/works/fixture-b",
+      "title": "Book B",
+      "authors": [
+        {
+          "name": "Author B"
+        }
+      ],
+      "first_publish_year": 2002,
+      "cover_id": null
+    }
+  ]
+}

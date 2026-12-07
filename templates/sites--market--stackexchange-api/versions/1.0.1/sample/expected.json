@@ -1,0 +1,17 @@
+[
+  {
+    "question_id": 1,
+    "title": "Question A",
+    "score": 0,
+    "answers": 0,
+    "is_answered": false
+  },
+  {
+    "question_id": 2,
+    "title": "Question B",
+    "score": 1,
+    "answers": 2,
+    "is_answered": true,
+    "accepted_answer_id": 9
+  }
+]

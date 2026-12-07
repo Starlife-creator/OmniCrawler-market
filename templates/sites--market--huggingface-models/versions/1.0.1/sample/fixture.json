@@ -1,0 +1,6 @@
+{
+  "url": "https://huggingface.co/api/models",
+  "parameters": {
+    "search": "alpha & beta + gamma # 中文"
+  }
+}

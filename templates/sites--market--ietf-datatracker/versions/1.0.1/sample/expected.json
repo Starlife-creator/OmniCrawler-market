@@ -1,0 +1,16 @@
+[
+  {
+    "name": "draft-fixture-a",
+    "title": "Draft A",
+    "rev": "00",
+    "time": "2026-01-01",
+    "pages": 0
+  },
+  {
+    "name": "draft-fixture-b",
+    "title": "Draft B",
+    "rev": "01",
+    "time": "2026-01-02",
+    "pages": null
+  }
+]
