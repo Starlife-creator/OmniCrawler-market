@@ -1,0 +1,37 @@
+id: timezone-align
+name: timezone-align
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: normalization
+summary: 多来源时间统一到目标时区（不带时区的显式标注，绝不替你假设）
+description_file: plugins/timezone-align/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- processor
+- datetime
+- timezone
+updated_at: '2026-12-07'
+creator_signature_file: plugins/timezone-align/versions/1.0.1/creator.sig
+creator_identity_file: plugins/timezone-align/versions/1.0.1/creator.identity
+package_manifest_file: plugins/timezone-align/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/timezone-align/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/timezone-align/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 0991d7da77df06e2d74e8281015dc02842e0f7bf41ffb193cfcb55ea9613a44f
+plugin_file: plugins/timezone-align/versions/1.0.1/plugin.py
+signature_file: plugins/timezone-align/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+- transformer
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies:
+- name: tzdata
+  version: '>=2025.1'
+  license: Apache-2.0
+required_capabilities: {}
+state_schema_version: 1

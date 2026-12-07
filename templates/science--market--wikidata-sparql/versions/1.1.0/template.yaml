@@ -1,0 +1,68 @@
+template_version: 1
+template:
+  id: science/market/wikidata-sparql
+  name: Wikidata SPARQL 查询
+  category: science/knowledge
+  description: 向 Wikidata Query Service 提交 SPARQL 查询，采集结构化知识图谱结果
+  version: 1.1.0
+  tags:
+  - Wikidata
+  - SPARQL
+  - 知识图谱
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - query.wikidata.org
+  placeholders:
+    sparql:
+      label: SPARQL 查询语句（返回 JSON）
+      required: true
+  source_urls:
+  - https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual
+  verified_at: '2026-11-30'
+  limitations: 'Wikidata Query Service 有**查询超时（60 秒）**，复杂查询会被中止 —— 这不是本模板的限制，是服务端的。
+
+    SPARQL 必须带 `format=json` 才会有 `results.bindings`。
+
+    请遵守 Wikimedia 的 User-Agent 与速率要求（大查询用 `LIMIT`）。'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: science_wikidata_sparql
+  workspace: work/science_wikidata_sparql
+source:
+  kind: rest
+  seeds:
+  - https://query.wikidata.org/sparql
+  params:
+    format: json
+    query: '{{sparql}}'
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.results.bindings[*]
+  fields:
+    binding:
+      path: $
+      type: jsonpath
+      description: SPARQL 结果行（含各变量）
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

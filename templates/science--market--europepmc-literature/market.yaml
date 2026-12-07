@@ -1,12 +1,12 @@
 id: science/market/europepmc-literature
 name: Europe PMC 文献检索
-version: 1.0.0
+version: 1.1.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: science/literature
 summary: 通过 Europe PMC 官方 REST API 检索生物医学文献（标题、作者、期刊、年份、DOI、PMID、被引次数），用响应体里的 nextCursorMark
   游标翻页
-description_file: templates/science--market--europepmc-literature/listing.md
+description_file: templates/science--market--europepmc-literature/versions/1.1.0/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: Europe PMC 元数据按开放获取条款提供；文献内容版权归各自出版方
@@ -17,12 +17,12 @@ tags:
 - REST
 - 游标分页
 - 开放获取
-updated_at: '2026-12-04'
-creator_signature_file: templates/science--market--europepmc-literature/creator.sig
-creator_identity_file: templates/science--market--europepmc-literature/creator.identity
-package_manifest_file: templates/science--market--europepmc-literature/package.manifest.json
-creator_package_signature_file: templates/science--market--europepmc-literature/package.manifest.creator.sig
-maintainer_package_signature_file: templates/science--market--europepmc-literature/package.manifest.maintainer.sig
-package_manifest_sha256: b4200a65233babe04d60840b099e065ee1b24e4ca2eacc46e214ab39d7ff527e
-template_file: templates/science--market--europepmc-literature/template.yaml
-signature_file: templates/science--market--europepmc-literature/template.yaml.sig
+updated_at: '2026-12-07'
+creator_signature_file: templates/science--market--europepmc-literature/versions/1.1.0/creator.sig
+creator_identity_file: templates/science--market--europepmc-literature/versions/1.1.0/creator.identity
+package_manifest_file: templates/science--market--europepmc-literature/versions/1.1.0/package.manifest.json
+creator_package_signature_file: templates/science--market--europepmc-literature/versions/1.1.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/science--market--europepmc-literature/versions/1.1.0/package.manifest.maintainer.sig
+package_manifest_sha256: 9419cb6f278141911c42930d0c0d3a68b3c3c78fac47ab50643ea0cac49998a5
+template_file: templates/science--market--europepmc-literature/versions/1.1.0/template.yaml
+signature_file: templates/science--market--europepmc-literature/versions/1.1.0/template.yaml.sig

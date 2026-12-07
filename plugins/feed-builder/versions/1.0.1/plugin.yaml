@@ -1,0 +1,23 @@
+id: feed-builder
+name: feed-builder
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: export
+summary: 把记录构建成 RSS 2.0 / Atom / JSON Feed（必填项校验、时间按各自 RFC）
+permissions:
+- records:read
+- artifacts:write
+plugin_types:
+- exporter
+- processor
+compatible_core: '>=1.3.0'
+license: MIT
+execution_mode: subprocess
+tags:
+- exporter
+- rss
+- atom
+- jsonfeed
+updated_at: '2026-11-30'
+homepage: https://github.com/Starlife-creator/OmniCrawler-market/tree/main/plugins/feed-builder

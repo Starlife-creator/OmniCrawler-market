@@ -1,0 +1,23 @@
+id: geodata/market/local-geojson
+name: 本地 GeoJSON 要素清册
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: geodata/local
+summary: 从本地 GeoJSON FeatureCollection 导出逐要素 JSONL。
+description_file: templates/geodata--market--local-geojson/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=1.3.0'
+license: MIT
+tags:
+- GeoJSON
+- 本地文件
+updated_at: '2026-12-07'
+creator_signature_file: templates/geodata--market--local-geojson/creator.sig
+creator_identity_file: templates/geodata--market--local-geojson/creator.identity
+package_manifest_file: templates/geodata--market--local-geojson/package.manifest.json
+creator_package_signature_file: templates/geodata--market--local-geojson/package.manifest.creator.sig
+maintainer_package_signature_file: templates/geodata--market--local-geojson/package.manifest.maintainer.sig
+package_manifest_sha256: c7a7886677ed2a5404c4aefc11e5e9bd8c40fcb0d592c7b37be683f5a8df80fd
+template_file: templates/geodata--market--local-geojson/template.yaml
+signature_file: templates/geodata--market--local-geojson/template.yaml.sig

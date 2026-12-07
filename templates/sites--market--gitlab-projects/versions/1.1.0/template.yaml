@@ -1,0 +1,119 @@
+template_version: 1
+template:
+  id: sites/market/gitlab-projects
+  name: GitLab 公开项目
+  version: 1.1.0
+  category: sites/development
+  description: 通过 GitLab 官方 REST API 采集公开项目（名称、命名空间、星标、Fork、最近活动、仓库地址），按响应头 Link 指示的下一页自动翻页
+  tags:
+  - GitLab
+  - 开源项目
+  - REST
+  - 分页
+  - Link 头
+  capabilities:
+  - rest
+  - json
+  - link-header-pagination
+  - public-api
+  domains:
+  - gitlab.com
+  json_keys:
+  - id
+  - name
+  - path_with_namespace
+  - star_count
+  - forks_count
+  - last_activity_at
+  - web_url
+  placeholders:
+    visibility:
+      label: 可见性（public/internal/private；匿名只能公开）
+      default: public
+    order_by:
+      label: 排序字段
+      default: last_activity_at
+    max_pages:
+      label: 最多翻几页
+      default: 10
+  source_urls:
+  - https://docs.gitlab.com/ee/api/rest/
+  - https://docs.gitlab.com/ee/api/projects.html
+  - https://docs.gitlab.com/ee/api/rest/#pagination
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  verified_at: '2026-12-04'
+  limitations: 匿名请求只能看到公开项目；每页上限 100，翻页依据是响应头 Link 的 rel="next"（同时给出 rel="first"/"last"
+    时只跟 next）；需要私有项目请配 source.auth 或 Cookie。
+  license: GitLab API 条款；项目内容保留各自开源许可
+project:
+  name: gitlab_projects
+  workspace: work/gitlab_projects
+source:
+  kind: rest
+  seeds:
+  - https://gitlab.com/api/v4/projects
+  params:
+    visibility: '{{visibility}}'
+    order_by: '{{order_by}}'
+    sort: desc
+    per_page: 100
+    simple: true
+  pagination:
+    type: link-header
+crawl:
+  max_pages: '{{max_pages}}'
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 1.0
+  headers:
+    Accept: application/json
+extract:
+  mode: json
+  fields:
+    id:
+      type: jsonpath
+      required: true
+      path: id
+    name:
+      type: jsonpath
+      required: true
+      path: name
+    path_with_namespace:
+      type: jsonpath
+      path: path_with_namespace
+    description:
+      type: jsonpath
+      path: description
+    star_count:
+      type: jsonpath
+      data_type: integer
+      path: star_count
+    forks_count:
+      type: jsonpath
+      data_type: integer
+      path: forks_count
+    visibility:
+      type: jsonpath
+      path: visibility
+    default_branch:
+      type: jsonpath
+      path: default_branch
+    web_url:
+      type: jsonpath
+      path: web_url
+    created_at:
+      type: jsonpath
+      data_type: datetime
+      path: created_at
+    last_activity_at:
+      type: jsonpath
+      data_type: datetime
+      path: last_activity_at
+  item_path: $[*]
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

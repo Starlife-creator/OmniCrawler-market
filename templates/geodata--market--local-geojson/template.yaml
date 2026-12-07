@@ -1,0 +1,49 @@
+template_version: 1
+template:
+  id: geodata/market/local-geojson
+  name: 本地 GeoJSON 要素清册
+  category: geodata/local
+  version: 1.0.0
+  tags:
+  - GeoJSON
+  - 本地文件
+  capabilities:
+  - file
+  - json
+  domains:
+  - local
+  placeholders:
+    geojson_file:
+      label: GeoJSON FeatureCollection 文件
+      required: true
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 1.3.0
+  license: MIT
+  description: 从本地 GeoJSON FeatureCollection 导出逐要素 JSONL。
+  limitations: 保留要素原始成员和数据类型。支持单个 FeatureCollection。
+  verified_at: '2026-12-07'
+project:
+  name: local_geojson
+  workspace: work/local_geojson
+crawl:
+  max_pages: 1
+  concurrency: 1
+outputs:
+  jsonl: true
+  csv: false
+  xlsx: false
+source:
+  kind: file
+  local_files:
+  - '{{geojson_file}}'
+extract:
+  mode: json
+  item_path: $.features[*]
+  enrich: false
+  fields:
+    feature:
+      path: $
+quality:
+  normalize:
+    enabled: false

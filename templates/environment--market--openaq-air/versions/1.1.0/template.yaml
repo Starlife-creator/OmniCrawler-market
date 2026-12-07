@@ -1,0 +1,76 @@
+template_version: 1
+template:
+  id: environment/market/openaq-air
+  name: OpenAQ 空气质量监测站
+  category: environment/air
+  description: 用 OpenAQ v3 Locations API 获取指定国家的监测站清单
+  version: 1.1.0
+  tags:
+  - OpenAQ
+  - 空气质量
+  - 环境
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - api.openaq.org
+  placeholders:
+    country:
+      label: 两字母国家代码（如 CN）
+      required: true
+    limit:
+      label: 每页条数
+      default: '100'
+  source_urls:
+  - https://docs.openaq.org/
+  verified_at: '2026-11-30'
+  limitations: 需要 OpenAQ API Key。此模板输出监测站元数据，测量值由独立端点提供。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: environment_openaq_air
+  workspace: work/environment_openaq_air
+source:
+  kind: rest
+  seeds:
+  - https://api.openaq.org/v3/locations
+  params:
+    iso: '{{country}}'
+    limit: '{{limit}}'
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+    X-API-Key: secret://openaq_api_key
+extract:
+  mode: json
+  item_path: $.results[*]
+  fields:
+    station_id:
+      path: id
+      type: jsonpath
+      description: 监测站编号
+    name:
+      path: name
+      type: jsonpath
+      description: 监测站名称
+    country:
+      path: country.code
+      type: jsonpath
+      description: 国家代码
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

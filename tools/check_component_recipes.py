@@ -51,7 +51,6 @@ _OCR_COMPONENT_IDS = frozenset({
     "ocr-rapidocr",
     "ocr-easyocr",
     "ocr-doctr",
-    "tesseract-chi-sim",
 })
 
 #: 架构名归一（与 `component_recipe.normalize_architecture` 保持同义）。

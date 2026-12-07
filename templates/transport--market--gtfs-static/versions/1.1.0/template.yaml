@@ -1,0 +1,49 @@
+template_version: 1
+template:
+  id: transport/market/gtfs-static
+  name: GTFS 静态数据 ZIP 下载
+  category: transport/transit
+  description: 从提供方下载一个 GTFS 静态 ZIP 附件。
+  version: 1.1.0
+  tags:
+  - GTFS
+  - 公共交通
+  - 附件
+  capabilities:
+  - file
+  - public-data
+  domains: []
+  placeholders:
+    feed_url:
+      label: GTFS 静态包 zip 地址（各城市交通局提供）
+      required: true
+  source_urls:
+  - https://gtfs.org/documentation/schedule/reference/
+  verified_at: '2026-12-07'
+  limitations: 仅保存附件。停靠站需要解压 stops.txt 后使用本地导入。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: transport_gtfs_static
+  workspace: work/transport_gtfs_static
+source:
+  kind: file
+  seeds:
+  - '{{feed_url}}'
+crawl:
+  max_pages: 1
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/zip, application/octet-stream
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: auto
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

@@ -1,0 +1,55 @@
+template_version: 1
+template:
+  id: transport/market/gtfs-stops
+  name: GTFS 本地停靠站清册
+  category: transport/transit
+  description: 离线导入已解压的 GTFS stops.txt。
+  version: 1.0.0
+  tags:
+  - GTFS
+  - CSV
+  - 本地文件
+  capabilities:
+  - file
+  - csv
+  domains:
+  - local
+  placeholders:
+    stops_file:
+      label: 已解压的 stops.txt 路径
+      required: true
+  source_urls:
+  - https://gtfs.org/documentation/schedule/reference/
+  verified_at: '2026-12-07'
+  limitations: 依赖已安装并启用的 csv-to-records 1.0.2。坐标空白保留为空串。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 1.3.0
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: gtfs_stops
+  workspace: work/gtfs_stops
+source:
+  kind: file
+  local_files:
+  - '{{stops_file}}'
+crawl:
+  max_pages: 1
+  concurrency: 1
+extract:
+  mode: csv-to-records
+  enrich: false
+  processor_options:
+    delimiter: ','
+    required_fields:
+    - stop_id
+    - stop_name
+    - stop_lat
+    - stop_lon
+quality:
+  normalize:
+    enabled: false
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

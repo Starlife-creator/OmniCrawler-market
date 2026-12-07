@@ -1,16 +1,24 @@
 id: economy/market/worldbank-indicators
 name: 世界银行指标
-version: 1.0.0
+version: 1.1.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: economy/development
 summary: 使用世界银行开放数据 API 按国家与指标采集发展指标时间序列
-description_file: templates/economy--market--worldbank-indicators/listing.md
+description_file: templates/economy--market--worldbank-indicators/versions/1.1.0/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
-tags: ["WorldBank", "经济指标", "开放数据"]
-updated_at: '2026-11-30'
-template_file: templates/economy--market--worldbank-indicators/template.yaml
-signature_file: templates/economy--market--worldbank-indicators/template.yaml.sig
-package_manifest_sha256: 517077f77e23e9cdf16f28fe8109e3a451f41cb4b89371322baa8d8301bee775
+tags:
+- WorldBank
+- 经济指标
+- 开放数据
+updated_at: '2026-12-07'
+creator_signature_file: templates/economy--market--worldbank-indicators/versions/1.1.0/creator.sig
+creator_identity_file: templates/economy--market--worldbank-indicators/versions/1.1.0/creator.identity
+package_manifest_file: templates/economy--market--worldbank-indicators/versions/1.1.0/package.manifest.json
+creator_package_signature_file: templates/economy--market--worldbank-indicators/versions/1.1.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/economy--market--worldbank-indicators/versions/1.1.0/package.manifest.maintainer.sig
+package_manifest_sha256: 3c9b86336c1f47008bfce9f03a420317c14204007d5ede8bcd9b7ff2bc76a638
+template_file: templates/economy--market--worldbank-indicators/versions/1.1.0/template.yaml
+signature_file: templates/economy--market--worldbank-indicators/versions/1.1.0/template.yaml.sig

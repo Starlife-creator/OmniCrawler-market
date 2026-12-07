@@ -1,0 +1,24 @@
+id: transport/market/gtfs-stops
+name: GTFS 本地停靠站清册
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: transport/transit
+summary: 离线导入已解压的 GTFS stops.txt。
+description_file: templates/transport--market--gtfs-stops/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=1.3.0'
+license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+tags:
+- GTFS
+- CSV
+- 本地文件
+updated_at: '2026-12-07'
+creator_signature_file: templates/transport--market--gtfs-stops/creator.sig
+creator_identity_file: templates/transport--market--gtfs-stops/creator.identity
+package_manifest_file: templates/transport--market--gtfs-stops/package.manifest.json
+creator_package_signature_file: templates/transport--market--gtfs-stops/package.manifest.creator.sig
+maintainer_package_signature_file: templates/transport--market--gtfs-stops/package.manifest.maintainer.sig
+package_manifest_sha256: d865d6b741c5b44d7ced5c31c9ee49fa066c68d2983890bd9ba0dfb5b0e31db9
+template_file: templates/transport--market--gtfs-stops/template.yaml
+signature_file: templates/transport--market--gtfs-stops/template.yaml.sig

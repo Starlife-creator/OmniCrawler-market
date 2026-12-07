@@ -1,16 +1,24 @@
 id: transport/market/gtfs-static
-name: GTFS 公交静态数据
-version: 1.0.0
+name: GTFS 静态数据 ZIP 下载
+version: 1.1.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: transport/transit
-summary: 下载并解析 GTFS 静态包中的停靠站与线路（stops.txt / routes.txt）
-description_file: templates/transport--market--gtfs-static/listing.md
+summary: 从提供方下载一个 GTFS 静态 ZIP 附件。
+description_file: templates/transport--market--gtfs-static/versions/1.1.0/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
-tags: ["GTFS", "公共交通", "CSV", "公开数据"]
-updated_at: '2026-11-30'
-template_file: templates/transport--market--gtfs-static/template.yaml
-signature_file: templates/transport--market--gtfs-static/template.yaml.sig
-package_manifest_sha256: dba4b8127c3fecd348b3e1c6849c1d1868801fd9fd3eaf36924feb073152c7c4
+tags:
+- GTFS
+- 公共交通
+- 附件
+updated_at: '2026-12-07'
+creator_signature_file: templates/transport--market--gtfs-static/versions/1.1.0/creator.sig
+creator_identity_file: templates/transport--market--gtfs-static/versions/1.1.0/creator.identity
+package_manifest_file: templates/transport--market--gtfs-static/versions/1.1.0/package.manifest.json
+creator_package_signature_file: templates/transport--market--gtfs-static/versions/1.1.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/transport--market--gtfs-static/versions/1.1.0/package.manifest.maintainer.sig
+package_manifest_sha256: 34e2e915ec30a163f2f2d668d32d4c87e3f925bf29bc64bffc4377bc0968a357
+template_file: templates/transport--market--gtfs-static/versions/1.1.0/template.yaml
+signature_file: templates/transport--market--gtfs-static/versions/1.1.0/template.yaml.sig

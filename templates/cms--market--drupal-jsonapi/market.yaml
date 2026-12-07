@@ -1,11 +1,11 @@
 id: cms/market/drupal-jsonapi
 name: Drupal JSON:API 内容
-version: 1.0.0
+version: 1.1.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/drupal
 summary: 使用 Drupal 核心 JSON:API 采集公开内容，并处理 links.next 分页
-description_file: templates/cms--market--drupal-jsonapi/listing.md
+description_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; API 行为依据 Drupal 官方文档
@@ -13,12 +13,12 @@ tags:
 - Drupal
 - CMS
 - JSONAPI
-updated_at: '2026-09-24'
-creator_signature_file: templates/cms--market--drupal-jsonapi/creator.sig
-creator_identity_file: templates/cms--market--drupal-jsonapi/creator.identity
-package_manifest_file: templates/cms--market--drupal-jsonapi/package.manifest.json
-creator_package_signature_file: templates/cms--market--drupal-jsonapi/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--drupal-jsonapi/package.manifest.maintainer.sig
-package_manifest_sha256: b4e6e8fe16a62e75f00e49c9aa92e362960fd8204ff5efb9953127b488c7d2e9
-template_file: templates/cms--market--drupal-jsonapi/template.yaml
-signature_file: templates/cms--market--drupal-jsonapi/template.yaml.sig
+updated_at: '2026-12-07'
+creator_signature_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/creator.sig
+creator_identity_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/creator.identity
+package_manifest_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/package.manifest.json
+creator_package_signature_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/package.manifest.maintainer.sig
+package_manifest_sha256: 808152a565eb6392826e468e9debfe1ea93aa4f6652fc995df34b10681bf0bf7
+template_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/template.yaml
+signature_file: templates/cms--market--drupal-jsonapi/versions/1.1.0/template.yaml.sig
