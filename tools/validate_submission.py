@@ -426,7 +426,42 @@ def _validate_core_declaration(root: Path, metadata: dict[str, Any]) -> None:
         raise ValueError(f"{root}: compatible_core 非法 semver 区间: {exc}") from exc
 
 
-def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:
+def _check_subprocess_handle_call(root: Path, tree: ast.Module, *, required: bool) -> None:
+    """The host calls handler(operation, payload) synchronously, with no keywords."""
+    handle = next(
+        (node for node in reversed(tree.body)
+         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "handle"),
+        None,
+    )
+    if handle is None:
+        if required:  # New scaffolds, not older signed packages.
+            raise ValueError("新插件必须提供顶层 handle(operation, payload) 入口")
+        return
+    if handle.decorator_list and not (required and isinstance(handle, ast.AsyncFunctionDef)):
+        # A decorator can change the call signature; never evaluate it.
+        return
+    args = handle.args
+    positional = len(args.posonlyargs) + len(args.args)
+    required = positional - len(args.defaults)
+    if isinstance(handle, ast.AsyncFunctionDef):
+        reason = "此入口是 async def，宿主不会 await 其返回值"
+    elif positional < 2 and args.vararg is None:
+        reason = f"此入口最多接收 {positional} 个位置参数"
+    elif required > 2:
+        reason = f"此入口至少需要 {required} 个位置参数"
+    elif any(default is None for default in args.kw_defaults):
+        reason = "此入口还要求必填的仅限关键字参数"
+    else:
+        return
+    raise ValueError(
+        f"{root / 'plugin.py'}:{handle.lineno}: 宿主同步调用 handle(operation, payload)，"
+        f"只传两个位置参数；{reason}。"
+    )
+
+
+def _validate_plugin_payload(
+    root: Path, package_id: str, version: str, *, require_handle: bool = False,
+) -> None:
     source = (root / "plugin.py").read_text(encoding="utf-8")
     try:
         tree = ast.parse(source)
@@ -479,6 +514,8 @@ def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:
         raise ValueError(f"{root}: state_schema_version must be a positive integer")
     if metadata.get("execution_mode", "subprocess") not in ("subprocess", "in_process"):
         raise ValueError(f"{root}: invalid execution_mode")
+    if metadata.get("execution_mode", "subprocess") == "subprocess":
+        _check_subprocess_handle_call(root, tree, required=require_handle)
     _validate_core_declaration(root, metadata)
     # 旧契约 2 投稿未声明 plugin_types 时按历史 source 语义迁移；一旦显式
     # 声明，就必须是合法非空列表，不能用空列表绕过类型门禁。

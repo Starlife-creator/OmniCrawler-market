@@ -9,6 +9,7 @@ from pathlib import Path
 import check_draft
 import new_submission
 import pytest
+import validate_submission
 import yaml
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -192,3 +193,72 @@ def test_cli_checks_intersection_of_core_version_constraints(tmp_path: Path, kin
         else:
             assert "未验签、未投稿、未运行" in result.stdout
         assert _snapshot(root) == before
+
+
+@pytest.mark.parametrize(("bad_header", "reason"), [
+    ("def handle(operation, *, payload):", "最多接收 1 个位置参数"),
+    ("def handle(operation, **kwargs):", "最多接收 1 个位置参数"),
+    ("def handle(operation, data, context):", "至少需要 3 个位置参数"),
+    ("def handle(operation, data, *, context):", "必填的仅限关键字参数"),
+    ("async def handle(operation, data):", "宿主不会 await"),
+])
+def test_author_can_find_and_fix_an_uncallable_entry(
+    tmp_path: Path, bad_header: str, reason: str,
+) -> None:
+    root = tmp_path / "源码 draft"
+    created = _run(
+        tmp_path, "new_submission.py", "plugin", "demo-source", "Demo", "1.0.0",
+        "--summary", "Offline", "--out", root.name,
+    )
+    assert created.returncode == 0, (created.stdout, created.stderr)
+    entry = root / "plugin.py"
+    original = entry.read_text(encoding="utf-8") + '\nraise AssertionError("never import the draft")\n'
+    line, = [line for line in original.splitlines() if line.startswith("def handle(")]
+    lineno = original.splitlines().index(line) + 1
+    # The body still compares "source.seed"; dispatch evidence alone is not callability.
+    for header, expected_code in [
+        (bad_header, 1),
+        ("def handle(operation, data, /, extra=None, *, context=None):", 0),
+    ]:
+        entry.write_text(original.replace(line, header), encoding="utf-8")
+        before = _snapshot(root)
+        result = _run(tmp_path, "check_draft.py", root.name)
+        assert result.returncode == expected_code, (result.stdout, result.stderr)
+        if expected_code:
+            assert f"plugin.py:{lineno}" in result.stdout and "只传两个位置参数" in result.stdout
+            assert reason in result.stdout and "[OK]" not in result.stdout
+        else:
+            assert "[OK]" in result.stdout and "未验签、未投稿、未运行" in result.stdout
+        assert _snapshot(root) == before
+
+
+def test_optional_varargs_and_opaque_decorators_are_not_assumed_to_break_the_call(draft: Path) -> None:
+    entry = draft / "plugin.py"
+    original = entry.read_text(encoding="utf-8")
+    line, = [line for line in original.splitlines() if line.startswith("def handle(")]
+    for replacement in (
+        "def handle(operation, *rest):",
+        (
+            "def adapt(fn):\n    def call(op, payload):\n        return fn(op)\n    return call\n"
+            "@adapt\ndef handle(operation):"
+        ),
+    ):
+        entry.write_text(original.replace(line, replacement), encoding="utf-8")
+        assert check_draft.check_draft(draft) == ("plugin", "demo-source", "1.0.0")
+
+
+def test_shared_submission_payload_check_keeps_legacy_and_in_process_paths(draft: Path) -> None:
+    entry = draft / "plugin.py"
+    original = entry.read_text(encoding="utf-8")
+    line, = [line for line in original.splitlines() if line.startswith("def handle(")]
+    # This call is just the payload check, not a substitute for verifying a submission.
+    uncallable = original.replace(line, "def handle(operation, *, data):")
+    entry.write_text(uncallable, encoding="utf-8")
+    with pytest.raises(ValueError, match="只传两个位置参数"):
+        validate_submission._validate_plugin_payload(draft, "demo-source", "1.0.0")
+    for compatible in (
+        original.replace("def handle(", "def register("),
+        uncallable.replace('"execution_mode": "subprocess"', '"execution_mode": "in_process"'),
+    ):
+        entry.write_text(compatible, encoding="utf-8")
+        validate_submission._validate_plugin_payload(draft, "demo-source", "1.0.0")

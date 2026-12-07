@@ -54,6 +54,11 @@ python tools/check_draft.py "market-drafts/templates/social/market/demo"
 
 退出码 0 只表示这个草稿的入口、元数据等通过了脚手架的 AST/YAML 静态检查，不表示
 业务测试通过、已采集到数据或已获准投稿。它不导入插件、不运行测试、不生成签名。
+宿主同步调用 `handle(operation, payload)`，两个实参都按位置传入。`def handle(operation, *, payload)`
+即使写了正确的 `source.seed` 分支，也接不到这次调用。草稿及投稿检查会指出普通函数的
+定义行和不匹配原因；可改为 `def handle(operation, payload)`。若用装饰器改变调用方式，
+静态检查不会执行它，须自行测试最终入口。
+
 例如，在同一个 `source` 块里写了两个 `params`，宿主读取时只会保留后一组。
 草稿自检会指出两处键的行、列；请将参数合到一个 `params` 下再复检。不同映射里的同名键、
 用 YAML `<<` 继承默认设置后显式覆盖某一项，都不算重复。

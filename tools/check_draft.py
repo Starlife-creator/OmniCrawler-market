@@ -68,9 +68,7 @@ def _self_check_plugin(root: Path, package_id: str, yaml_meta: dict[str, Any]) -
     # 新建的是 subprocess 草稿，不将此处的入口要求用于已签名的历史包。
     if any(meta.get("execution_mode", "subprocess") != "subprocess" for meta in (yaml_meta, metadata)):
         raise ValueError("此草稿自检只适用于脚手架的 subprocess 插件")
-    if not any(isinstance(node, ast.FunctionDef) and node.name == "handle" for node in tree.body):
-        raise ValueError("新插件必须提供顶层 handle(operation, payload) 入口")
-    validator._validate_plugin_payload(root, package_id, yaml_meta["version"])
+    validator._validate_plugin_payload(root, package_id, yaml_meta["version"], require_handle=True)
 
 
 def _self_check_template(root: Path, package_id: str, block: dict[str, Any]) -> None:
