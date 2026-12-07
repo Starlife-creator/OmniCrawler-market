@@ -231,7 +231,7 @@ def gate3_dependencies_consistency(root: Path, metadata: dict[str, Any], source:
     if declared is None:
         raise ValueError(f"{root}: PLUGIN_METADATA.dependencies 未声明（零依赖请显式填 []）（门 3）")
     if not isinstance(declared, list):
-        raise ValueError(f"{root}: dependencies 必须是列表 [{name, version, license}]（门 3）")
+        raise ValueError(f"{root}: dependencies 必须是列表 [{{name, version, license}}]（门 3）")
 
     declared_names: dict[str, dict[str, Any]] = {}
     for dep in declared:
@@ -727,15 +727,32 @@ def validate_one(root: Path, submissions_root: Path) -> tuple[str, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="静态验证创作者签名投稿（绝不执行插件）")
     parser.add_argument("--registry", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument(
+        "--submission", type=Path, metavar="DIR",
+        help="仅验证指定的投稿目录；路径相对 --registry 或为绝对路径，必须位于 submissions/ 下",
+    )
     args = parser.parse_args(argv)
-    submissions = Path(args.registry).resolve() / "submissions"
-    if not submissions.is_dir():
-        print("OK submissions: 暂无投稿")
-        return 0
-    roots = sorted(path.parent for path in submissions.rglob("submission.json"))
+    registry = Path(args.registry).resolve()
+    submissions = registry / "submissions"
     validated: list[tuple[str, str]] = []
     warnings: list[str] = []
     try:
+        if args.submission is None:
+            if not submissions.is_dir():
+                print("OK submissions: 暂无投稿")
+                return 0
+            roots = sorted(path.parent for path in submissions.rglob("submission.json"))
+        else:
+            selected = (registry / args.submission).resolve()
+            if not selected.is_relative_to(submissions):
+                raise ValueError(f"指定目录必须位于 {submissions} 内: {selected}")
+            parts = selected.relative_to(submissions).parts
+            if len(parts) < 3 or parts[0] not in {"plugins", "templates"}:
+                raise ValueError("请指定 submissions/<plugins|templates>/<创作者指纹>/<包 ID> 目录")
+            if not selected.is_dir():
+                raise ValueError(f"指定的投稿目录不存在或不是目录: {selected}")
+            # 不靠扫描发现目标：缺少 submission.json 或签名的指定目录必须验证失败。
+            roots = [selected]
         for root in roots:
             validated.append(validate_one(root, submissions))
             manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
@@ -745,11 +762,17 @@ def main(argv: list[str] | None = None) -> int:
                     f"{root.relative_to(submissions)}: 非运行时文件随包声明 "
                     f"（主仓下载清单过滤待配套）: {rel}"
                 )
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, TypeError, KeyError) as exc:
         print(f"FAIL submission: {exc}")
         return 1
     for warning in warnings:
         print(f"  ! {warning}")
+    if args.submission is not None:
+        print(
+            f"OK submission: {roots[0].relative_to(submissions).as_posix()} "
+            f"创作者签名包静态验证通过（未执行投稿代码；{len(warnings)} 条非运行时文件提示）"
+        )
+        return 0
     print(
         f"OK submissions: {len(validated)} 个创作者签名包静态验证通过"
         f"（未执行投稿代码；{len(warnings)} 条非运行时文件提示）"

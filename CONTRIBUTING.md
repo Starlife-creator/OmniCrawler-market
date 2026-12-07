@@ -33,6 +33,31 @@
 CLI 的模板投稿必须显式加入 `--accept-dco`；不想创建 PR 时使用 `--no-pr`，生成的仍是
 可私下分享的创作者签名包/投稿目录。
 
+### 本地从零起草，或只验证自己的投稿
+
+在市场仓库根目录运行下列命令，无需私钥或联网。它们创建**未签名的源码草稿**，
+默认写入 Git 忽略的 `market-drafts/`，也可用 `--out` 指定一个尚不存在的目录：
+
+```bash
+python tools/new_submission.py plugin demo-source "演示来源" 1.0.0 --summary "说明入口请求的用途"
+python tools/new_submission.py template social/market/demo "演示模板" 1.0.0 --summary "说明模板适用的数据"
+```
+
+插件草稿是 `subprocess` 契约 2 的 `source`：`handle("source.seed", payload)` 默认返回
+`{"requests": []}`。模板草稿同样没有预设种子。静态自检不表示已经采集到数据，也不验证签名。
+补全业务逻辑和测试后，通过上面的创作者流程签名并生成投稿目录；不要把原始草稿直接提交。
+
+只验证一个已生成的**投稿目录**时，用 `--submission` 指定它（这里替换 `{创作者指纹}`）：
+
+```bash
+python tools/validate_submission.py --submission "submissions/plugins/{创作者指纹}/demo-source"
+```
+
+模板同理，保留 ID 的层级，例如 `submissions/templates/{创作者指纹}/social/market/demo`。
+路径相对 `--registry` 指定的市场根目录，也可用绝对路径。单包模式使用与批量相同的
+验签和载荷检查，只报告所选包；目录不存在或不完整时退出失败。省略 `--submission`
+仍是 CI 的批量扫描，只查找包含 `submission.json` 的目录，不能用它的成功退出证明某个草稿已投稿。
+
 ## 身份与重名
 
 - 身份归属只认 ed25519 公钥指纹，不认用户名。

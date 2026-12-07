@@ -26,6 +26,7 @@ dist/
 *.whl
 
 # --- 签名与打包临时产物 ---
+/market-drafts/
 *.hpkg
 plugins_installed/
 
