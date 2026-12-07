@@ -9,6 +9,11 @@ from typing import Any
 
 import yaml
 
+if __package__ and "." in __package__:  # imported as tools.catalog_lib
+    from ..host_operation_evidence import StaticOperationGap, compare_host_operations
+else:  # standalone tools/ on sys.path
+    from host_operation_evidence import StaticOperationGap, compare_host_operations
+
 SCHEMA_VERSION = 1
 # B02-020：双轨信任模型——维护者冷密钥背书（signature_file 对信任根）+
 # 创作者热密钥签名（creator.sig 对 creator.identity 公钥），两条轨独立验签。
@@ -300,7 +305,7 @@ HOST_OPERATION_BY_PLUGIN_TYPE: dict[str, tuple[str, ...]] = {
 
 
 def accepted_operations(source: str) -> tuple[set[str], set[str]] | None:
-    """AST 提取 handle() 可接受的操作字面量与 startswith 前缀。
+    """AST 提取 handle() 中比较过的候选操作名及 startswith 前缀，不证明运行结果。
 
     返回 ``(字面量集合, 前缀集合)``；**没有顶层 handle()** 时返回 ``None``
     （那是契约 1 / in_process 插件，不在本门裁决范围）。
@@ -394,35 +399,21 @@ def missing_host_operations(
 
     ``handle()`` 不存在时两者皆空（契约 1 / in_process 不归本门管）。
     """
-    extracted = accepted_operations(source)
-    if extracted is None:
+    finding = host_operation_gap(source, plugin_types)
+    if finding is None:
         return [], []
-    literals, prefixes = extracted
-    # 只对本门**认得**的类型裁决：未知类型由既有的类型白名单门管，
-    # 本门既不能判它有缺口、也不能判它没缺口。
-    known = [
-        str(item) for item in plugin_types
-        if str(item).strip().casefold() in HOST_OPERATION_BY_PLUGIN_TYPE
-    ]
-    if not known:
-        return [], []
-    if not literals and not prefixes:
-        # handle() 存在却提不出任何操作字面量 ⇒ 无法证明它认宿主会发的操作名。
-        # ★ 只报**认得的**类型：把未知类型也算进「无证据」会让
-        #   「类型写错」与「分发是动态的」这两种无关的问题混成一条报错。
-        return [], known
-    gaps: list[str] = []
-    for plugin_type in known:
-        host_operations = HOST_OPERATION_BY_PLUGIN_TYPE[str(plugin_type).strip().casefold()]
-        if not any(
-            operation in literals
-            or any(operation.startswith(prefix) for prefix in prefixes)
-            for operation in host_operations
-        ):
-            gaps.append(
-                f"{plugin_type}（宿主发 {'/'.join(host_operations)}）"
-            )
-    return gaps, []
+    if not finding.literals and not finding.prefixes:
+        return [], [kind for kind, _ in finding.expected]
+    return finding.expected_labels(), []
+
+
+def host_operation_gap(
+    source: str, plugin_types: list[str] | tuple[str, ...]
+) -> StaticOperationGap | None:
+    """Return expected names and observed AST comparisons from one parse."""
+    return compare_host_operations(
+        accepted_operations(source), plugin_types, HOST_OPERATION_BY_PLUGIN_TYPE
+    )
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:

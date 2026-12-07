@@ -58,7 +58,7 @@ def check(
         print(f"FAIL registry: {exc}")
         return 1
     # B2-2：宿主操作名覆盖缺口（**已发布**插件，warning 级）—— 整批输出，不 fail-fast。
-    # 判据与新投稿路径（error）**同一个函数** missing_host_operations，只是严重度分级；
+    # 目录 warning 与投稿 error 共用 compare_host_operations；二者均未运行插件。
     # 见 schema.HOST_OPERATION_GAPS 的说明。
     for gap in HOST_OPERATION_GAPS:
         print(f"  ! 宿主操作名缺口: {gap}")
@@ -68,7 +68,10 @@ def check(
         print(f"  ! {warning}")
     plugins = len(catalog["plugins"])
     templates = len(catalog["templates"])
-    print(f"OK registry: {plugins} 个插件 + {templates} 个模板清单一致，签名校验完成")
+    print(
+        f"OK registry: {plugins} 个插件 + {templates} 个模板清单一致，签名校验完成；"
+        f"已发布插件宿主操作静态警告 {len(HOST_OPERATION_GAPS)} 条"
+    )
     return 0
 
 

@@ -263,7 +263,7 @@ def _entry_from_yaml(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
     contract_shape = entry.get("contract_shape")
     if contract_shape is not None and not isinstance(contract_shape, str):
         raise ValueError(f"插件 {plugin_id} 的 contract_shape 必须是字符串")
-    # B2-2：handle() 必须认宿主会发的操作名（否则宿主会静默得到零产出）。
+    # B2-2：比较 handle() 分发与宿主会发的操作名；不据此断言实际运行结果。
     # 只对契约 2 subprocess 插件裁决：in_process 走 register(registry)，不经过
     # handle(operation, payload)，对它要求操作字面量是错的。
     #
@@ -300,7 +300,10 @@ def _entry_from_yaml(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
             if (candidate / "catalog.json").is_file() or (candidate / "plugins").is_dir():
                 registry_root = candidate
                 break
-        plugin_file = registry_root / str(entry.get("plugin_file") or "")
+        relative_file = str(entry["plugin_file"])
+        plugin_file = _require_contained(
+            registry_root, registry_root, relative_file, f"插件 {plugin_id} 的 plugin_file"
+        )
         # ★ plugin_file 解析不到时**不**在这里抛：build.py 已有「声明文件不存在」
         #   的权威判据（`test_missing_declared_plugin_file_rejected` 锁着它的报错文案），
         #   在 schema 层再抛一次会改变那条报错、并让 schema 单测（用合成相对路径）误红。
@@ -312,17 +315,10 @@ def _entry_from_yaml(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
                 plugin_id, list(declared_types), plugin_file,
             )
             return entry
-        gaps, no_evidence = missing_host_operations(
-            plugin_file.read_text(encoding="utf-8"), list(declared_types)
-        )
-        if no_evidence:
+        finding = host_operation_gap(plugin_file.read_text(encoding="utf-8"), declared_types)
+        if finding is not None:
             HOST_OPERATION_GAPS.append(
-                f"{plugin_id}: 声明 {sorted(no_evidence)} 但 handle() 里提不出任何"
-                "可接受的操作字面量（纯动态分发）—— 无法证明它认宿主会发的操作名"
-            )
-        if gaps:
-            HOST_OPERATION_GAPS.append(
-                f"{plugin_id}: handle() 不认宿主会发的操作 {'; '.join(gaps)}"
+                f"{plugin_id}@{entry['version']} ({relative_file}): {finding.describe()}"
             )
     return entry
 

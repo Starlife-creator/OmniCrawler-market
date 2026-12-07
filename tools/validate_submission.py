@@ -20,6 +20,11 @@ from urllib.parse import urlsplit
 
 import yaml
 
+if __package__:  # python -m tools.validate_submission
+    from .host_operation_evidence import compare_host_operations
+else:  # python tools/validate_submission.py
+    from host_operation_evidence import compare_host_operations
+
 MANIFEST = "package.manifest.json"
 CREATOR_SIG = "package.manifest.creator.sig"
 GENERATED = {MANIFEST, CREATOR_SIG, "package.manifest.maintainer.sig", "creator.sig", "submission.json"}
@@ -307,7 +312,7 @@ HOST_OPERATION_BY_PLUGIN_TYPE: dict[str, tuple[str, ...]] = {
 
 
 def _accepted_operations(source: str) -> tuple[set[str], set[str]] | None:
-    """AST 提取 handle() 可接受的操作字面量与 startswith 前缀。
+    """AST 提取 handle() 中比较过的候选操作名及 startswith 前缀，不证明运行结果。
 
     没有顶层 handle() 时返回 None（契约 1 / in_process 不在本门裁决范围）。
 
@@ -406,39 +411,13 @@ def gate4_host_operation_coverage(root: Path, metadata: dict[str, Any], source: 
         #   决定「未声明等于什么」，编造一个缺省会判错一批 manifest 漏字段
         #   但功能正常的插件。
         return
-    extracted = _accepted_operations(source)
-    if extracted is None:
-        return  # 无顶层 handle()：不是契约 2 入口，不归本门管
-    literals, prefixes = extracted
-    # 只对本门**认得**的类型裁决：未知类型由既有的类型白名单门管。
-    normalized = [
-        str(item).strip().casefold()
-        for item in declared
-        if str(item).strip().casefold() in HOST_OPERATION_BY_PLUGIN_TYPE
-    ]
-    if not normalized:
-        return
-    if not literals and not prefixes:
-        raise ValueError(
-            f"{root}: 声明 plugin_types={sorted(normalized)} 但 handle() 里提不出任何"
-            "可接受的操作字面量（纯动态分发）—— 无法证明它认宿主会发的操作名，"
-            "按 fail-closed 拒绝（门 4）"
-        )
-    gaps: list[str] = []
-    for plugin_type in normalized:
-        host_operations = HOST_OPERATION_BY_PLUGIN_TYPE[plugin_type]
-        if not any(
-            operation in literals
-            or any(operation.startswith(prefix) for prefix in prefixes)
-            for operation in host_operations
-        ):
-            gaps.append(f"{plugin_type}（宿主发 {'/'.join(host_operations)}）")
-    if gaps:
-        raise ValueError(
-            f"{root}: handle() 不认宿主会发的操作: {gaps}（门 4）。"
-            "宿主按 plugin_types 发起这些操作，而 handle() 没有对应分支 ——"
-            "宿主会静默得到零产出。请让 handle() 认这些操作名，或修正 plugin_types"
-        )
+    finding = compare_host_operations(
+        _accepted_operations(source), declared, HOST_OPERATION_BY_PLUGIN_TYPE
+    )
+    if finding is not None:
+        version = metadata.get("version")
+        label = f"（版本 {version}）" if version else ""
+        raise ValueError(f"{root / 'plugin.py'}{label}: {finding.describe()}（门 4，拒绝投稿）")
 
 
 def _validate_plugin_payload(root: Path, package_id: str, version: str) -> None:

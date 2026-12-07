@@ -14,11 +14,18 @@
 """
 from __future__ import annotations
 
+import inspect
 import textwrap
 
 import pytest
-from catalog_lib.common import accepted_operations, missing_host_operations
-from validate_submission import HOST_OPERATION_BY_PLUGIN_TYPE as SUBMISSION_HOST_OPERATIONS
+from catalog_lib.common import (
+    accepted_operations,
+    host_operation_gap,
+    missing_host_operations,
+)
+from validate_submission import (
+    HOST_OPERATION_BY_PLUGIN_TYPE as SUBMISSION_HOST_OPERATIONS,
+)
 from validate_submission import _accepted_operations as submission_accepted_operations
 from validate_submission import gate4_host_operation_coverage
 
@@ -221,7 +228,7 @@ def test_dynamic_dispatch_is_fail_closed() -> None:
         ),
         ["processor"],
     )
-    assert no_evidence == ["processor"]
+    assert gaps == [] and no_evidence == ["processor"]
 
 
 def test_unknown_plugin_type_is_not_judged_here() -> None:
@@ -340,11 +347,14 @@ _EQUIVALENCE_CASES = {
 @pytest.mark.parametrize("body", list(_EQUIVALENCE_CASES.values()), ids=list(_EQUIVALENCE_CASES))
 def test_both_extractors_agree(body: str) -> None:
     """catalog_lib 与 validate_submission 的提取器必须给出同一结果。"""
-    left = accepted_operations(body)
-    right = submission_accepted_operations(body)
-    if left is None or right is None:
-        assert left is right, f"一侧返回 None 另一侧不是: {left} vs {right}"
+    source = _source(body)
+    left = accepted_operations(source)
+    right = submission_accepted_operations(source)
+    # Whitespace in the fixture must not turn every example into a SyntaxError / None.
+    if "def handle(" not in source:
+        assert left is right is None
         return
+    assert left is not None and right is not None
     assert left[0] == right[0], f"字面量集合不一致: {left[0]} vs {right[0]}"
     assert left[1] == right[1], f"前缀集合不一致: {left[1]} vs {right[1]}"
 
@@ -417,12 +427,17 @@ def test_published_path_records_gap_without_raising(tmp_path) -> None:
 
     plugin_dir = tmp_path / "plugins" / "dead-demo"
     plugin_dir.mkdir(parents=True)
-    (plugin_dir / "plugin.py").write_text(_DEAD_PROCESSOR, encoding="utf-8")
+    source = 'raise AssertionError("fixture must not be imported")\n' + _DEAD_PROCESSOR
+    (plugin_dir / "plugin.py").write_text(source, encoding="utf-8")
     (plugin_dir / "listing.md").write_text("# demo\n", encoding="utf-8")
-    (plugin_dir / "creator.identity").write_text("{}", encoding="utf-8")
-    (plugin_dir / "creator.sig").write_bytes(b"x")
+    # build_catalog checks presence here. No actual key or signing is needed.
+    (plugin_dir / "plugin.py.sig").write_bytes(b"fixture")
+    authors = tmp_path / "authors"
+    authors.mkdir()
+    (authors / "nobody.yaml").write_text("username: nobody\nfingerprint: mock\n", encoding="utf-8")
     manifest = {
         "id": "dead-demo",
+        "author_fingerprint": "mock",
         "name": "Dead Demo",
         "version": "1.0.0",
         "publisher": "nobody",
@@ -445,17 +460,57 @@ def test_published_path_records_gap_without_raising(tmp_path) -> None:
 
     HOST_OPERATION_GAPS.clear()
     try:
-        build_catalog(tmp_path)
-    except Exception as exc:  # noqa: BLE001
-        # 允许因缺 authors/签名轨而在**后续**步骤失败；
-        # 但绝不能是因为「不认宿主操作」这一条。
-        assert "不认宿主会发的操作" not in str(exc), (
-            f"已发布路径必须把缺口记成 warning，而不是 raise: {exc}"
-        )
+        catalog = build_catalog(tmp_path)
+        assert [entry["id"] for entry in catalog["plugins"]] == ["dead-demo"]
+        [warning] = HOST_OPERATION_GAPS
     finally:
-        recorded = list(HOST_OPERATION_GAPS)
         HOST_OPERATION_GAPS.clear()
+    assert "dead-demo@1.0.0 (plugins/dead-demo/plugin.py)" in warning
+    assert "processor（宿主发 processor.process）" in warning
+    assert "比较字面量：processor.csv-parse" in warning
+    assert "AST 静态检查（未运行插件）" in warning
 
-    assert any("dead-demo" in gap for gap in recorded), (
-        f"已发布路径必须把缺口写进 HOST_OPERATION_GAPS，实际={recorded}"
-    )
+    with pytest.raises(ValueError, match="门 4，拒绝投稿") as failure:
+        gate4_host_operation_coverage(plugin_dir, manifest, source)
+    error = str(failure.value)
+    assert str(plugin_dir / "plugin.py") in error and "版本 1.0.0" in error
+    assert warning.split(": ", 1)[1] in error  # Same evidence, but still an error for new code.
+
+
+def test_dynamic_mock_can_run_while_static_submission_still_rejects(tmp_path) -> None:
+    # Runtime evidence is for this small local fixture only, not any market package.
+    def handle(operation, payload):
+        handlers = {"processor.process": lambda: {"records": [payload]}}
+        return handlers[operation]()
+
+    assert handle("processor.process", {"id": 1}) == {"records": [{"id": 1}]}
+    source = _source(inspect.getsource(handle))
+    with pytest.raises(ValueError, match="门 4，拒绝投稿") as failure:
+        gate4_host_operation_coverage(tmp_path, {"plugin_types": ["processor"]}, source)
+    message = str(failure.value)
+    assert "AST 静态检查（未运行插件）" in message
+    assert "processor（宿主发 processor.process）" in message
+    assert "未提取到可识别的操作比较" in message
+    assert "零产出" not in message
+
+
+def test_report_separates_prefixes_and_only_unmatched_declared_types() -> None:
+    finding = host_operation_gap(_source("""
+        def handle(op, payload):
+            if op.startswith("hook.") or op == "old.process":
+                return {}
+    """), ["hook", "Processor", "ui"])
+    assert finding is not None
+    assert finding.expected_labels() == ["processor（宿主发 processor.process）"]
+    assert "比较字面量：old.process；startswith 前缀：hook." in finding.describe()
+
+
+def test_observed_preview_is_sorted_and_bounded_without_changing_the_gate() -> None:
+    values = ("z", "a", "b", "c", "d", "e", "f", "two lines\nof prose", "x" * 100)
+    source = f"def handle(op, payload):\n    if op in {values!r}: return {{}}"
+    finding = host_operation_gap(source, ["parser"])
+    assert finding is not None
+    assert finding.literals == frozenset(values)  # Display limits must not filter evidence.
+    message = finding.describe()
+    assert "比较字面量：a, b, c, d, e, f, 另有 3 项未显示" in message
+    assert "two lines" not in message and "x" * 100 not in message
