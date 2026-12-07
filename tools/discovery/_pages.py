@@ -671,7 +671,7 @@ def _card(
         # ★ 引擎只在 OCR 域显示：36 个组件里 31 个的 engine 恒为 `generic`，
         #   展示它等于给每张卡片加一个恒同的无信息字段。
         provides = _component_provides(entry)
-        is_ocr = any(item.startswith("ocr.") for item in provides)
+        is_ocr = entry.get("kind") != "data" and any(item.startswith("ocr.") for item in provides)
         meta_bits = [
             f'<span class="k">{_esc(category or "—")}</span>',
             f'<span class="k">{_COMPONENT_BYTES_LABEL} {_esc(size_text or "未提供")}</span>',

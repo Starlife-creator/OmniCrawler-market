@@ -211,7 +211,7 @@ def test_engine_shown_only_for_ocr_domain_components() -> None:
     ocr_ids = {
         str(entry["id"])
         for entry in components
-        if any(str(p).startswith("ocr.") for p in (entry.get("provides") or []))
+        if entry.get("kind") != "data" and any(str(p).startswith("ocr.") for p in (entry.get("provides") or []))
     }
     assert ocr_ids, "夹具失效：目录里应当有 provides 以 ocr. 开头的组件"
     non_ocr = [str(e["id"]) for e in components if str(e["id"]) not in ocr_ids]
@@ -220,13 +220,23 @@ def test_engine_shown_only_for_ocr_domain_components() -> None:
     shown = 0
     for card in cards:
         entry_id = re.search(r"<code>([^<]+)</code>", card).group(1)
-        has_engine = "引擎 " in card
+        has_engine = '<span class="k">引擎 ' in card
         if entry_id in ocr_ids:
             assert has_engine, f"OCR 组件 {entry_id} 应展示引擎"
             shown += 1
         else:
             assert not has_engine, f"非 OCR 组件 {entry_id} 不应展示恒为 generic 的引擎"
     assert shown == len(ocr_ids)
+
+
+def test_legacy_ocr_language_data_card_is_not_an_engine() -> None:
+    card = _pages._card(
+        {"id": "fixture-language", "kind": "data", "entry": {"engine": "tesseract"},
+         "provides": ["ocr.tesseract"], "summary": "需要另装 OCR 引擎 才能使用"},
+        kind="component", official=set(), order=0,
+    )
+    assert '<span class="k">引擎 ' not in card
+    assert "需要另装 OCR 引擎" in card
 
 
 # --------------------------------------------------------------------------- 签名轨
