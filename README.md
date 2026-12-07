@@ -156,6 +156,12 @@ plugin-folder/
 - 审核和复签成功后，市场 overlay 才指向新版本；
 - 同版本覆盖、降级和换密钥接管均被拒绝。
 
+## 浏览和核对发现页
+
+- 列表支持组合筛选、标签计数和键盘跳到第一条结果。从详情返回时会恢复筛选与搜索。
+- 详情列出条目声明的访问域名和审核证据。缺少证据索引时，页面会明确提示。
+- 维护者可运行 `python tools/check_discovery_page.py` 复核网页，运行 `python tools/generate_catalog.py --check` 核对目录和签名。源码变更见 [生态变更日志](CHANGELOG.md)，旧文档见 [归档](archive/2026-12-07-document-refresh/INDEX.md)。
+
 ## 自建镜像与离线使用
 
 把整个目录复制到目标仓库或静态服务，并将应用的 `plugins.catalog_url` 指向新基址即可。
