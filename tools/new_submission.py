@@ -14,65 +14,19 @@
 from __future__ import annotations
 
 import argparse
-import ast
-import re
 import sys
 from pathlib import Path
-from typing import Any
 
 REGISTRY = Path(__file__).resolve().parents[1]
 if str(REGISTRY / "tools") not in sys.path:
     sys.path.insert(0, str(REGISTRY / "tools"))
 
 import yaml
-from catalog_lib.common import _ENTRY_KEYS, _TOP_LEVEL_EXTRA, LICENSE_ALLOWLIST
-from validate_submission import (
-    _COMPATIBLE_CORE_RE,
-    PLUGIN_ID_RE,
-    TEMPLATE_ID_RE,
-    _plugin_metadata,
-    _validate_plugin_payload,
-    _validate_template_payload,
-)
+from catalog_lib.common import LICENSE_ALLOWLIST
+from check_draft import DRAFT_VERSION_RE, check_draft
+from validate_submission import PLUGIN_ID_RE, TEMPLATE_ID_RE
 
-# 投稿源码侧 plugin.yaml 允许出现的键（覆盖 finalize ``_metadata`` 读取面 +
-# 市场 overlay schema 白名单；不允许遗留的 api_version/description/min_core_version）。
-_SCAFFOLD_YAML_KEYS = set(_ENTRY_KEYS) | _TOP_LEVEL_EXTRA
 _MIN_CORE = "0.11.2"
-
-
-def _self_check_plugin(root: Path, package_id: str, yaml_meta: dict[str, Any]) -> None:
-    tree = ast.parse((root / "plugin.py").read_text(encoding="utf-8"))
-    metadata = _plugin_metadata(tree)
-    unknown = set(yaml_meta) - _SCAFFOLD_YAML_KEYS
-    if unknown:
-        raise ValueError(f"plugin.yaml 含 schema 未知字段: {sorted(unknown)}")
-    if str(metadata.get("name")) != str(yaml_meta.get("name")):
-        raise ValueError("plugin.py PLUGIN_METADATA.name 与 plugin.yaml.name 不一致")
-    if str(metadata.get("version")) != str(yaml_meta.get("version")):
-        raise ValueError("plugin.py PLUGIN_METADATA.version 与 plugin.yaml.version 不一致")
-    if str(metadata.get("license")) != str(yaml_meta.get("license")):
-        raise ValueError("plugin.py PLUGIN_METADATA.license 与 plugin.yaml.license 不一致")
-    if str(metadata.get("compatible_core")) != str(yaml_meta.get("compatible_core")):
-        raise ValueError("compatible_core 双轨不一致")
-    # 历史投稿的门 4 不裁决缺少 handle 的旧契约；新建的 subprocess 草稿必须有入口。
-    if not any(isinstance(node, ast.FunctionDef) and node.name == "handle" for node in tree.body):
-        raise ValueError("新插件必须提供顶层 handle(operation, payload) 入口")
-    _validate_plugin_payload(root, package_id, str(yaml_meta["version"]))
-
-
-def _self_check_template(root: Path, package_id: str, block: dict[str, Any]) -> None:
-    required = ("id", "name", "version", "category", "license", "compatible_core")
-    missing = [key for key in required if not str(block.get(key) or "").strip()]
-    if missing:
-        raise ValueError(f"template: 块缺少必填字段 {missing}")
-    if not TEMPLATE_ID_RE.fullmatch(package_id):
-        raise ValueError(f"非法模板 ID: {package_id!r}")
-    if str(block["id"]) != package_id:
-        raise ValueError("template.id 与命令行包 ID 不一致")
-    if not _COMPATIBLE_CORE_RE.fullmatch(str(block["compatible_core"])):
-        raise ValueError(f"compatible_core 非法 semver 区间: {block['compatible_core']!r}")
-    _validate_template_payload(root, package_id, str(block["version"]))
 
 
 def _write_readme(root: Path, kind: str, package_id: str, name: str, summary: str) -> None:
@@ -80,8 +34,10 @@ def _write_readme(root: Path, kind: str, package_id: str, name: str, summary: st
     (root / "README.md").write_text(
         f"# {name}\n\n{summary}\n\n这是未签名的源码草稿，不是可投稿或安装的签名包。\n\n"
         "1. 阅读市场仓库根目录的 `CATALOG_SCHEMA.md` 与 `CONTRIBUTING.md`，补全实现、说明和测试。\n"
-        "2. 用 OmniCrawler 的创作者流程完成签名；若要投稿，再生成包含 `submission.json` 的投稿目录。\n"
-        "3. 从市场仓库根目录运行以下命令，把 `{创作者指纹}` 换成实际目录名：\n\n"
+        "2. 编辑后，从市场仓库根目录只读复检草稿；如用了 `--out`，换成实际草稿目录：\n\n"
+        f'```bash\npython tools/check_draft.py "market-drafts/{kind}s/{package_id}"\n```\n\n'
+        "3. 用 OmniCrawler 的创作者流程完成签名；若要投稿，再生成包含 `submission.json` 的投稿目录。\n"
+        "4. 从市场仓库根目录运行以下命令，把 `{创作者指纹}` 换成实际目录名：\n\n"
         f'```bash\npython tools/validate_submission.py --submission "{path}"\n```\n',
         encoding="utf-8", newline="\n",
     )
@@ -153,7 +109,6 @@ def handle(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
         "\"\"\"契约占位：补齐插件行为与最小权限/依赖声明的回归用例。\"\"\"\n",
         encoding="utf-8", newline="\n",
     )
-    _self_check_plugin(root, package_id, plugin_yaml)
 
 
 def _render_template(
@@ -186,7 +141,6 @@ def _render_template(
     )
     (root / "listing.md").write_text(f"# {name}\n\n{summary}\n", encoding="utf-8", newline="\n")
     _write_readme(root, "template", package_id, name, summary)
-    _self_check_template(root, package_id, block)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -204,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     if not id_pattern.fullmatch(args.package_id):
         print(f"[FAIL] 非法包 ID（{id_pattern.pattern}）: {args.package_id}")
         return 2
-    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", args.version):
+    if not DRAFT_VERSION_RE.fullmatch(args.version):
         print(f"[FAIL] 版本必须是 SemVer x.y.z: {args.version}")
         return 2
     if not args.summary.strip():
@@ -230,7 +184,9 @@ def main(argv: list[str] | None = None) -> int:
                 args.package_id, args.name, args.version,
                 args.summary.strip(), args.license, root,
             )
-    except (ValueError, SyntaxError, OSError, yaml.YAMLError) as exc:
+        if check_draft(root) != (args.kind, args.package_id, args.version):
+            raise ValueError("生成的草稿类型、ID 或版本与命令行输入不一致")
+    except (ValueError, TypeError, SyntaxError, OSError, yaml.YAMLError) as exc:
         import shutil
         shutil.rmtree(root, ignore_errors=True)
         print(f"[FAIL] 脚手架自检未通过，已回滚: {exc}")

@@ -35,7 +35,7 @@ CLI 的模板投稿必须显式加入 `--accept-dco`；不想创建 PR 时使用
 
 ### 本地从零起草，或只验证自己的投稿
 
-在市场仓库根目录运行下列命令，无需私钥或联网。它们创建**未签名的源码草稿**，
+在市场仓库根目录用已安装 PyYAML 的 Python 运行下列命令，无需私钥或联网。它们创建**未签名的源码草稿**，
 默认写入 Git 忽略的 `market-drafts/`，也可用 `--out` 指定一个尚不存在的目录：
 
 ```bash
@@ -44,7 +44,17 @@ python tools/new_submission.py template social/market/demo "演示模板" 1.0.0 
 ```
 
 插件草稿是 `subprocess` 契约 2 的 `source`：`handle("source.seed", payload)` 默认返回
-`{"requests": []}`。模板草稿同样没有预设种子。静态自检不表示已经采集到数据，也不验证签名。
+`{"requests": []}`。模板草稿同样没有预设种子。**编辑后不要重新创建目录**。
+可用同一套静态检查只读复检指定草稿；若使用了 `--out`，把示例路径换成实际目录：
+
+```bash
+python tools/check_draft.py "market-drafts/plugins/demo-source"
+python tools/check_draft.py "market-drafts/templates/social/market/demo"
+```
+
+退出码 0 只表示这个草稿的入口、元数据等通过了脚手架的 AST/YAML 静态检查，不表示
+业务测试通过、已采集到数据或已获准投稿。它不导入插件、不运行测试、不生成签名。
+如检测到已有 manifest、签名或投稿文件，不会退回草稿模式给出通过结论。
 补全业务逻辑和测试后，通过上面的创作者流程签名并生成投稿目录；不要把原始草稿直接提交。
 
 只验证一个已生成的**投稿目录**时，用 `--submission` 指定它（这里替换 `{创作者指纹}`）：

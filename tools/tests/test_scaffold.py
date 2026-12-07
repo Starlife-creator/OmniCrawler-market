@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import check_draft
 import new_submission
 import pytest
 import yaml
@@ -89,9 +90,9 @@ def test_defaults_are_unsigned_drafts_with_readable_market_metadata(
     assert (metadata["name"], metadata["summary"], metadata["compatible_core"], metadata["license"]) == (
         name, summary, ">=0.11.2", "MIT",
     )
-    assert f'--submission "submissions/{kind}s/{{创作者指纹}}/{package_id}"' in (
-        out / "README.md"
-    ).read_text(encoding="utf-8")
+    readme = (out / "README.md").read_text(encoding="utf-8")
+    assert f'check_draft.py "market-drafts/{kind}s/{package_id}"' in readme
+    assert f'--submission "submissions/{kind}s/{{创作者指纹}}/{package_id}"' in readme
     if kind == "template":
         document = yaml.safe_load((out / "template.yaml").read_text(encoding="utf-8"))
         assert document["template_version"] == 1
@@ -118,9 +119,7 @@ def test_plugin_draft_self_check_rejects_broken_host_entry(
     source = out / "plugin.py"
     source.write_text(source.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
     with pytest.raises(ValueError, match=error):
-        new_submission._self_check_plugin(
-            out, "demo-source", yaml.safe_load((out / "plugin.yaml").read_text(encoding="utf-8"))
-        )
+        check_draft.check_draft(out)
 
 
 def test_self_check_plugin_rejects_name_mismatch(tmp_path: Path) -> None:
@@ -136,11 +135,11 @@ def test_self_check_plugin_rejects_name_mismatch(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="name"):
-        new_submission._self_check_plugin(out, "demo", yaml_meta)
+        check_draft._self_check_plugin(out, "demo", yaml_meta)
 
 
 def test_self_check_template_rejects_missing_required_field(tmp_path: Path) -> None:
     block = {"id": "social/market/x", "name": "x", "version": "1.0.0",
              "category": "general", "compatible_core": ">=0.11.2"}
     with pytest.raises(ValueError, match="license"):
-        new_submission._self_check_template(tmp_path, "social/market/x", block)
+        check_draft._self_check_template(tmp_path, "social/market/x", block)
