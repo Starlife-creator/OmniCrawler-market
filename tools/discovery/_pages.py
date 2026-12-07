@@ -8,6 +8,7 @@ import json
 import re
 import sys
 import urllib.parse
+from collections import Counter
 from pathlib import Path
 
 from ._css import _CSS
@@ -943,19 +944,23 @@ def _list_page(
             '<option value="">不限平台</option>' + options + '</select></label>'
         )
 
-    def _options(entries: list[dict], kind_key: str) -> str:
-        seen = sorted({_entry_category(e, kind_key) for e in entries if _entry_category(e, kind_key)})
-        return "".join(f'<option value="{_esc(item)}">{_esc(item)}</option>' for item in seen)
-
+    categories = {
+        kind: {_entry_category(entry, kind) for entry in entries} - {""}
+        for kind, entries in (("plugin", plugins), ("template", templates), ("component", components))
+    }
+    # A label can occur in several branches (e.g. export). Keep those choices distinct,
+    # and let visitors explicitly request the old, cross-branch result as well.
+    occurrences = Counter(category for values in categories.values() for category in values)
+    shared = {category for category, count in occurrences.items() if count > 1}
     category_groups = ""
-    for label, kind_key, entries in (
-        ("插件类别", "plugin", plugins),
-        ("模板类别", "template", templates),
-        ("组件类别", "component", components),
-    ):
-        options = _options(entries, kind_key)
-        if options:
-            category_groups += f'<optgroup label="{_esc(label)}">{options}</optgroup>'
+    for kind_key, values in (("all", shared), *categories.items()):
+        if values:
+            label = "跨分支类别" if kind_key == "all" else _KIND_LABELS[kind_key] + "类别"
+            options = "".join(
+                f'<option value="{kind_key}:{_esc(item)}" data-scope="{kind_key}"'
+                f' data-category="{_esc(item)}">{_esc(item)}</option>' for item in sorted(values)
+            )
+            category_groups += f'<optgroup label="{label}">{options}</optgroup>'
 
     capability_hint = "也可粘贴组件能力 ID 查找对应配方。" if any(_component_provides(e) for e in components) else ""
     body = f"""
@@ -963,7 +968,7 @@ def _list_page(
 <div>
 <p class="eyebrow">CATALOG EXPLORER · PLUGINS · TEMPLATES · RECIPES</p>
 <h1 class="page-title">全部条目 <span class="count">{total}</span></h1>
-<p class="lede">按 <kbd>/</kbd> 搜索，或组合类别和标签筛选。{capability_hint}{"要找适合自己平台的组件，可选「组件平台」或点击组件卡片上的平台名。" if platform_field else ""}点开条目查看权限、版本和信任信息。</p>
+<p class="lede">按 <kbd>/</kbd> 搜索。选择类别会同步切换范围，还可以按标签缩小结果。{capability_hint}{"要找适合自己平台的组件，可选「组件平台」或点击组件卡片上的平台名。" if platform_field else ""}点开条目查看权限、版本和信任信息。</p>
 </div>
 <div class="seg-tabs" role="tablist" aria-label="按市场分支快速切换">
 <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-kind-tab="all">全部 <span class="seg-num">{total}</span></button>
@@ -979,7 +984,7 @@ def _list_page(
 <select id="kind" aria-label="按市场分支筛选"><option value="all">全部</option><option value="plugin">仅插件</option><option value="template">仅模板</option><option value="component">仅组件</option></select></label>
 {platform_field}
 <label class="field"><span class="lbl">类别</span>
-<select id="cat" aria-label="按条目类别筛选"><option value="all">全部类别</option>{category_groups}</select></label>
+<select id="cat" aria-label="按条目类别及其所属分支筛选"><option value="all">全部类别</option>{category_groups}</select></label>
 <label class="field"><span class="lbl">排序</span>
 <select id="sort" aria-label="排序方式"><option value="order">默认排序</option><option value="name">名称 A→Z</option><option value="category">类别排序</option><option value="updated">最近更新</option><option value="version">版本最高</option></select></label>
 <button type="button" class="btn-reset" id="reset-filters" hidden>重置筛选</button>

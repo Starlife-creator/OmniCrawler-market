@@ -28,9 +28,14 @@ function listPage(search) {
   const ids = Object.fromEntries(buttons.filter(b => b.attrs.id).map(b => [b.attrs.id, b]));
   for (const id of ['q', 'live', 'nomatch']) ids[id] = new Control();
   for (const [id, values] of Object.entries(data.options)) {
-    ids[id] = new Control();
-    ids[id].options = values.map(value => ({value}));
-    ids[id].value = values[0];
+    const select = ids[id] = new Control();
+    const attrs = id === 'cat' ? data.category_options.map(o => o.attrs) : values.map(value => ({value}));
+    select.options = attrs.map(a => Object.assign(new Control(a), {value: a.value}));
+    select.selectedIndex = 0;
+    Object.defineProperty(select, 'value', {
+      get() { return this.options[this.selectedIndex]?.value ?? ''; },
+      set(value) { this.selectedIndex = this.options.findIndex(o => o.value === value); },
+    });
   }
   const groups = ['plugin', 'template', 'component'].map(kind => {
     const grid = {dataset: {}, children: cards.filter(c => c.dataset.kind === kind)};
@@ -52,6 +57,57 @@ function listPage(search) {
 }
 
 const p = listPage('');
+if (data.scoped_categories) {
+  const group = {plugin: '插件类别', template: '模板类别', component: '组件类别', all: '跨分支类别'};
+  for (const [label, branches] of Object.entries(data.scoped_categories)) {
+    const all = Object.values(branches).flat().sort();
+    // Old unscoped URLs matched the union before scoped controls existed.
+    const legacy = listPage('?' + new URLSearchParams({cat: label}));
+    assert.deepEqual(legacy.shownLinks(), all);
+    assert.equal(legacy.ids.kind.value, 'all');
+    const choices = Object.entries(branches);
+    if (choices.length > 1) choices.push(['all', all]);
+    for (const [kind, links] of choices) {
+      // Choose by the visible group and label, not the implementation's option value.
+      const index = data.category_options.findIndex(o => o.group === group[kind] && o.label === label);
+      assert.notEqual(index, -1, group[kind] + ' / ' + label);
+      p.ids.cat.selectedIndex = index;
+      p.ids.cat.emit('change');
+      const params = new URLSearchParams(p.location.search);
+      assert.deepEqual(p.shownLinks(), [...links].sort(), group[kind] + ' / ' + label);
+      assert.equal(p.ids.live.textContent, '显示 ' + links.length + ' / ' + data.cards.length);
+      assert.equal(p.ids.kind.value, kind);
+      assert.equal(p.find('data-kind-tab', kind).getAttribute('aria-selected'), 'true');
+      assert.equal(params.get('cat'), label);
+      assert.equal(params.get('kind'), kind === 'all' ? null : kind);
+      const reopened = listPage(p.location.search);
+      assert.deepEqual(reopened.shownLinks(), p.shownLinks());
+      assert.equal(reopened.ids.cat.selectedIndex, index);
+      if (choices.length > 1 && kind !== 'all') {
+        reopened.find('data-kind-tab', 'all').emit('click');
+        assert.deepEqual(reopened.shownLinks(), all);
+        assert.equal(data.category_options[reopened.ids.cat.selectedIndex].group, group.all);
+      }
+    }
+  }
+  const oneBranch = Object.entries(data.scoped_categories).find(([, branches]) => Object.keys(branches).length === 1);
+  if (oneBranch) {
+    const [label, branches] = oneBranch, kind = Object.keys(branches)[0];
+    const other = ['plugin', 'template', 'component'].find(k => k !== kind);
+    const scoped = (scope) => listPage('?' + new URLSearchParams({kind: scope, cat: label}));
+    assert.deepEqual(scoped(other).shownLinks(), []); // don't widen an explicit old intersection
+    const page = scoped(kind);
+    page.ids.kind.value = other;
+    page.ids.kind.emit('change'); // an intentional scope switch clears an unavailable category
+    assert.equal(page.ids.cat.selectedIndex, 0);
+    assert.equal(new URLSearchParams(page.location.search).get('cat'), null);
+  }
+  p.ids['reset-filters'].emit('click');
+  assert.equal(p.ids.cat.selectedIndex, 0);
+  assert.equal(p.location.search, '');
+  assert.equal(p.shown().length, data.cards.length);
+  return;
+}
 if (data.capability_search) {
   for (const [query, targets] of Object.entries(data.capability_search)) {
     p.ids.q.value = query;

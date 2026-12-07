@@ -42,6 +42,22 @@ _JS_LIST = """
   var platformChips=[].slice.call(document.querySelectorAll('[data-card-platform]'));
   var total=cards.length;
   var activeTag='',activeTagLabel='';
+  function category(){
+    var opt=cat.options[cat.selectedIndex];
+    return opt?opt.getAttribute('data-category')||'':'';
+  }
+  function selectCategory(value,scope,keepIntersection){
+    var options=[].filter.call(cat.options,function(opt){return value&&opt.getAttribute('data-category')===value;});
+    var opt=options.find(function(item){return item.getAttribute('data-scope')===scope;});
+    // Keep known category intersections from shared URLs, even if they return zero.
+    if(!opt&&(scope==='all'||keepIntersection)){opt=options[0];}
+    cat.value=opt?opt.value:'all';
+  }
+  function changeScope(scope){
+    kind.value=scope;
+    selectCategory(category(),scope,false);
+    apply();
+  }
   function syncTabs(k){
     segTabs.forEach(function(tab){
       var on=(tab.getAttribute('data-kind-tab')===k);
@@ -119,7 +135,7 @@ _JS_LIST = """
     var sp=new URLSearchParams();
     if(needle){sp.set('q',q.value.trim());}
     if(k&&k!=='all'){sp.set('kind',k);}
-    if(c&&c!=='all'){sp.set('cat',c);}
+    if(c){sp.set('cat',c);}
     if(t){sp.set('tag',t);}
     if(p){sp.set('platform',p);}
     if(s&&s!=='order'){sp.set('sort',s);}
@@ -128,7 +144,7 @@ _JS_LIST = """
     try{history.replaceState(null,'',next);}catch(_e){}
   }
   function apply(){
-    var needle=q.value.trim().toLowerCase(),k=kind.value,c=cat.value,s=sort.value,shown=0;
+    var needle=q.value.trim().toLowerCase(),k=kind.value,c=category(),s=sort.value,shown=0;
     if(platform){
       platform.disabled=(k!=='all'&&k!=='component');
       if(k!=='component'){platform.value='';}
@@ -148,7 +164,7 @@ _JS_LIST = """
       items.forEach(function(el){
         var ok=true;
         if(needle&&String(el.dataset.search||'').indexOf(needle)<0){ok=false;}
-        if(ok&&c!=='all'&&el.dataset.category!==c){ok=false;}
+        if(ok&&c&&el.dataset.category!==c){ok=false;}
         if(ok&&k!=='all'&&el.dataset.kind!==k){ok=false;}
         if(ok&&!hasTag(el,activeTag)){ok=false;}
         if(ok&&!hasValue(el,'data-platforms',p)){ok=false;}
@@ -160,7 +176,7 @@ _JS_LIST = """
       if(badge){badge.textContent=String(n);}
       shown+=n;
     });
-    var dirty=Boolean(needle||k!=='all'||c!=='all'||activeTag||s!=='order');
+    var dirty=Boolean(needle||k!=='all'||c||activeTag||s!=='order');
     if(resetBtn){resetBtn.hidden=!dirty;}
     syncUrl(needle,k,c,activeTag,s,p);
     live.textContent='显示 '+shown+' / '+total;
@@ -177,7 +193,7 @@ _JS_LIST = """
   segTabs.forEach(function(tab){
     tab.addEventListener('click',function(){
       var target=tab.getAttribute('data-kind-tab')||'all';
-      if(kind.value!==target){kind.value=target;apply();}
+      if(kind.value!==target){changeScope(target);}
     });
   });
   tagChips.forEach(function(chip){
@@ -196,7 +212,7 @@ _JS_LIST = """
   if(platform){
     function selectPlatform(value){
       platform.value=value;
-      if(value){kind.value='component';}
+      if(value){kind.value='component';selectCategory(category(),kind.value,true);}
       apply();
     }
     platform.addEventListener('change',function(){selectPlatform(platform.value);});
@@ -207,7 +223,13 @@ _JS_LIST = """
       });
     });
   }
-  [q,kind,cat,sort].forEach(function(el){
+  kind.addEventListener('change',function(){changeScope(kind.value);});
+  cat.addEventListener('change',function(){
+    var opt=cat.options[cat.selectedIndex],scope=opt&&opt.getAttribute('data-scope');
+    if(scope){kind.value=scope;}
+    apply();
+  });
+  [q,sort].forEach(function(el){
     el.addEventListener('input',apply);
     el.addEventListener('change',apply);
   });
@@ -230,13 +252,14 @@ _JS_LIST = """
   var params=new URLSearchParams(location.search);
   var initQ=params.get('q');
   if(initQ){q.value=initQ;}
-  ['kind','cat','sort','platform'].forEach(function(key){
+  ['kind','sort','platform'].forEach(function(key){
     var value=params.get(key),el=document.getElementById(key);
     if(!value||!el){return;}
     var exists=[].some.call(el.options||[],function(opt){return opt.value===value;});
     if(exists){el.value=value;}
   });
   if(platform&&platform.value&&kind.value==='all'){kind.value='component';}
+  selectCategory(params.get('cat'),kind.value,true);
   var initTag=(params.get('tag')||'').trim().toLowerCase();
   if(initTag){activeTag=initTag;activeTagLabel=params.get('tag').trim();}
   apply();

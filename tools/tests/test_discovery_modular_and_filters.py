@@ -194,6 +194,9 @@ class _Controls(HTMLParser):
         self.buttons: list[dict] = []
         self.options: dict[str, list[str]] = {}
         self.current_select = ""
+        self.current_group = ""
+        self.in_cat_option = False
+        self.category_options: list[dict] = []
         self.feed(page)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -209,14 +212,27 @@ class _Controls(HTMLParser):
         elif tag == "select":
             self.current_select = str(data["id"])
             self.options[self.current_select] = []
+        elif tag == "optgroup":
+            self.current_group = str(data["label"])
         elif tag == "option" and self.current_select:
             self.options[self.current_select].append(str(data["value"]))
+            if self.current_select == "cat":
+                self.in_cat_option = True
+                self.category_options.append({"group": self.current_group, "label": "", "attrs": data})
+
+    def handle_data(self, data: str) -> None:
+        if self.in_cat_option:
+            self.category_options[-1]["label"] += data
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "article":
             self.in_card = False
         elif tag == "select":
             self.current_select = ""
+        elif tag == "optgroup":
+            self.current_group = ""
+        elif tag == "option":
+            self.in_cat_option = False
 
 
 def test_platform_controls_come_from_recipes_not_business_tags() -> None:
@@ -241,7 +257,7 @@ def _run_script_fixture(controls: _Controls, **extra) -> None:
         pytest.skip("interactive script regression requires Node.js (no npm dependencies)")
     payload = dict(
         cards=controls.cards, card_links=controls.card_links, buttons=controls.buttons, options=controls.options,
-        list_js=_js._JS_LIST, detail_js=_js._JS_DETAIL, **extra,
+        category_options=controls.category_options, list_js=_js._JS_LIST, detail_js=_js._JS_DETAIL, **extra,
     )
     subprocess.run(
         [node, str(Path(__file__).with_name("discovery_controls.cjs"))],
@@ -264,6 +280,32 @@ def test_current_catalog_filter_results_match_declared_platforms_and_tags() -> N
         for key in {t.strip().casefold() for t in entry.get("tags", [])}:
             tags.setdefault(key, []).append(entry.get("name") or entry["id"])
     _run_script_fixture(controls, inventory={"platforms": platforms, "tags": tags})
+
+
+def _check_category_interactions(catalog: dict) -> None:
+    categories: dict[str, dict[str, list[str]]] = {}
+    for kind in ("plugin", "template", "component"):
+        for entry in catalog[kind + "s"]:
+            category = entry.get("category") or ("component" if kind == "component" else "")
+            if category:
+                categories.setdefault(category, {}).setdefault(kind, []).append(entry["id"] + ".html")
+    html_page = _pages._list_page(
+        catalog, repo="fixture/market", official=set(), logo="", web_assets=None, site_root_url="",
+    )
+    assert _js._JS_LIST.strip() in html_page
+    _run_script_fixture(_Controls(html_page), scoped_categories=categories)
+
+
+def test_current_catalog_grouped_category_choices_and_shared_links() -> None:
+    _check_category_interactions(json.loads((_REGISTRY / "catalog.json").read_bytes()))
+
+
+def test_category_selection_keeps_scope_and_raw_labels_separate() -> None:
+    catalog = _multi_entry_catalog()
+    # Include delimiters and an HTML-sensitive category; overlap all three branches.
+    for entry in (catalog["plugins"][0], catalog["templates"][0], catalog["components"][0]):
+        entry["category"] = 'a:b / &"'
+    _check_category_interactions(catalog)
 
 
 def test_current_catalog_search_finds_every_declared_capability_provider() -> None:
