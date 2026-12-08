@@ -532,6 +532,16 @@ def _validate_plugin_payload(
     unknown_types = {item.strip().casefold() for item in plugin_types} - official_types
     if unknown_types:
         raise ValueError(f"{root}: unknown plugin_types: {sorted(unknown_types)}")
+    if metadata.get("hook_events") is not None:
+        events = metadata["hook_events"]
+        known = {name.partition(".")[2] for name in HOST_OPERATION_BY_PLUGIN_TYPE["hook"]}
+        if (
+            metadata.get("execution_mode", "subprocess") != "subprocess" or "hook" not in plugin_types
+            or not isinstance(events, (list, tuple)) or not events
+            or any(not isinstance(event, str) or event not in known for event in events)
+            or len(set(events)) != len(events)
+        ):
+            raise ValueError(f"{root}: hook_events must be distinct, known events on a subprocess hook")
     if any(item.strip().casefold() == "ui" for item in plugin_types):
         raise ValueError(f"{root}: native ui plugins are local-only and cannot enter the market")
 
