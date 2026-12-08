@@ -5,7 +5,7 @@
     "name": "OpenAlex 学术目录",
     "summary": "使用 OpenAlex 官方 API 检索论文目录，运行前配置 OpenAlex API Key"
   },
-  "package_manifest_sha256": "e8da94dffec154c4452cc1f58fb1c49d9a37fc5bac233fc788862984ea0f6544",
+  "package_manifest_sha256": "a07d270985cd4159a33783d0d1da8fcb08229f40fd740881c9f120b996d722b1",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "environment/geophysics",
+    "name": "USGS 地震目录",
+    "summary": "使用 USGS 公开地震目录 API 按时间窗与震级采集地震事件（GeoJSON）"
+  },
+  "package_manifest_sha256": "392d5261e8b52652a5cbef99f7c52e2b0ecea01e0dac2733d8fed7af4a0dcda3",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

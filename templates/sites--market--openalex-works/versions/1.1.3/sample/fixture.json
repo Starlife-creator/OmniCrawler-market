@@ -1,0 +1,7 @@
+{
+  "url": "https://api.openalex.org/works?search=omni-fixture",
+  "parameters": {
+    "query": "omni-fixture"
+  },
+  "verification_kind": "builtin_processor"
+}

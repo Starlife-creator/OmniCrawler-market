@@ -2,7 +2,7 @@ template_version: 1
 template:
   id: sites/market/gitlab-projects
   name: GitLab 公开项目
-  version: 1.1.1
+  version: 1.1.2
   category: sites/development
   description: 通过 GitLab 官方 REST API 采集公开项目（名称、命名空间、星标、Fork、最近活动、仓库地址），按响应头 Link 指示的下一页自动翻页
   tags:
@@ -45,14 +45,14 @@ template:
   - https://docs.gitlab.com/ee/api/rest/#pagination
   publisher: starlife
   author_fingerprint: 4c3014804d85de2568f85e62a3048429
-  min_core_version: 1.3.1
+  min_core_version: 1.3.2
   verified_at: '2026-12-04'
   limitations: '匿名请求只能看到公开项目；每页上限 100，翻页依据是响应头 Link 的 rel="next"（同时给出 rel="first"/"last" 时只跟 next）；需要私有项目请配 source.auth
     或 Cookie。
 
     页数预算包含首页；在协议终止或达到预算时停止。达到预算不表示已经取完整个结果集。'
   license: GitLab API 条款；项目内容保留各自开源许可
-  compatible_core: '>=1.3.1'
+  compatible_core: '>=1.3.2'
 project:
   name: gitlab_projects
   workspace: work/gitlab_projects
@@ -94,6 +94,7 @@ extract:
     description:
       type: jsonpath
       path: description
+      preserve_null: true
     star_count:
       type: jsonpath
       data_type: integer

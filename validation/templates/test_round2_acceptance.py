@@ -18,16 +18,17 @@ from omnicrawler.extraction.extractors import HTMLProcessor, JSONProcessor
 from omnicrawler.services.template_verification import verify_fixture
 from omnicrawler.sources.sources import GenericSource
 from omnicrawler.templates.template_catalog import TemplateCatalog
-from omnicrawler.templates.verification import VerificationStore
+from omnicrawler.templates.verification import VerificationStore, digest
 from test_template_candidates import endpoint, run_project  # noqa: F401
 
 MARKET = Path(__file__).resolve().parents[2]
 VERSIONS = {
-    "1.1.2": "discourse-topics openmeteo-weather openalex-works",
-    "1.0.2": "mediawiki-category sec-edgar arxiv-oai wikipedia-category twitter-profile twitter-search weibo-search xiaohongshu-note zhihu-topic",
+    "1.1.2": "discourse-topics openmeteo-weather gitlab-projects",
+    "1.1.3": "openalex-works",
+    "1.0.2": "mediawiki-category sec-edgar arxiv-oai wikipedia-category twitter-profile twitter-search weibo-search xiaohongshu-note zhihu-topic usgs-earthquakes",
     "2.0.1": "shopify-public",
     "1.0.1": "local-geojson gtfs-stops",
-    "1.1.1": "worldbank-indicators openaq-air datacite-dois europepmc-literature wikidata-sparql github-public-issues gitlab-projects gtfs-static",
+    "1.1.1": "worldbank-indicators openaq-air datacite-dois europepmc-literature wikidata-sparql github-public-issues gtfs-static",
 }
 CANDIDATES = {
     slug: next((MARKET / "candidates/templates").glob(f"*/market/{slug}/{version}"))
@@ -41,13 +42,28 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def task(slug, **overrides):
+def task(slug, *, default_page_budget=False, **overrides):
+    """Render a supported version for paging tests. Never override runtime compatibility."""
     folder = CANDIDATES[slug]
-    raw = yaml.safe_load((folder / "template.yaml").read_bytes())
-    tid = raw["template"]["id"]
-    catalog = TemplateCatalog(folder)
+    doc = yaml.safe_load((folder / "template.yaml").read_bytes())
+    tid = doc["template"]["id"]
     params = {**read(folder / "sample/fixture.json").get("parameters", {}), **overrides}
-    return catalog.render(tid, params)
+    if default_page_budget:
+        params.pop("max_pages", None)
+    if not core_version_satisfies(doc["template"]["compatible_core"], __version__):
+        # New GitLab/OpenAlex null fidelity requires 1.3.2. Their pagination was
+        # already present in these previous compatible market versions. Exercise
+        # THAT version on older hosts, only after proving all paging inputs equal.
+        previous = {"gitlab-projects": "1.1.1", "openalex-works": "1.1.2"}[slug]
+        with pytest.raises(ValueError, match="1.3.2"):
+            TemplateCatalog(folder).render(tid, params)
+        folder = MARKET / "templates" / tid.replace("/", "--") / "versions" / previous
+        old = yaml.safe_load((folder / "template.yaml").read_bytes())
+        assert old["template"]["id"] == tid and old["template"]["version"] == previous
+        for section in ("source", "crawl", "http", "outputs"):
+            assert doc[section] == old[section]
+        assert doc["template"]["placeholders"] == old["template"]["placeholders"]
+    return TemplateCatalog(folder).render(tid, params)
 
 
 def page(request, obj, *, headers=None, is_html=False):
@@ -97,9 +113,14 @@ def test_candidate_sample_contract(slug, tmp_path):
             # Candidate staging is source-only. Use the original offline test material,
             # and prove it matches the bytes shipped in the published signed version.
             assert d["binary_fixture"] == "feed.zip"
-            fixture = MARKET / "validation/template_samples_round2/transport/market/gtfs-static/sample/feed.zip"
+            fixture = (
+                MARKET
+                / "validation/template_samples_round2/transport/market/gtfs-static/sample/feed.zip"
+            )
             assert not (base / "feed.zip").exists()
-            package = MARKET / "templates/transport--market--gtfs-static/versions" / root.name
+            package = (
+                MARKET / "templates/transport--market--gtfs-static/versions" / root.name
+            )
             blob = fixture.read_bytes()
             assert (package / "sample/feed.zip").read_bytes() == blob
             saved, member = truth
@@ -115,7 +136,8 @@ def test_candidate_sample_contract(slug, tmp_path):
         d.get("verification_kind", "builtin_processor") == "builtin_processor" and truth
     )
     result = extract(slug, (base / "body.txt").read_bytes(), url=d["url"])
-    assert [r.data for r in result.records] == truth
+    actual = [r.data for r in result.records]
+    assert actual == truth and digest(actual) == digest(truth)
     catalog, tid = TemplateCatalog(root), raw["template"]["id"]
     if not core_version_satisfies(raw["template"]["compatible_core"], __version__):
         with pytest.raises(ValueError, match="1.3.2"):
@@ -131,6 +153,43 @@ def test_candidate_sample_contract(slug, tmp_path):
         store=VerificationStore(tmp_path / "fixture.sqlite"),
     )
     assert receipt["ok"] and not receipt["network_accessed"], receipt
+
+
+@pytest.mark.parametrize(
+    "slug,field",
+    [
+        ("usgs-earthquakes", "magnitude"),
+        ("gitlab-projects", "description"),
+        ("openalex-works", "doi"),
+    ],
+)
+def test_published_null_contract_and_golden_are_identical(slug, field):
+    candidate = CANDIDATES[slug]
+    doc = yaml.safe_load((candidate / "template.yaml").read_bytes())
+    tid = doc["template"]["id"]
+    assert doc["template"]["compatible_core"] == ">=1.3.2"
+    assert doc["template"]["min_core_version"] == "1.3.2"
+    assert doc["extract"]["fields"][field]["preserve_null"] is True
+    entry = next(
+        e for e in read(MARKET / "catalog.json")["templates"] if e["id"] == tid
+    )
+    assert entry["version"] == candidate.name and entry["compatible_core"] == ">=1.3.2"
+    signed = (MARKET / entry["template_file"]).parent
+    for member in (
+        "template.yaml",
+        "sample/fixture.json",
+        "sample/body.txt",
+        "sample/expected.json",
+    ):
+        assert (candidate / member).read_bytes() == (signed / member).read_bytes()
+    d, truth = (
+        read(signed / "sample/fixture.json"),
+        read(signed / "sample/expected.json"),
+    )
+    result = extract(slug, (signed / "sample/body.txt").read_bytes(), url=d["url"])
+    actual = [row.data for row in result.records]
+    assert field in truth[1] and truth[1][field] is None
+    assert actual == truth and digest(actual) == digest(truth)
 
 
 @pytest.mark.parametrize(
@@ -174,11 +233,7 @@ def test_wikidata_ask_is_not_an_empty_select():
 @pytest.mark.parametrize("slug", ["gitlab-projects", "europepmc-literature"])
 def test_six_pages_with_global_budget_preserved(slug, tmp_path):
     # The golden sample is intentionally first-page only; here exercise the declared default.
-    folder = CANDIDATES[slug]
-    doc = yaml.safe_load((folder / "template.yaml").read_bytes())
-    params = dict(read(folder / "sample/fixture.json")["parameters"])
-    params.pop("max_pages", None)
-    raw = TemplateCatalog(folder).render(doc["template"]["id"], params)
+    raw = task(slug, default_page_budget=True)
     assert raw["crawl"]["max_pages"] == raw["crawl"]["max_depth"] == 10
     src = GenericSource(AppConfig(tmp_path / "t.yaml", tmp_path, raw, tmp_path))
     (current,) = src.seed()

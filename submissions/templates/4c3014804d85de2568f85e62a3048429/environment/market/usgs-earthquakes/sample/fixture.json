@@ -1,0 +1,7 @@
+{
+  "url": "https://earthquake.usgs.gov/fdsnws/event/1/query",
+  "parameters": {
+    "start_time": "2026-01-01",
+    "min_magnitude": "0"
+  }
+}

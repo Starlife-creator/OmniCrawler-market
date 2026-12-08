@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "count": 2,
+    "page": 1,
+    "per_page": 100
+  },
+  "results": [
+    {
+      "id": "https://openalex.org/W99000000001",
+      "doi": "https://doi.org/10.5555/omni-fixture.open",
+      "title": "Synthetic shoal survey",
+      "publication_year": 2024,
+      "cited_by_count": 0,
+      "open_access": {
+        "is_oa": true,
+        "oa_status": "gold"
+      }
+    },
+    {
+      "id": "https://openalex.org/W99000000002",
+      "doi": null,
+      "title": "Synthetic basin survey",
+      "publication_year": 2023,
+      "cited_by_count": 7,
+      "open_access": {
+        "is_oa": false,
+        "oa_status": "closed"
+      }
+    }
+  ]
+}

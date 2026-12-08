@@ -1,13 +1,13 @@
 id: sites/market/openalex-works
 name: OpenAlex 学术目录
-version: 1.1.2
+version: 1.1.3
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/academic
 summary: 使用 OpenAlex 官方 API 检索论文目录，运行前配置 OpenAlex API Key
-description_file: templates/sites--market--openalex-works/versions/1.1.2/listing.md
+description_file: templates/sites--market--openalex-works/versions/1.1.3/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=1.3.1'
+compatible_core: '>=1.3.2'
 license: OpenAlex data CC0; API subject to current service terms and usage budget
 tags:
 - OpenAlex
@@ -15,11 +15,11 @@ tags:
 - CC0
 - API
 updated_at: '2026-12-08'
-creator_signature_file: templates/sites--market--openalex-works/versions/1.1.2/creator.sig
-creator_identity_file: templates/sites--market--openalex-works/versions/1.1.2/creator.identity
-package_manifest_file: templates/sites--market--openalex-works/versions/1.1.2/package.manifest.json
-creator_package_signature_file: templates/sites--market--openalex-works/versions/1.1.2/package.manifest.creator.sig
-maintainer_package_signature_file: templates/sites--market--openalex-works/versions/1.1.2/package.manifest.maintainer.sig
-package_manifest_sha256: e8da94dffec154c4452cc1f58fb1c49d9a37fc5bac233fc788862984ea0f6544
-template_file: templates/sites--market--openalex-works/versions/1.1.2/template.yaml
-signature_file: templates/sites--market--openalex-works/versions/1.1.2/template.yaml.sig
+creator_signature_file: templates/sites--market--openalex-works/versions/1.1.3/creator.sig
+creator_identity_file: templates/sites--market--openalex-works/versions/1.1.3/creator.identity
+package_manifest_file: templates/sites--market--openalex-works/versions/1.1.3/package.manifest.json
+creator_package_signature_file: templates/sites--market--openalex-works/versions/1.1.3/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--openalex-works/versions/1.1.3/package.manifest.maintainer.sig
+package_manifest_sha256: a07d270985cd4159a33783d0d1da8fcb08229f40fd740881c9f120b996d722b1
+template_file: templates/sites--market--openalex-works/versions/1.1.3/template.yaml
+signature_file: templates/sites--market--openalex-works/versions/1.1.3/template.yaml.sig
