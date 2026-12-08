@@ -1,0 +1,13 @@
+{
+  "_comment": "依赖闭包快照（工具生成，勿手改）：改配方后请重新运行 component_deps_lock.py",
+  "recipe_digest": "16574d59649701522163270a840129dce26b8f8f672e8122ff50d7fdf742d95b",
+  "python_version": "3.13",
+  "packages": [
+    "dateparser",
+    "python-dateutil",
+    "pytz",
+    "regex",
+    "tzdata",
+    "tzlocal"
+  ]
+}
