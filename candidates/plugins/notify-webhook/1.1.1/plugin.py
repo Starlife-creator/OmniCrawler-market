@@ -53,10 +53,14 @@ def handle(operation, payload):
             raise ValueError("终态预览需要一个 JSON 事件对象")
         summary = _summarize(event)
         status = summary["status"]
-        if status in ("running", "pending", "queued"):
+        if status in ("running", "pending", "queued", "paused", "retrying"):
             return {"records": []}
-        if status not in ("succeeded", "failed", "cancelled", "stopped"):
+        aliases = {"completed": "succeeded", "finished": "succeeded", "completed_with_errors": "partial_success",
+                   "stopped": "cancelled", "interrupted": "cancelled", "resource_limited": "failed", "error": "failed"}
+        status = aliases.get(status, status)
+        if status not in ("succeeded", "failed", "cancelled", "partial_success"):
             raise ValueError("没有可识别的任务终态")
+        summary["status"] = status
         return {"records": [{"source_url": result["final_url"], "record_type": "notification_preview",
                              "data": {"text": _render_text(summary), "summary": summary,
                                       "delivery_status": "preview_only"}}]}

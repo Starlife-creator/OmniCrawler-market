@@ -24,6 +24,7 @@ VERSIONS = {name: "1.0.1" for name in (
 )}
 VERSIONS.update({name: "1.1.1" for name in ("field-alias", "csv-io", "diff-report", "text-similarity", "notify-webhook")})
 VERSIONS["mask-sensitive"] = "1.2.1"
+VERSIONS["validate-items"] = "1.2.1"
 URL = "https://fixture.invalid/input"
 
 
@@ -185,3 +186,39 @@ def test_notification_is_local_preview_never_a_delivery_receipt():
     with pytest.raises(ValueError): run("notify-webhook", {**event,"status":"not-a-state"})
     mod = entry("notify-webhook")
     assert mod.PLUGIN_METADATA["permissions"] == [] and mod.PLUGIN_METADATA["plugin_types"] == ["processor"]
+
+@pytest.mark.parametrize(("status", "canonical"), [
+    ("partial_success", "partial_success"), ("completed_with_errors", "partial_success"),
+    ("interrupted", "cancelled"), ("paused", None), ("retrying", None),
+])
+def test_notification_normalizes_native_terminal_states(status, canonical):
+    rows = run("notify-webhook", {"task_id": "fixture", "status": status})
+    assert [r["summary"]["status"] for r in rows] == ([canonical] if canonical else [])
+
+
+def test_validation_uses_full_counts_and_bounded_anonymous_details():
+    rows = [{"key": f"private-{i % 110}", "title": "", "html": "<html>"} for i in range(240)]
+    report = run("validate-items", rows, required=["title"], fail_on=["duplicates"])[0]
+    assert report["counts"] == {"missing": 240, "suspicious": 240, "duplicates": 110}
+    assert report["total"] == 240 and report["fatal"] and not report["ok"] and report["details_truncated"]
+    assert len(report["missing"]) == len(report["suspicious"]) == 100
+    assert "private-" not in json.dumps(report)
+    good = run("validate-items", [{"key": "ok", "n": 0, "f": False}], required=["n", "f"])[0]
+    assert good["ok"] and not good["fatal"]
+    assert entry("validate-items").PLUGIN_METADATA["hook_events"] == ["before_export"]
+
+
+@pytest.mark.parametrize("invalid", [{"fail_on": ["duplicats"]}, {"required": "title"},
+                                      {"max_field_chars": 0}, {"key_field": False}])
+def test_validation_rejects_false_green_configuration(invalid):
+    with pytest.raises(ValueError):
+        run("validate-items", [{"key": "ok", "title": "x"}], **invalid)
+
+@pytest.mark.parametrize("invalid", ["['misnamed']", "[]", "['before_export','before_export']"])
+def test_market_draft_rejects_bad_hook_subscriptions(tmp_path, invalid):
+    from tools.validate_submission import _validate_plugin_payload
+    original = (ROOT / "validate-items" / "1.2.1" / "plugin.py").read_text(encoding="utf-8")
+    changed = original.replace('"hook_events": ["before_export"]', f'"hook_events": {invalid}')
+    (tmp_path / "plugin.py").write_text(changed, encoding="utf-8")
+    with pytest.raises(ValueError, match="hook_events"):
+        _validate_plugin_payload(tmp_path, "validate-items", "1.2.1")
