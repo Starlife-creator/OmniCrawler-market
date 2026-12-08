@@ -1,0 +1,6 @@
+{
+  "url": "https://example.test/collections/leaf/products.json",
+  "parameters": {
+    "products_url": "https://example.test/collections/leaf/products.json"
+  }
+}

@@ -1,0 +1,122 @@
+template_version: 1
+template:
+  id: sites/market/dblp-publications
+  name: DBLP 论文检索
+  category: sites/academic
+  description: 使用 DBLP 公开检索 API 按关键词采集计算机领域论文（标题、作者、会议、年份、DOI）
+  version: 2.0.0
+  tags:
+  - DBLP
+  - 论文
+  - 学术
+  - API
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - dblp.org
+  placeholders:
+    query:
+      label: 检索关键词
+      required: true
+    hits:
+      label: 每批条数 h
+      type: integer
+      minimum: 1
+      maximum: 1000
+      default: 100
+    first:
+      label: 首批起始偏移 f
+      type: integer
+      minimum: 0
+      maximum: 1000
+      default: 0
+    last_offset:
+      label: 最后一批的起始偏移（含；单批与 first 填相同）
+      type: integer
+      minimum: 0
+      maximum: 1000
+      required: true
+  source_urls:
+  - https://dblp.org/faq/How+to+use+the+dblp+search+API.html
+  verified_at: '2026-11-30'
+  limitations: 仅交付显式选择的偏移窗口，不自动推断全量；first / last_offset 是起始偏移，步进为 hits。
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.15.0
+  license: OmniCrawler-MIT; API 行为依据 DBLP 文档; 书目数据以 CC0 为主
+project:
+  name: dblp_publications
+  workspace: work/dblp_publications
+source:
+  kind: rest
+  seeds:
+  - https://dblp.org/search/publ/api
+  params:
+    q: '{{query}}'
+    format: json
+    h: '{{hits}}'
+  pagination:
+    type: page
+    parameter: f
+    start: '{{first}}'
+    end: '{{last_offset}}'
+    step: '{{hits}}'
+crawl:
+  max_pages: 1001
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.result.hits.hit[*]
+  fields:
+    key:
+      path: info.key
+      type: jsonpath
+      description: DBLP 记录键
+    title:
+      path: info.title
+      type: jsonpath
+      description: 标题
+    authors:
+      path: info.authors.author
+      type: jsonpath
+      description: 作者对象或数组
+    year:
+      path: info.year
+      type: jsonpath
+      description: 年份
+    venue:
+      path: info.venue
+      type: jsonpath
+      description: 期刊或会议
+    doi:
+      path: info.doi
+      type: jsonpath
+      description: DOI
+    url:
+      path: info.url
+      type: jsonpath
+      description: DBLP 记录链接
+    ee:
+      path: info.ee
+      type: jsonpath
+      description: 电子版链接或链接数组
+    type:
+      path: info.type
+      type: jsonpath
+      description: 文献类型
+  quality_threshold: 0.8
+  review_low_confidence: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true
