@@ -1,0 +1,26 @@
+id: csv-io
+name: csv-io
+version: 1.1.1
+category: utility
+summary: processor.process 导入 UTF-8 CSV，重复或缺名表头、宽窄不符的记录明确拒绝。exporter.export 通过宿主分页读取当前运行并写出
+  CSV，不直接访问文件。新增 records:read / artifacts:write，须单独确认权限。
+plugin_types: &id001
+- exporter
+- processor
+permissions:
+- records:read
+- artifacts:write
+compatible_core: '>=1.3.1'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities:
+  records.page: '>=1'
+  artifact.stream.open: '>=1'
+  artifact.stream.write: '>=1'
+  artifact.stream.commit: '>=1'
+  artifact.stream.abort: '>=1'
+state_schema_version: 1
+tags: *id001

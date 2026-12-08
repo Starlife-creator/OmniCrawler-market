@@ -1,0 +1,17 @@
+id: diff-report
+name: diff-report
+version: 1.1.1
+category: utility
+summary: 只作为处理器读取包含 previous 和 current 两组对象行的 JSON，两组均需显式提供且稳定键唯一；不把单条记录冒充两次运行。
+plugin_types: &id001
+- processor
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

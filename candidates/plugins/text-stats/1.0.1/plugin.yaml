@@ -1,0 +1,18 @@
+id: text-stats
+name: text-stats
+version: 1.0.1
+category: content-processing
+summary: 逐记录 transformer.transform 保留来源及数据，在新字段 _text_stats 附加统计；options.field 默认
+  text。无该字段时不改动。
+plugin_types: &id001
+- transformer
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

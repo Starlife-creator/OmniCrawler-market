@@ -1,0 +1,18 @@
+id: text-chunk
+name: text-chunk
+version: 1.0.1
+category: content-processing
+summary: 一对多分段在 processor.process 上进行，不注册不支持多行输出的逐条转换器。输入 JSON 对象数组或 items 数组，options.field
+  指定文本字段。
+plugin_types: &id001
+- processor
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001
