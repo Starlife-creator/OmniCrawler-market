@@ -31,3 +31,5 @@ PYTHONPATH=/path/to/OmniCrawler/src python -m pytest -q validation/templates/str
 ```
 
 此脚本使用当前市场的已签名天气、GTFS 静态 ZIP 与 Stops 模板及其依赖。天气分别测试实际逐时值、空集和错列长；GTFS 回读下载到磁盘的合成 ZIP，解析站名逗号、前导零、空坐标，再验缺插件、坏表头及不齐行拒绝整份输入。
+
+集成包含 feed-builder 1.0.2 候选时，此命令还会以临时测试密钥安装 WordPress 与 Feed 候选，验证两个独立内置导出、附加 Feed 的正文、链接及显式 UTC/缺时间两种情形。若只复验正式市场的天气和 GTFS，传 `-k "not wordpress"`；反过来单项使用 `-k wordpress`。测试密钥不离开临时目录，未公开发行。
