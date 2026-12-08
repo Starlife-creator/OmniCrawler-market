@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import subprocess
+import sys
 import shutil
 import sqlite3
 from contextlib import closing
@@ -64,7 +67,7 @@ def market(tmp_path_factory):
         (folder/MAINTAINER_SIGNATURE_NAME).write_bytes(maintainer.sign((folder/MANIFEST_NAME).read_bytes()))
         (folder/'template.yaml.sig').write_bytes(maintainer.sign(p.read_bytes()))
         entries[tid]=dict(id=tid,name=tid,version=version,publisher=creator.username,
-            author_fingerprint=creator.key_fingerprint,compatible_core='>=1.3.0',summary=tid,category='test',
+            author_fingerprint=creator.key_fingerprint,compatible_core=raw['template'].get('compatible_core', '>=1.3.0'),summary=tid,category='test',
             signature_algorithm='ed25519',template_file=rel+'/template.yaml',signature_file=rel+'/template.yaml.sig',
             package_manifest_file=rel+'/'+MANIFEST_NAME,creator_package_signature_file=rel+'/package.manifest.creator.sig',
             maintainer_package_signature_file=rel+'/'+MAINTAINER_SIGNATURE_NAME,package_manifest_sha256=package.manifest_sha256,
@@ -247,3 +250,61 @@ def test_drupal_old_parameter_is_not_a_silent_article_request():
     tid='cms/market/drupal-jsonapi'
     with pytest.raises(ValueError,match='content_type'):
         TemplateCatalog(candidate(tid)).render(tid,{'site_url':'https://example.invalid','bundle':'page'})
+
+
+@pytest.mark.parametrize('tid', ['cms/market/shopify-public', 'cms/market/discuz-forum'])
+def test_versioned_collection_candidate_through_actual_cli(tid, market, tmp_path):
+    # Use the current actual host and its CLI; never patch a version constant.
+    registry, trust, entries = market
+    data = yaml.safe_load((candidate(tid) / 'template.yaml').read_bytes())
+    assert data['template']['min_core_version'] == '1.3.1'
+    assert entries[tid]['compatible_core'] == data['template']['compatible_core'] == '>=1.3.1'
+    assert data['extract']['processor_options']['collection_contract']
+    project = tmp_path / 'project'
+    project.mkdir()
+    config = project / 'task.yaml'
+    config.write_text(yaml.safe_dump({
+        'project': {'name': 'test'},
+        'source': {'kind': 'rest', 'seeds': ['https://example.invalid']},
+        'plugins': {'catalog_url': str(registry), 'trust_public_key': str(trust)},
+    }), encoding='utf8')
+    run = subprocess.run(
+        [sys.executable, '-m', 'omnicrawler', 'templates', 'install', tid, '-c', str(config),
+         '--expect-version', '2.0.0'], cwd=tmp_path, capture_output=True, text=True, timeout=45,
+    )
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    dest = project / 'templates_installed'
+    assert verify_installed_template(dest, tid, str(trust))[0]
+    assert not (tmp_path / 'templates_installed').exists()
+
+
+@pytest.mark.parametrize('tid', ['cms/market/shopify-public', 'cms/market/discuz-forum'])
+def test_actual_legacy_130_reader_only_checks_signatures(tid, market, tmp_path):
+    # Historical compatibility audit: it is wrong to use a new installer with
+    # __version__ patched to 1.3.0 as evidence of v1.3.0's behaviour.
+    legacy = os.environ.get('OMNI_TEST_TAG_130_SRC')
+    if not legacy:
+        pytest.skip('original v1.3.0 source tree not provided (OMNI_TEST_TAG_130_SRC)')
+    registry, trust, _ = market
+    code = """
+import json, sys, pathlib
+from omnicrawler import __version__, __file__ as origin
+from omnicrawler.plugins.market_client import download_template_and_verify, verify_installed_template
+from omnicrawler.templates.template_catalog import TemplateCatalog
+
+base, tid, catalog, trust, dest = sys.argv[1:]
+assert pathlib.Path(origin).resolve().is_relative_to(pathlib.Path(base).resolve())
+assert __version__ == '1.3.0', __version__
+installed = download_template_and_verify(tid, catalog, dest, trust)
+assert verify_installed_template(dest, tid, trust)[0]
+record = TemplateCatalog(installed.parent).get(tid)
+assert record.metadata.min_core_version == '1.3.1'
+parameters = json.loads((installed.parent/'sample/fixture.json').read_bytes())['parameters']
+assert 'collection_contract' in TemplateCatalog(installed.parent).render(record, parameters)['extract']['processor_options']
+"""
+    result = subprocess.run(
+        [sys.executable, '-c', code, legacy, tid, str(registry), str(trust), str(tmp_path/'legacy')],
+        cwd=tmp_path, env={**os.environ, 'PYTHONPATH': str(Path(legacy).resolve())},
+        capture_output=True, text=True, timeout=45,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)

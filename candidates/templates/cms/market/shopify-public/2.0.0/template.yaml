@@ -5,6 +5,8 @@ template:
   category: cms/shopify
   description: 读取商店公开 products.json 返回的一批商品，一件商品一条记录。
   version: 2.0.0
+  min_core_version: 1.3.1
+  compatible_core: ">=1.3.1"
   tags:
   - Shopify
   - 电商

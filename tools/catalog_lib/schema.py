@@ -322,6 +322,29 @@ def _entry_from_yaml(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
             )
     return entry
 
+def _check_template_host_floor(source: Path, advertised: str) -> None:
+    """The market may narrow, never broaden, a packaged template's minimum host."""
+    raw = _load_yaml(source)
+    block = raw.get("template")
+    if not isinstance(block, dict):
+        return  # Other gates handle invalid documents and historic single-file entries.
+    floor = block.get("min_core_version")
+    extract = raw.get("extract")
+    options = extract.get("processor_options") if isinstance(extract, dict) else None
+    if isinstance(options, dict) and options.get("collection_contract"):
+        if floor is None or SemVer.parse(str(floor)) < SemVer.parse("1.3.1"):
+            raise ValueError(f"{source}: collection_contract 要求 template.min_core_version 至少 1.3.1")
+    if floor is None:
+        return
+    minimum = SemVer.parse(str(floor))
+    constraints = parse_compatible_core(advertised)
+    first = constraints.lower or SemVer(0, 0, 0, "0")
+    if constraints.lower_exclusive:
+        first = first.successor()
+    if first < minimum:
+        raise ValueError(f"{source}: 目录 compatible_core 接受低于模板最低宿主 {minimum} 的版本")
+
+
 def _entry_from_template_yaml(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     """把 templates/<id>/template.yaml 转换为 catalog 模板条目。
 

@@ -38,4 +38,20 @@ PYTHONPATH=/path/to/OmniCrawler/src python -m pytest -q validation/templates/str
 
 在配套源码上，Shopify 的 `{"products":[]}` 和 Discuz 标准空态都成功、零行，不污染字段健康基线。错误对象、缺键、对象数组里混入 null，或没有可识别主题/空态的皮肤均在提取阶段失败，保留具体原因并不输出部分结果；主题和空态同时出现也属于矛盾。普通模板的旧提取口径未变。本页合法空不等于整个站点为空。
 
-发布前必须先确定使用这一响应结构契约的首个正式宿主版本，把它写入两份候选的 `template.min_core_version` 及待签目录 `compatible_core`，再走维护者审批与签名。未打补丁的 1.3.0 不应列为兼容。
+候选中的 `template.min_core_version: 1.3.1` 和 `compatible_core: ">=1.3.1"` 已固定。将来正式签发时必须保留签名目录中的同一范围。应用 1.3.0 原发行版会展示兼容信息，却不会据此阻止安装或渲染；新的市场声明不能给已安装的旧程序补上门禁。旧用户先升级，或保留 1.x。候选中完整的列表契约只在 1.3.1+ 上受支持。
+
+使用受控真实宿主代码来区分“声明兼容”和“实际检查”，不能只改报告的版本号。例如检出原始 `v1.3.0` 的 `src/`，在配套 1.3.1 的环境中运行：
+
+```sh
+OMNI_TEST_TAG_130_SRC=/abs/original-v1.3.0/src PYTHONPATH=/abs/host-v1.3.1/src \
+  python -m pytest -q validation/templates/test_template_candidates.py
+```
+
+跨版本用例通过历史版本的共享安装/渲染 API（当时没有 `templates install`），明确记录它**会接受**声明最低 1.3.1 的临时签名候选；现代用例走真正的 CLI、实际读取的宿主版本及安装后验签。所有密钥都只在测试中临时生成，这不是正式市场签发或跨平台安装包验收。未提供旧源码时专用两项记为 skip。
+
+要核对某个正式市场快照中**当前**每套模板的 CLI 安装、安装后签名及包内 ID/版本，可用独立信任的宿主公钥：
+```sh
+PYTHONPATH=/abs/host/src python validation/templates/verify_installed_catalog_cli.py \
+  --market . --trusted-key /abs/host/configs/plugin_trust.pub.pem --report templates-cli.json
+```
+每套模板使用全新临时项目。该报告不能替代样本提取或真实网站的业务产物。目录构建也会拒绝把支持范围写得比签名模板本身更宽；使用列表结构契约的模板最低宿主不得低于 1.3.1。
