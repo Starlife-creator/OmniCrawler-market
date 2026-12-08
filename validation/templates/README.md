@@ -23,3 +23,11 @@ PYTHONPATH=/path/to/OmniCrawler/src python -m pytest -q validation/templates/tes
 2. 由维护者通过既有版本化工具从新候选生成完整包。manifest 的 files 要包括 listing.md、template.yaml、creator.identity 及 sample 下三个文件；校对包类型、版本、ID、指纹。
 3. 新目录项指向同一版本目录的 template_file、description_file、signature_file、package_manifest_file 和两种 package_signature_file，且 manifest 摘要一致。用清洁目录安装，验证双签、样本与说明读回，破坏一个样本字节必须拒绝。
 4. 发布许可、发布签名、公网回读和已发布安装包验证另行进行。此处没有签署或发布任何真实包。
+
+在支持正常 Linux 严格 worker 的环境另跑以下回归。不设置降级、跳过或 mock；若环境不支持，失败应归入「环境阻塞」，不能计通过。
+
+```sh
+PYTHONPATH=/path/to/OmniCrawler/src python -m pytest -q validation/templates/strict_template_combos.py
+```
+
+此脚本使用当前市场的已签名天气、GTFS 静态 ZIP 与 Stops 模板及其依赖。天气分别测试实际逐时值、空集和错列长；GTFS 回读下载到磁盘的合成 ZIP，解析站名逗号、前导零、空坐标，再验缺插件、坏表头及不齐行拒绝整份输入。
