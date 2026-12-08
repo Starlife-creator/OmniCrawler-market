@@ -45,6 +45,9 @@ http:
   respect_robots: true
   delay_seconds: 1.5
 extract:
+  processor_options:
+    collection_contract:
+      empty_selector: "#threadlisttableid > tbody > tr > th.emp"
   mode: html
   item_selector: tbody[id^="normalthread_"] > tr:has(a.xst[href])
   fields:
