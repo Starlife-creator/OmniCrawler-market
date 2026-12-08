@@ -12,7 +12,7 @@
 ## 判据（刻意保守，不做「猜」）
 
 1. **只做确定性归一**：小写 scheme/host、去默认端口、去 fragment、
-   排序 query 参数、去掉声明的跟踪参数前缀。
+   排序 query 参数、去掉明确的营销键和 utm_ 参数族。
 2. **不删有语义的参数**（如 `page`、`id`）—— 删了会把不同页面合并成一条。
 3. **不解析相对路径**：没有 base 时会话里给的是绝对 URL；相对路径原样返回并标注
    `relative: true`，由调用方决定怎么补。
@@ -36,9 +36,8 @@ PLUGIN_METADATA = {
     "dependencies": [],
 }
 
-#: 常见的营销/追踪参数前缀。**只按前缀匹配**，避免误删 `ref_id` 这类业务参数。
-#: 说明：删这些是安全的，因为服务端不靠它们区分内容；而 `page` / `id` / `q`
-#: 这类**不在**此列 —— 它们决定返回什么内容。
+#: 只对 utm_ 家族用前缀，其余明确的营销名精确匹配；保留 ref_id 等业务键。
+#: 需要原封保留查询键（包括营销键）时，调用方可关闭 drop_tracking。
 _TRACKING_PREFIXES = ("utm_",)
 _TRACKING_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid", "_hsenc", "_hsmi", "spm", "scm"}
 

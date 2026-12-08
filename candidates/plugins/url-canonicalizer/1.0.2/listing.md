@@ -29,7 +29,7 @@
 
 ## 限制
 
-只按前缀匹配跟踪参数（`utm_`/`gclid`/`fbclid`/…）；站点自定义的追踪参数名需要在其前面加上并在插件里补充。
+只对 `utm_` 家族作前缀匹配；`gclid`、`fbclid` 等已知营销键精确匹配。不会因为 `ref_id` 或 `fbclid_suffix` 看起来相似就将它们删除。需要保留营销参数时请设置 `drop_tracking: false`。
 不处理 IDN（国际化域名）的 punycode 互转。
 
 ## 宿主契约 2
