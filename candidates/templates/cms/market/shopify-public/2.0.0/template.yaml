@@ -40,6 +40,9 @@ http:
   headers:
     Accept: application/json
 extract:
+  processor_options:
+    collection_contract:
+      object_array: true
   mode: json
   item_path: $.products[*]
   fields: {}

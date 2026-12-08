@@ -205,7 +205,7 @@ def test_pipeline_delivers_per_record_not_page_shell(slug,market,endpoint,tmp_pa
 
 
 @pytest.mark.parametrize('kind,body',[
-    ('discuz-forum','<html><body><table><tbody><tr><td>No threads</td></tr></tbody></table></body></html>'),
+    ('discuz-forum','<table id="threadlisttableid"><tbody><tr><th class="emp">No threads</th></tr></tbody></table>'),
     ('shopify-public','{"products":[]}'),
 ])
 def test_empty_list_not_url_only_record(market,kind,body,endpoint,tmp_path):
@@ -217,7 +217,30 @@ def test_empty_list_not_url_only_record(market,kind,body,endpoint,tmp_path):
     raw=TemplateCatalog(folder).render(tid,{'forum_url' if is_html else 'products_url':origin+'/empty'})
     result,sql,jl,cs,errors=run_project(tmp_path/'empty',raw,origin)
     assert result['status']=='succeeded' and not errors
+    assert result['template_health']['invalid']==0  # verified empty is not drift
     assert sql==jl==cs==[]
+
+
+@pytest.mark.parametrize('kind,body,diagnostic', [
+    ('shopify-public', '{"errors":"not a product list"}', '不是一个对象数组'),
+    ('shopify-public', '{"products":{}}', '不是一个对象数组'),
+    ('shopify-public', '{"products":[{"id":1},null]}', '不是一个对象数组'),
+    ('discuz-forum', '<html><h1>Different page</h1></html>', '没有匹配记录，也没有明确的空列表标记'),
+    ('discuz-forum', '<table id="threadlisttableid"><tbody></tbody></table>', '没有匹配记录，也没有明确的空列表标记'),
+    ('discuz-forum', '<table id="threadlisttableid"><tbody id="normalthread_7"><tr><th><a class="xst" href="/7">'
+        'Seven</a></th></tr></tbody><tbody><tr><th class="emp">Empty</th></tr></tbody></table>', '同时存在'),
+])
+def test_malformed_or_unknown_page_is_not_a_clean_empty(market,kind,body,diagnostic,endpoint,tmp_path):
+    origin,routes,events=endpoint
+    tid='cms/market/'+kind
+    folder=install(market,tid,tmp_path)
+    is_html=kind=='discuz-forum'
+    routes['/bad']=lambda q:(200,'text/html' if is_html else 'application/json',body.encode())
+    raw=TemplateCatalog(folder).render(tid,{'forum_url' if is_html else 'products_url':origin+'/bad'})
+    result,sql,jl,cs,errors=run_project(tmp_path/'bad',raw,origin)
+    assert result['status']=='failed' and [e[0] for e in errors]==['extract']
+    assert diagnostic in errors[0][2]
+    assert sql==jl==cs==[] and [p for p,q in events]==['/bad']
 
 
 def test_drupal_old_parameter_is_not_a_silent_article_request():
