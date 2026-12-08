@@ -32,6 +32,11 @@ on:
       - "tools/**"
       - ".github/workflows/components-runnable.yml"
   workflow_dispatch:
+    inputs:
+      host_commit:
+        description: Full 40-hex host commit for release acceptance (blank follows main)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -78,14 +83,22 @@ jobs:
 
       # ── 2) 装配 + 3) 运行：真实装、真实跑 ─────────────────────────────
       #
-      # 需要主仓的 `omnicrawler` CLI。这里用 git+https 装当前主仓 main，
-      # **不用固定版本**：组件验证要跟着主仓最新实现走，而不是某个发版快照。
-      - name: 安装主仓 CLI（组件装配与运行器）
+      # 普通检查追踪主干；先解析一次，再固定安装。手动验收可指定发版提交。
+      - name: 安装固定提交的主仓 CLI
+        env:
+          REQUESTED_HOST: ${{ inputs.host_commit }}
         run: |
-          python -m pip install "git+https://github.com/Starlife-creator/omnicrawler.git@main"
+          set -euo pipefail
+          host="${REQUESTED_HOST:-}"
+          if [[ -z "$host" ]]; then
+            host=$(git ls-remote --exit-code https://github.com/Starlife-creator/omnicrawler.git refs/heads/main | cut -f1)
+          fi
+          [[ "$host" =~ ^[0-9a-f]{40}$ ]] || { echo "需要主仓完整提交 SHA"; exit 1; }
+          python -m pip install "git+https://github.com/Starlife-creator/omnicrawler.git@$host"
+          echo "OMNI_VERIFY_HOST_COMMIT=$host" >> "$GITHUB_ENV"
 
       - name: 逐个组件：装配 → 照 smoke 执行 → 核对 expect
-        run: python tools/verify_components_runnable.py --root components
+        run: python tools/verify_components_runnable.py --root components --expected-host-commit "$OMNI_VERIFY_HOST_COMMIT"
 
       - name: 上传验证报告
         if: always()

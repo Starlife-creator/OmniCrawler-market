@@ -36,6 +36,12 @@ from pathlib import Path
 from typing import Any
 
 
+if __package__:
+    from .component_runtime_evidence import provenance
+else:
+    from component_runtime_evidence import provenance
+
+
 @dataclass
 class VerifyReport:
     """逐个组件的验证结果。"""
@@ -44,6 +50,8 @@ class VerifyReport:
     ran_ok: list[str] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     failures: list[tuple[str, str, str]] = field(default_factory=list)
+    # ran_ok is the historical summary; these levels say what actually ran.
+    evidence_level: dict[str, str] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -52,7 +60,7 @@ class VerifyReport:
     def summary(self) -> str:
         parts = [
             f"装上 {len(self.installed)} 个",
-            f"跑通 {len(self.ran_ok)} 个",
+            f"满足配方声明 {len(self.ran_ok)} 个",
             f"失败 {len(self.failures)} 个",
         ]
         if self.skipped:
@@ -163,11 +171,13 @@ def verify_all(root: Path) -> VerifyReport:
         report.failures.append(("*", "扫描", f"未找到任何组件配方：{root}"))
         return report
 
-    executable = shutil.which("omnicrawler") or "omnicrawler"
+    # Keep the verifier's imported host and the one that runs jobs identical.
+    command = [sys.executable, "-m", "omnicrawler"]
     work = Path(tempfile.mkdtemp(prefix="component-verify-"))
     try:
         for recipe_path in recipes:
             cid = recipe_path.parent.name
+            report.evidence_level[cid] = "not_completed"
             try:
                 recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as exc:
@@ -184,6 +194,7 @@ def verify_all(root: Path) -> VerifyReport:
                 str(a.get("source") or "remote").lower() == "builtin"
                 for a in artifacts
             ):
+                report.evidence_level[cid] = "not_run_builtin"
                 report.skipped.append(
                     (cid, "内置组件：字节随主程序发布，市场 CI 无装机包可验")
                 )
@@ -191,7 +202,7 @@ def verify_all(root: Path) -> VerifyReport:
 
             installed = _run(
                 [
-                    executable,
+                    *command,
                     "components",
                     "install-recipe",
                     "--recipe",
@@ -221,9 +232,11 @@ def verify_all(root: Path) -> VerifyReport:
                 elif os.name != "nt" and not os.access(entry, os.X_OK):
                     report.failures.append((cid, "运行", f"入口没有执行权限：{entry}"))
                 else:
+                    report.evidence_level[cid] = "entry_only"
                     report.ran_ok.append(f"{cid}（长驻型：入口存在且可执行）")
                 continue
             if smoke.get("skip_run"):
+                report.evidence_level[cid] = "installation_only"
                 report.ran_ok.append(f"{cid}（声明 skip_run，装好即完成）")
                 continue
 
@@ -241,7 +254,7 @@ def verify_all(root: Path) -> VerifyReport:
             timeout = float(smoke.get("timeout_seconds") or 300)
             ran = _run(
                 [
-                    executable,
+                    *command,
                     "components",
                     "run",
                     "--component-dir",
@@ -270,6 +283,7 @@ def verify_all(root: Path) -> VerifyReport:
             if unmet:
                 report.failures.append((cid, "核对", "；".join(unmet)))
                 continue
+            report.evidence_level[cid] = "declared_worker_smoke"
             report.ran_ok.append(cid)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -280,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="组件能跑闸门")
     parser.add_argument("--root", type=Path, default=Path("components"))
     parser.add_argument("--report", type=Path, default=Path("components-runnable-report.json"))
+    parser.add_argument("--expected-host-commit", help="require this exact host commit before any downloads")
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
 
     root: Path = args.root
@@ -287,14 +302,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"目录不存在：{root}", file=sys.stderr)
         return 2
 
-    report = verify_all(root)
+    origin = provenance(root.resolve().parent / "catalog.json")
+    if args.expected_host_commit and (
+        origin["host_commit"] != args.expected_host_commit or origin["host_tracked_dirty"] is True
+    ):
+        report = VerifyReport(failures=[("*", "宿主来源", "实际宿主提交不匹配、不可验证或含本地改动")])
+    else:
+        report = verify_all(root)
     print(f"组件能跑验证：{report.summary()}")
     for cid in report.installed:
         print(f"  ✓ 已装 {cid}")
     for cid, why in report.skipped:
         print(f"  - 跳过 {cid}：{why}")
     for cid in report.ran_ok:
-        print(f"  ✓ 跑通 {cid}")
+        print(f"  ✓ 满足配方声明 {cid}")
     for cid, stage, why in report.failures:
         print(f"  ✗ {cid} 在「{stage}」失败：{why}", file=sys.stderr)
 
@@ -302,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(
             {
                 "ok": report.ok,
+                "provenance": origin,
+                "evidence_level": report.evidence_level,
                 "installed": report.installed,
                 "ran_ok": report.ran_ok,
                 "skipped": report.skipped,

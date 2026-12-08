@@ -375,6 +375,8 @@ def build_catalog(
                 resolved = _require_contained(registry, registry, str(rel), f"模板 {entry['id']} 的 {key}")
                 if not resolved.is_file():
                     raise ValueError(f"模板 {entry['id']} 的 {key} 不存在: {rel}")
+                if key == "template_file":
+                    _check_template_host_floor(resolved, str(entry["compatible_core"]))
 
     tombstones = _load_tombstones(registry)
     for group in (entries, template_entries, component_entries):
