@@ -39,4 +39,14 @@ OMNICRAWLER_TEST_MARKET="$PWD" PYTHONPATH="$HOST/src" \
 - 社交模板的固定预览核实的是 DOM 提取结果，不是实际站点、登录或所有浏览器的执行结果。
 
 不要关掉隔离来制造测试通过。环境不支持默认插件隔离时，单列为环境阻塞。
-\n发布后使用同一个 `verify_samples.py` 对正式目录复验。旧宿主不支持的条目单列 `incompatible`；如只做现状盘点，可显式传 `--allow-incompatible`，不能把它解释为安装通过。临时双签演练固定在原始签名目录序号 1791080387；发布后重跑该历史实验时，用 `OMNI_TEMPLATE_MARKET_BASELINE` 指向存档的签名快照。\n
+
+发布后使用同一个 `verify_samples.py` 对正式目录复验。旧宿主不支持的条目单列 `incompatible`；如只做现状盘点，可显式传 `--allow-incompatible`，不能把它解释为安装通过。临时双签演练固定在原始签名目录序号 1791080387；发布后重跑该历史实验时，用 `OMNI_TEMPLATE_MARKET_BASELINE` 指向存档的签名快照。
+
+
+### GTFS Static 1.1.1 的离线 ZIP 样本
+
+未签名候选目录只存源码、样本描述和期望值，不存放 ZIP。离线验收请读取本目录下
+`transport/market/gtfs-static/sample/feed.zip`，对照候选的 `sample/expected.json`：
+归档 1,091 字节，SHA-256 为 `a30756b0e7ae438b3529cc079d82da8a25f9088eb4aaaa6c115b6fc5a2418916`。
+正式签名包 `templates/transport--market--gtfs-static/versions/1.1.1/sample/feed.zip` 保留相同字节。
+验收同时核对两份归档、内部 `stops.txt` 的长度与摘要；无需网络。

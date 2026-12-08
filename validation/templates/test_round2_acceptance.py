@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -93,8 +94,22 @@ def test_candidate_sample_contract(slug, tmp_path):
                 "version": ">=1.0.2" if slug == "gtfs-stops" else ">=1.0.1",
             }
         if slug == "gtfs-static":
-            with ZipFile(base / d["binary_fixture"]) as feed:
-                assert "stops.txt" in feed.namelist() and feed.testzip() is None
+            # Candidate staging is source-only. Use the original offline test material,
+            # and prove it matches the bytes shipped in the published signed version.
+            assert d["binary_fixture"] == "feed.zip"
+            fixture = MARKET / "validation/template_samples_round2/transport/market/gtfs-static/sample/feed.zip"
+            assert not (base / "feed.zip").exists()
+            package = MARKET / "templates/transport--market--gtfs-static/versions" / root.name
+            blob = fixture.read_bytes()
+            assert (package / "sample/feed.zip").read_bytes() == blob
+            saved, member = truth
+            assert saved["bytes"] == len(blob)
+            assert saved["sha256"] == hashlib.sha256(blob).hexdigest()
+            with ZipFile(fixture) as feed:
+                assert feed.testzip() is None
+                data = feed.read(member["path"])
+                assert member["bytes"] == len(data)
+                assert member["sha256"] == hashlib.sha256(data).hexdigest()
         return
     assert (
         d.get("verification_kind", "builtin_processor") == "builtin_processor" and truth
