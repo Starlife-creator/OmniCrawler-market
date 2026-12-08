@@ -1,11 +1,11 @@
 id: cms/market/wordpress-rest
 name: WordPress 公开文章 REST API
-version: 1.1.0
+version: 1.2.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/wordpress
 summary: 使用 WordPress REST API 按页采集公开文章，默认每页 100 条
-description_file: templates/cms--market--wordpress-rest/versions/1.1.0/listing.md
+description_file: templates/cms--market--wordpress-rest/versions/1.2.0/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; API 行为依据 WordPress 官方文档
@@ -14,12 +14,12 @@ tags:
 - CMS
 - REST
 - 文章
-updated_at: '2026-12-07'
-creator_signature_file: templates/cms--market--wordpress-rest/versions/1.1.0/creator.sig
-creator_identity_file: templates/cms--market--wordpress-rest/versions/1.1.0/creator.identity
-package_manifest_file: templates/cms--market--wordpress-rest/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/cms--market--wordpress-rest/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--wordpress-rest/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: e9e7e078152935368617029942f3613665f9aa41c76a566ed0b780d90b4dd36f
-template_file: templates/cms--market--wordpress-rest/versions/1.1.0/template.yaml
-signature_file: templates/cms--market--wordpress-rest/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/cms--market--wordpress-rest/versions/1.2.0/creator.sig
+creator_identity_file: templates/cms--market--wordpress-rest/versions/1.2.0/creator.identity
+package_manifest_file: templates/cms--market--wordpress-rest/versions/1.2.0/package.manifest.json
+creator_package_signature_file: templates/cms--market--wordpress-rest/versions/1.2.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--wordpress-rest/versions/1.2.0/package.manifest.maintainer.sig
+package_manifest_sha256: 906740ca0987794b2a32c9907bd848dafee1aae2c3d274b334797dbcbf11ff42
+template_file: templates/cms--market--wordpress-rest/versions/1.2.0/template.yaml
+signature_file: templates/cms--market--wordpress-rest/versions/1.2.0/template.yaml.sig

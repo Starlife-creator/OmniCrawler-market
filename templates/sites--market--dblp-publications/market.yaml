@@ -1,11 +1,11 @@
 id: sites/market/dblp-publications
 name: DBLP 论文检索
-version: 1.0.1
+version: 2.0.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/academic
 summary: 使用 DBLP 公开检索 API 按关键词采集计算机领域论文（标题、作者、会议、年份、DOI）
-description_file: templates/sites--market--dblp-publications/versions/1.0.1/listing.md
+description_file: templates/sites--market--dblp-publications/versions/2.0.0/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据 DBLP 文档; 书目数据以 CC0 为主
@@ -15,12 +15,12 @@ tags:
 - 学术
 - API
 - 公开数据
-updated_at: '2026-12-07'
-creator_signature_file: templates/sites--market--dblp-publications/versions/1.0.1/creator.sig
-creator_identity_file: templates/sites--market--dblp-publications/versions/1.0.1/creator.identity
-package_manifest_file: templates/sites--market--dblp-publications/versions/1.0.1/package.manifest.json
-creator_package_signature_file: templates/sites--market--dblp-publications/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: templates/sites--market--dblp-publications/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: b2fa879556dbe9b5bb5ecd82a138b4b095e67f2c474cda14a5b9c2960ac4a0cd
-template_file: templates/sites--market--dblp-publications/versions/1.0.1/template.yaml
-signature_file: templates/sites--market--dblp-publications/versions/1.0.1/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/sites--market--dblp-publications/versions/2.0.0/creator.sig
+creator_identity_file: templates/sites--market--dblp-publications/versions/2.0.0/creator.identity
+package_manifest_file: templates/sites--market--dblp-publications/versions/2.0.0/package.manifest.json
+creator_package_signature_file: templates/sites--market--dblp-publications/versions/2.0.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--dblp-publications/versions/2.0.0/package.manifest.maintainer.sig
+package_manifest_sha256: c33154113944620eb24a1c329efd599fb916ecfef8aee3f76bce635ab39a4ac4
+template_file: templates/sites--market--dblp-publications/versions/2.0.0/template.yaml
+signature_file: templates/sites--market--dblp-publications/versions/2.0.0/template.yaml.sig

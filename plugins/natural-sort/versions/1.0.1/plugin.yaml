@@ -1,0 +1,17 @@
+id: natural-sort
+name: natural-sort
+version: 1.0.1
+category: ordering
+summary: 处理器对一次 JSON 输入中的对象数组或 items 数组排序；不跨页面重新排整次运行，也不作为逐记录转换器。数字相同即保留输入顺序。
+plugin_types: &id001
+- processor
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

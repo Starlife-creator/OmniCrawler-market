@@ -1,11 +1,11 @@
 id: url-canonicalizer
 name: URL 规范化
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: processor
-summary: 把同一页面的不同 URL 写法归一（去 fragment/排序 query/统一大小写/去默认端口），产出稳定去重键。
-description_file: plugins/url-canonicalizer/versions/1.0.1/listing.md
+summary: URL 确定性归一（去 fragment/排序 query/去默认端口/去跟踪参数）
+description_file: plugins/url-canonicalizer/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.2.7'
 license: MIT
@@ -14,15 +14,15 @@ tags:
 - url
 - dedup
 - canonicalization
-updated_at: '2026-12-06'
-creator_signature_file: plugins/url-canonicalizer/versions/1.0.1/creator.sig
-creator_identity_file: plugins/url-canonicalizer/versions/1.0.1/creator.identity
-package_manifest_file: plugins/url-canonicalizer/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/url-canonicalizer/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/url-canonicalizer/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: f90eb121edb093713d5764158a80edb684835a7ce06cd3f1eb89664d0d135635
-plugin_file: plugins/url-canonicalizer/versions/1.0.1/plugin.py
-signature_file: plugins/url-canonicalizer/versions/1.0.1/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/url-canonicalizer/versions/1.0.2/creator.sig
+creator_identity_file: plugins/url-canonicalizer/versions/1.0.2/creator.identity
+package_manifest_file: plugins/url-canonicalizer/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/url-canonicalizer/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/url-canonicalizer/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: c43c82398fa583ffbac13311cdf0f2656522b962810f5fa303c2d0b56d33ed8e
+plugin_file: plugins/url-canonicalizer/versions/1.0.2/plugin.py
+signature_file: plugins/url-canonicalizer/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - transformer

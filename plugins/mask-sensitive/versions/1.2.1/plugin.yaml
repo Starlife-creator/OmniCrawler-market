@@ -1,0 +1,19 @@
+id: mask-sensitive
+name: mask-sensitive
+version: 1.2.1
+category: processor
+summary: 手动与 standalone 入口的 keep 都取 0–10；0 表示完全掩盖。host 引擎仍以宿主交付策略为准，不接受本地覆盖。
+plugin_types: &id001
+- processor
+- transformer
+permissions: []
+compatible_core: '>=1.3.1'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities:
+  privacy.redact: '>=1'
+state_schema_version: 1
+tags: *id001

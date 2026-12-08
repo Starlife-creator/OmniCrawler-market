@@ -1,4 +1,4 @@
-"""Only source candidates may change: the live snapshot remains installable.
+"""Check component revisions before and after market publication.
 
 These candidates refine documentation/capabilities, not upstream dependencies.
 Check both that the package closure is unchanged and that the *new* lock digest
@@ -25,15 +25,20 @@ COMPONENTS = sorted(set(EXAMPLES) | OCR)
 @pytest.mark.parametrize("cid", COMPONENTS)
 def test_offline_candidate_is_complete_and_does_not_swap_artifacts(cid: str, tmp_path: Path) -> None:
     recipes = list((CANDIDATES / cid).glob("*/recipe.json"))
-    assert len(recipes) == 1, f"expected one pending revision for {cid}"
+    assert len(recipes) == 1, f"expected one source revision for {cid}"
     path = recipes[0]
     live_path, = (ROOT / "components").glob(f"*/{cid}/recipe.json")
     candidate = load_recipe(path)
     live = load_recipe(live_path)
     assert candidate["id"] == live["id"] == cid
     assert candidate["version"] == path.parent.name
-    assert tuple(map(int, candidate["version"].split("."))) > tuple(map(int, live["version"].split(".")))
+    candidate_version = tuple(map(int, candidate["version"].split(".")))
+    live_version = tuple(map(int, live["version"].split(".")))
+    assert candidate_version >= live_version
     assert {p.name for p in path.parent.iterdir()} == {"recipe.json", "deps.lock.json", "listing.md"}
+    if candidate_version == live_version:
+        for filename in ("recipe.json", "deps.lock.json", "listing.md"):
+            assert (path.parent / filename).read_bytes() == (live_path.parent / filename).read_bytes()
     assert set(candidate) == set(live)
     allowed = {"description", "version"}
     if cid == "dedup-simhash":

@@ -1,0 +1,18 @@
+id: sitemap-splitter
+name: sitemap-splitter
+version: 1.0.1
+category: discovery
+summary: 解析器、处理器只读已取得的 sitemap XML，分别输出页面或子站点地图记录，不跟随链接。
+plugin_types: &id001
+- processor
+- parser
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

@@ -1,11 +1,11 @@
 id: html-to-text
 name: HTML 转纯文本
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: processor
-summary: 把 HTML 片段转成可读纯文本：去脚本/样式、保留段落与列表结构、解码实体、压缩空白。
-description_file: plugins/html-to-text/versions/1.0.1/listing.md
+summary: HTML 转可读纯文本（去脚本样式、保留段落、解码实体）
+description_file: plugins/html-to-text/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.2.7'
 license: MIT
@@ -14,15 +14,15 @@ tags:
 - html
 - text
 - cleanup
-updated_at: '2026-12-06'
-creator_signature_file: plugins/html-to-text/versions/1.0.1/creator.sig
-creator_identity_file: plugins/html-to-text/versions/1.0.1/creator.identity
-package_manifest_file: plugins/html-to-text/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/html-to-text/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/html-to-text/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: 35302060a524c266254b3e665f9edeb06e49845bb73f29d7b7caa48bcf20d804
-plugin_file: plugins/html-to-text/versions/1.0.1/plugin.py
-signature_file: plugins/html-to-text/versions/1.0.1/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/html-to-text/versions/1.0.2/creator.sig
+creator_identity_file: plugins/html-to-text/versions/1.0.2/creator.identity
+package_manifest_file: plugins/html-to-text/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/html-to-text/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/html-to-text/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 57dfdb273d648283226aa8eac9c55839fdd383c6767cefe74dd6a13f95f72e44
+plugin_file: plugins/html-to-text/versions/1.0.2/plugin.py
+signature_file: plugins/html-to-text/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

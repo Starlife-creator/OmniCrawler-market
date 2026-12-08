@@ -1,11 +1,11 @@
 id: academic-paper-downloader
 name: academic-paper-downloader
-version: 0.9.0
+version: 0.9.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
-summary: 多来源解析 DOI（WoS/RIS/BibTeX/CSV/Excel/JSON）→ Crossref/Unpaywall/OpenAlex 探测 → OA 直连下载
-description_file: plugins/academic-paper-downloader/versions/0.9.0/listing.md
+summary: 从 Web of Science 导出文件批量下载论文 PDF，全优化版
+description_file: plugins/academic-paper-downloader/versions/0.9.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.2'
 license: MIT
@@ -18,15 +18,15 @@ tags:
 - unpaywall
 - openalex
 - batch-download
-updated_at: '2026-11-04'
-creator_signature_file: plugins/academic-paper-downloader/versions/0.9.0/creator.sig
-creator_identity_file: plugins/academic-paper-downloader/versions/0.9.0/creator.identity
-package_manifest_file: plugins/academic-paper-downloader/versions/0.9.0/package.manifest.json
-creator_package_signature_file: plugins/academic-paper-downloader/versions/0.9.0/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/academic-paper-downloader/versions/0.9.0/package.manifest.maintainer.sig
-package_manifest_sha256: ba2ee4f6c3df0733a909fa9d7b8018638a910743776ed8789b81076ef3e90222
-plugin_file: plugins/academic-paper-downloader/versions/0.9.0/plugin.py
-signature_file: plugins/academic-paper-downloader/versions/0.9.0/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/academic-paper-downloader/versions/0.9.1/creator.sig
+creator_identity_file: plugins/academic-paper-downloader/versions/0.9.1/creator.identity
+package_manifest_file: plugins/academic-paper-downloader/versions/0.9.1/package.manifest.json
+creator_package_signature_file: plugins/academic-paper-downloader/versions/0.9.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/academic-paper-downloader/versions/0.9.1/package.manifest.maintainer.sig
+package_manifest_sha256: 1c7422112651fa080045330f3d2fc6595a334df0d08bb4eb5883864e4838555f
+plugin_file: plugins/academic-paper-downloader/versions/0.9.1/plugin.py
+signature_file: plugins/academic-paper-downloader/versions/0.9.1/plugin.py.sig
 permissions:
 - network:scoped
 - records:read
@@ -35,6 +35,7 @@ permissions:
 - secrets:read
 - files:read
 - artifacts:write
+- temp:write
 plugin_types:
 - source
 - processor

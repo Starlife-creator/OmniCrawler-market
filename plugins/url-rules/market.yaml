@@ -1,0 +1,31 @@
+id: url-rules
+name: url-rules
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: normalization
+summary: 声明式 URL 改写规则表（顺序执行/可短路/逐条追踪命中规则）
+description_file: plugins/url-rules/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- transformer
+updated_at: '2026-12-08'
+creator_signature_file: plugins/url-rules/versions/1.0.1/creator.sig
+creator_identity_file: plugins/url-rules/versions/1.0.1/creator.identity
+package_manifest_file: plugins/url-rules/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/url-rules/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/url-rules/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 602b95ec3f726194aa0df057d57a31ea483c5fe315529802ced841d1a0eef09f
+plugin_file: plugins/url-rules/versions/1.0.1/plugin.py
+signature_file: plugins/url-rules/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- transformer
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

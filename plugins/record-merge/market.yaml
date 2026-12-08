@@ -1,0 +1,33 @@
+id: record-merge
+name: record-merge
+version: 1.1.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: merging
+summary: 多来源记录合并（字段级信任优先、冲突可见、空值不覆盖好数据）
+description_file: plugins/record-merge/versions/1.1.0/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- processor
+- merge
+- provenance
+updated_at: '2026-12-08'
+creator_signature_file: plugins/record-merge/versions/1.1.0/creator.sig
+creator_identity_file: plugins/record-merge/versions/1.1.0/creator.identity
+package_manifest_file: plugins/record-merge/versions/1.1.0/package.manifest.json
+creator_package_signature_file: plugins/record-merge/versions/1.1.0/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/record-merge/versions/1.1.0/package.manifest.maintainer.sig
+package_manifest_sha256: 5e68f22a1ba04302fc44b7bff2c595923aae8d372272c0c97e3a384d3df8ad11
+plugin_file: plugins/record-merge/versions/1.1.0/plugin.py
+signature_file: plugins/record-merge/versions/1.1.0/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

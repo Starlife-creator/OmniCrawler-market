@@ -1,0 +1,31 @@
+id: natural-sort
+name: natural-sort
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: ordering
+summary: 自然排序（数字段按数值比较，支持多列与升降序）
+description_file: plugins/natural-sort/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- processor
+updated_at: '2026-12-08'
+creator_signature_file: plugins/natural-sort/versions/1.0.1/creator.sig
+creator_identity_file: plugins/natural-sort/versions/1.0.1/creator.identity
+package_manifest_file: plugins/natural-sort/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/natural-sort/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/natural-sort/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: fa561a369e47eb7aca7c2e42c53b3ee47cc1e0736a4ba25937b96eed84ab3bac
+plugin_file: plugins/natural-sort/versions/1.0.1/plugin.py
+signature_file: plugins/natural-sort/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

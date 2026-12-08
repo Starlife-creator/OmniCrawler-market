@@ -1,0 +1,18 @@
+id: xml-to-records
+name: xml-to-records
+license: MIT
+category: parsing
+summary: XML 摊平成记录（命名空间剥离、属性 @前缀、重复子节点自动成数组）
+compatible_core: '>=0.7.0'
+tags:
+- processor
+- parser
+- xml
+publisher: starlife
+version: 1.0.2
+execution_mode: subprocess
+plugin_types:
+- processor
+- parser
+permissions: []
+dependencies: []

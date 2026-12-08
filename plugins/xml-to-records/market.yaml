@@ -1,11 +1,11 @@
 id: xml-to-records
 name: xml-to-records
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: parsing
 summary: XML 摊平成记录（命名空间剥离、属性 @前缀、重复子节点自动成数组）
-description_file: plugins/xml-to-records/versions/1.0.1/listing.md
+description_file: plugins/xml-to-records/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
@@ -13,15 +13,15 @@ tags:
 - processor
 - parser
 - xml
-updated_at: '2026-12-07'
-creator_signature_file: plugins/xml-to-records/versions/1.0.1/creator.sig
-creator_identity_file: plugins/xml-to-records/versions/1.0.1/creator.identity
-package_manifest_file: plugins/xml-to-records/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/xml-to-records/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/xml-to-records/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: fcbc088b90c2e91fde5f8d0fe8065e02662c0ae245b96d5a3119aae4e11cfa94
-plugin_file: plugins/xml-to-records/versions/1.0.1/plugin.py
-signature_file: plugins/xml-to-records/versions/1.0.1/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/xml-to-records/versions/1.0.2/creator.sig
+creator_identity_file: plugins/xml-to-records/versions/1.0.2/creator.identity
+package_manifest_file: plugins/xml-to-records/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/xml-to-records/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/xml-to-records/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 83b12d620ca35c8e374f331f1c0220ad5f4c7de6c0ff9dd09fa0de62c7cb7bbc
+plugin_file: plugins/xml-to-records/versions/1.0.2/plugin.py
+signature_file: plugins/xml-to-records/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

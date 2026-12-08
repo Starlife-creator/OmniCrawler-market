@@ -1,0 +1,18 @@
+id: har-extract
+name: har-extract
+version: 1.0.1
+category: debugging
+summary: 处理器/解析器读取一份本地 HAR；正式入口只输出已脱敏的资源类型、方法、响应状态、耗时等诊断信息，不输出请求或响应正文、端点或凭据，不重放任何请求。
+plugin_types: &id001
+- processor
+- parser
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

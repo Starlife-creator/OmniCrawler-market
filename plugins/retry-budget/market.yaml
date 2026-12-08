@@ -1,0 +1,31 @@
+id: retry-budget
+name: retry-budget
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: reliability
+summary: 重试策略（不可恢复错误立即放弃、指数退避+抖动、尊重 Retry-After）
+description_file: plugins/retry-budget/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- processor
+updated_at: '2026-12-08'
+creator_signature_file: plugins/retry-budget/versions/1.0.1/creator.sig
+creator_identity_file: plugins/retry-budget/versions/1.0.1/creator.identity
+package_manifest_file: plugins/retry-budget/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/retry-budget/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/retry-budget/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: c3ba5233dece6703abac5c5273686b6b59bc665e26b96f570ea615bac0a6c45a
+plugin_file: plugins/retry-budget/versions/1.0.1/plugin.py
+signature_file: plugins/retry-budget/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

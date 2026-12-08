@@ -1,0 +1,21 @@
+id: feed-builder
+name: feed-builder
+license: MIT
+category: export
+summary: 把记录构建成 RSS 2.0 / Atom / JSON Feed（必填项校验、时间按各自 RFC）
+compatible_core: '>=1.3.0'
+tags:
+- exporter
+- rss
+- atom
+- jsonfeed
+publisher: starlife
+version: 1.0.2
+execution_mode: subprocess
+plugin_types:
+- exporter
+- processor
+permissions:
+- records:read
+- artifacts:write
+dependencies: []

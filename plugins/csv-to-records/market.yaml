@@ -1,11 +1,11 @@
 id: csv-to-records
 name: CSV 转记录
-version: 1.0.2
+version: 1.0.3
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: processor
-summary: 稳健解析 CSV/TSV（引号内换行、BOM、分隔符嗅探），转成记录并给出逐行问题清单。
-description_file: plugins/csv-to-records/versions/1.0.2/listing.md
+summary: 稳健解析 CSV/TSV（BOM/引号内换行/分隔符嗅探），并报告逐行问题
+description_file: plugins/csv-to-records/versions/1.0.3/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.2.7'
 license: MIT
@@ -15,15 +15,15 @@ tags:
 - tsv
 - parsing
 - ingestion
-updated_at: '2026-12-07'
-creator_signature_file: plugins/csv-to-records/versions/1.0.2/creator.sig
-creator_identity_file: plugins/csv-to-records/versions/1.0.2/creator.identity
-package_manifest_file: plugins/csv-to-records/versions/1.0.2/package.manifest.json
-creator_package_signature_file: plugins/csv-to-records/versions/1.0.2/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/csv-to-records/versions/1.0.2/package.manifest.maintainer.sig
-package_manifest_sha256: 741b26061a2ee1e9d1c4d5593ea9bcf2e77968e8964ab40c9b1b05de7b256598
-plugin_file: plugins/csv-to-records/versions/1.0.2/plugin.py
-signature_file: plugins/csv-to-records/versions/1.0.2/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/csv-to-records/versions/1.0.3/creator.sig
+creator_identity_file: plugins/csv-to-records/versions/1.0.3/creator.identity
+package_manifest_file: plugins/csv-to-records/versions/1.0.3/package.manifest.json
+creator_package_signature_file: plugins/csv-to-records/versions/1.0.3/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/csv-to-records/versions/1.0.3/package.manifest.maintainer.sig
+package_manifest_sha256: 1e6f2fce329567161ce85fe91512fe89f1fc7974dfe1d4752ce4c390837ba399
+plugin_file: plugins/csv-to-records/versions/1.0.3/plugin.py
+signature_file: plugins/csv-to-records/versions/1.0.3/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

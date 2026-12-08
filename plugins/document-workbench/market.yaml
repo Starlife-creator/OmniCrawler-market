@@ -1,11 +1,11 @@
 id: document-workbench
-name: document-workbench
-version: 1.0.0
+name: 文档工作台
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
-summary: 统一文档工作台——PDF/Office/EPUB/HTML 解析、OCR、字段抽取、复核与五表导出、任意格式互转
-description_file: plugins/document-workbench/listing.md
+summary: 十万级 PDF 结构化数据抽取工作台——摄取、解析、OCR、字段抽取、复核与五表导出
+description_file: plugins/document-workbench/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.0.2'
 license: Apache-2.0
@@ -15,19 +15,17 @@ tags:
 - extraction
 - table
 - workbench
-- docx
-- epub
-- conversion
-updated_at: '2026-11-17'
-creator_signature_file: plugins/document-workbench/creator.sig
-creator_identity_file: plugins/document-workbench/creator.identity
-package_manifest_file: plugins/document-workbench/package.manifest.json
-creator_package_signature_file: plugins/document-workbench/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/document-workbench/package.manifest.maintainer.sig
-package_manifest_sha256: 499df32ae50d8bddd1d729053b6bd71022117466cd3b2c87649f1c1b4c1ef979
-plugin_file: plugins/document-workbench/plugin.py
-signature_file: plugins/document-workbench/plugin.py.sig
-permissions: []
+updated_at: '2026-12-08'
+creator_signature_file: plugins/document-workbench/versions/1.0.2/creator.sig
+creator_identity_file: plugins/document-workbench/versions/1.0.2/creator.identity
+package_manifest_file: plugins/document-workbench/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/document-workbench/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/document-workbench/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 95bcd39d246a025ddc96e603134562433710c017b2222a357776917f1087676c
+plugin_file: plugins/document-workbench/versions/1.0.2/plugin.py
+signature_file: plugins/document-workbench/versions/1.0.2/plugin.py.sig
+permissions:
+- component:ocr
 plugin_types:
 - processor
 - exporter

@@ -1,0 +1,20 @@
+id: notify-webhook
+name: 本地终态通知预览
+version: 1.1.1
+category: utility
+summary: 根据显式终态事件生成本地通知预览，零权限，不发送 Webhook。
+compatible_core: '>=0.7.0'
+license: MIT
+permissions: []
+execution_mode: subprocess
+plugin_types:
+- processor
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags:
+- processor
+- notification
+- preview

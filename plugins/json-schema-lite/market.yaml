@@ -1,0 +1,31 @@
+id: json-schema-lite
+name: json-schema-lite
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: validation
+summary: 用 JSON-Schema 子集校验记录，失败不丢数据只附路径级错误
+description_file: plugins/json-schema-lite/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- processor
+updated_at: '2026-12-08'
+creator_signature_file: plugins/json-schema-lite/versions/1.0.1/creator.sig
+creator_identity_file: plugins/json-schema-lite/versions/1.0.1/creator.identity
+package_manifest_file: plugins/json-schema-lite/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/json-schema-lite/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/json-schema-lite/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 2fa9a48bcdce7a138f88a89bd81dab064fe8f8092de7393f3f4cfb904ce4b472
+plugin_file: plugins/json-schema-lite/versions/1.0.1/plugin.py
+signature_file: plugins/json-schema-lite/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1

@@ -1,0 +1,20 @@
+id: microdata-to-records
+name: microdata-to-records
+license: MIT
+category: utility
+summary: schema.org microdata（itemscope/itemprop）转结构化记录，按规范解析属性取值
+compatible_core: '>=0.7.0'
+tags:
+- processor
+- parser
+- microdata
+- schema.org
+- structured-data
+publisher: starlife
+version: 1.0.1
+execution_mode: subprocess
+plugin_types:
+- processor
+- parser
+permissions: []
+dependencies: []

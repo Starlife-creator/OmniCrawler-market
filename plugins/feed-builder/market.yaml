@@ -1,11 +1,11 @@
 id: feed-builder
 name: feed-builder
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: export
 summary: 把记录构建成 RSS 2.0 / Atom / JSON Feed（必填项校验、时间按各自 RFC）
-description_file: plugins/feed-builder/versions/1.0.1/listing.md
+description_file: plugins/feed-builder/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.3.0'
 license: MIT
@@ -14,15 +14,15 @@ tags:
 - rss
 - atom
 - jsonfeed
-updated_at: '2026-12-07'
-creator_signature_file: plugins/feed-builder/versions/1.0.1/creator.sig
-creator_identity_file: plugins/feed-builder/versions/1.0.1/creator.identity
-package_manifest_file: plugins/feed-builder/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/feed-builder/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/feed-builder/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: f3235bcdca29f548abe0b17bafd5aa523ec3dde3ff8a4d9ba77073f6e1f564fe
-plugin_file: plugins/feed-builder/versions/1.0.1/plugin.py
-signature_file: plugins/feed-builder/versions/1.0.1/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/feed-builder/versions/1.0.2/creator.sig
+creator_identity_file: plugins/feed-builder/versions/1.0.2/creator.identity
+package_manifest_file: plugins/feed-builder/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/feed-builder/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/feed-builder/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 5c40484f9154518d0b6d3ba8640372f2f3527945f8596535c187540809223b56
+plugin_file: plugins/feed-builder/versions/1.0.2/plugin.py
+signature_file: plugins/feed-builder/versions/1.0.2/plugin.py.sig
 permissions:
 - records:read
 - artifacts:write

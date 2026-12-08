@@ -1,0 +1,17 @@
+id: retry-budget
+name: retry-budget
+version: 1.0.1
+category: reliability
+summary: 诊断处理器只读用户提供的 JSON 观察值，输出可审阅的重试建议，不消费决策、不接管调度、不新增请求。不再声明自动 hook。
+plugin_types: &id001
+- processor
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

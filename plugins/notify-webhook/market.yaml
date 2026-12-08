@@ -1,31 +1,30 @@
 id: notify-webhook
-name: notify-webhook
-version: 1.1.0
+name: 本地终态通知预览
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
-summary: 任务结束时向配置的 Webhook 推送终态摘要（成功/失败/计数）
-description_file: plugins/notify-webhook/listing.md
+summary: 根据显式终态事件生成本地通知预览，零权限，不发送 Webhook。
+description_file: plugins/notify-webhook/versions/1.1.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
 tags:
-- hook
-- notify
-- webhook
-- integration
-updated_at: '2026-11-27'
-creator_signature_file: plugins/notify-webhook/creator.sig
-creator_identity_file: plugins/notify-webhook/creator.identity
-package_manifest_file: plugins/notify-webhook/package.manifest.json
-creator_package_signature_file: plugins/notify-webhook/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/notify-webhook/package.manifest.maintainer.sig
-package_manifest_sha256: fd8646cebac5863eaa727231fb7abad5d2d0076478a9a0d4962e69879c93be5d
-plugin_file: plugins/notify-webhook/plugin.py
-signature_file: plugins/notify-webhook/plugin.py.sig
+- processor
+- notification
+- preview
+updated_at: '2026-12-08'
+creator_signature_file: plugins/notify-webhook/versions/1.1.1/creator.sig
+creator_identity_file: plugins/notify-webhook/versions/1.1.1/creator.identity
+package_manifest_file: plugins/notify-webhook/versions/1.1.1/package.manifest.json
+creator_package_signature_file: plugins/notify-webhook/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/notify-webhook/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: a47aa10cce41002375d40716c492275ca8aa23eafa09c6af5dcd86a16a4e4877
+plugin_file: plugins/notify-webhook/versions/1.1.1/plugin.py
+signature_file: plugins/notify-webhook/versions/1.1.1/plugin.py.sig
 permissions: []
 plugin_types:
-- hook
+- processor
 execution_mode: subprocess
 domains: []
 input_files: []

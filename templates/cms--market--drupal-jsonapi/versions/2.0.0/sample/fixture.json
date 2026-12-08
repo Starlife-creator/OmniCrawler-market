@@ -1,0 +1,7 @@
+{
+  "url": "https://example.test/jsonapi/node/page",
+  "parameters": {
+    "site_url": "https://example.test",
+    "content_type": "page"
+  }
+}

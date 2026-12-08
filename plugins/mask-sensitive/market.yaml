@@ -1,28 +1,26 @@
 id: mask-sensitive
 name: mask-sensitive
-version: 1.2.0
+version: 1.2.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: processor
-summary: 复用宿主交付脱敏。支持独立处理 JSON 对象，并保留来源证据。
-description_file: plugins/mask-sensitive/versions/1.2.0/listing.md
+summary: 导出前脱敏邮箱/手机/身份证/银行卡/IP/API Key，输出命中统计
+description_file: plugins/mask-sensitive/versions/1.2.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.3.1'
 license: MIT
 tags:
-- privacy
-- pii
 - processor
 - transformer
 updated_at: '2026-12-08'
-creator_signature_file: plugins/mask-sensitive/versions/1.2.0/creator.sig
-creator_identity_file: plugins/mask-sensitive/versions/1.2.0/creator.identity
-package_manifest_file: plugins/mask-sensitive/versions/1.2.0/package.manifest.json
-creator_package_signature_file: plugins/mask-sensitive/versions/1.2.0/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/mask-sensitive/versions/1.2.0/package.manifest.maintainer.sig
-package_manifest_sha256: 7137e91a9b4d3cef3df73107ffcf0b07a5f86be3c3fae08f60a51b3ebb4b2682
-plugin_file: plugins/mask-sensitive/versions/1.2.0/plugin.py
-signature_file: plugins/mask-sensitive/versions/1.2.0/plugin.py.sig
+creator_signature_file: plugins/mask-sensitive/versions/1.2.1/creator.sig
+creator_identity_file: plugins/mask-sensitive/versions/1.2.1/creator.identity
+package_manifest_file: plugins/mask-sensitive/versions/1.2.1/package.manifest.json
+creator_package_signature_file: plugins/mask-sensitive/versions/1.2.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/mask-sensitive/versions/1.2.1/package.manifest.maintainer.sig
+package_manifest_sha256: 6468f7c9246dc62567434553f8f111d660a51271ae4834dc59353de8e25eeb46
+plugin_file: plugins/mask-sensitive/versions/1.2.1/plugin.py
+signature_file: plugins/mask-sensitive/versions/1.2.1/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

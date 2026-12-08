@@ -1,0 +1,7 @@
+{
+  "url": "https://dblp.org/search/publ/api",
+  "parameters": {
+    "query": "A&B + C#D",
+    "last_offset": 0
+  }
+}

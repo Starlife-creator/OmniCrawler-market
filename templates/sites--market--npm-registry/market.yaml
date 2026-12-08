@@ -1,16 +1,26 @@
 id: sites/market/npm-registry
 name: npm 包元数据
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/developer
 summary: 使用 npm Registry 公开 API 采集包的版本、依赖、许可证、维护者与发布时间
-description_file: templates/sites--market--npm-registry/listing.md
+description_file: templates/sites--market--npm-registry/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据 npm Registry 文档; 包元数据版权归各自作者
-tags: ["npm", "Registry", "API", "依赖", "公开数据"]
-updated_at: '2026-11-30'
-template_file: templates/sites--market--npm-registry/template.yaml
-signature_file: templates/sites--market--npm-registry/template.yaml.sig
-package_manifest_sha256: e59f73643c22b2b64c142755d84a588f309fec03f1d715d7e9ab0166c030d5ca
+tags:
+- npm
+- Registry
+- API
+- 依赖
+- 公开数据
+updated_at: '2026-12-08'
+creator_signature_file: templates/sites--market--npm-registry/versions/1.0.1/creator.sig
+creator_identity_file: templates/sites--market--npm-registry/versions/1.0.1/creator.identity
+package_manifest_file: templates/sites--market--npm-registry/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/sites--market--npm-registry/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--npm-registry/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 82b0ba7acc8ae0ddc65a50fde4a0f47604cc2409e4498634a80eda95ffcdb2f3
+template_file: templates/sites--market--npm-registry/versions/1.0.1/template.yaml
+signature_file: templates/sites--market--npm-registry/versions/1.0.1/template.yaml.sig

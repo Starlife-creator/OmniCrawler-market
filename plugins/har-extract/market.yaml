@@ -1,0 +1,33 @@
+id: har-extract
+name: har-extract
+version: 1.0.1
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: debugging
+summary: 从 HAR 中提取数据型请求（XHR/Fetch、剔预检与静态资源、标注缺失响应体）
+description_file: plugins/har-extract/versions/1.0.1/listing.md
+signature_algorithm: ed25519
+compatible_core: '>=0.7.0'
+license: MIT
+tags:
+- processor
+- parser
+updated_at: '2026-12-08'
+creator_signature_file: plugins/har-extract/versions/1.0.1/creator.sig
+creator_identity_file: plugins/har-extract/versions/1.0.1/creator.identity
+package_manifest_file: plugins/har-extract/versions/1.0.1/package.manifest.json
+creator_package_signature_file: plugins/har-extract/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/har-extract/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 8d8ff7ab0c5c8d355ea6a7fba63277a145f1b0f27aa1a104a24b3d8c045b1ebd
+plugin_file: plugins/har-extract/versions/1.0.1/plugin.py
+signature_file: plugins/har-extract/versions/1.0.1/plugin.py.sig
+permissions: []
+plugin_types:
+- processor
+- parser
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
