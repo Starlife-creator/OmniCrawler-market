@@ -1,0 +1,19 @@
+id: text-dedupe
+name: 文本近似去重
+license: MIT
+category: processor
+summary: 按 SimHash 指纹找出近似重复记录（转载/镜像/带水印），保留首条并把重复去向写清。
+compatible_core: '>=1.2.7'
+tags:
+- processor
+- dedupe
+- simhash
+- similarity
+- news
+publisher: starlife
+version: 1.0.2
+execution_mode: subprocess
+plugin_types:
+- processor
+permissions: []
+dependencies: []
