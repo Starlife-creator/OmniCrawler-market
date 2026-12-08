@@ -4,14 +4,13 @@
 
 JSON Lines（`.jsonl`）是数据管道的通用交换格式：每行一条独立 JSON，
 可以直接 `cat` 看、按行流式处理、被 `jq`/DuckDB/Spark 直接读，
-也不需要把整个结果集塞进内存。相比「一个巨大 JSON 数组」，它在
-大结果集上不会 OOM。
+正式导出器按分页读取、按块写入，不会为拼一个大数组而把所有结果同时驻留内存。
 
 ## 契约约束
 
 * 运行于**隔离沙箱子进程**，**不能 import omnicrawler**；无第三方依赖。
-* 纯函数、无 IO：输入是条目列表，输出是字符串。
-  （写文件由宿主负责 —— 插件不碰文件系统，`permissions` 为空。）
+* `exporter.export` 需要 `records:read` 和 `artifacts:write`；通过宿主代理读取本次运行记录、
+  提交工件，插件不直接读写文件。离线文本预览 `exporter.jsonl` 才是列表进、字符串出的纯函数。
 """
 
 PLUGIN_METADATA = {
