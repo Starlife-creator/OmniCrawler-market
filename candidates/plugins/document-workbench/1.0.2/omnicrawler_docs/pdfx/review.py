@@ -116,5 +116,3 @@ def apply_review(config: ProjectConfig, db: Database, file_path: str | Path) -> 
             )
         summary["accepted"] += 1
     return summary
-
-

@@ -122,4 +122,3 @@ def extract_json_object(text: str) -> dict[str, Any]:
         if not isinstance(value, dict):
             raise ValueError("模型返回的 JSON 顶层必须是对象")
         return value
-

@@ -187,5 +187,3 @@ def validate_record(
     threshold = float(config.validation.get("auto_accept_confidence", 0.90))
     review_status = "auto_accepted" if status == "valid" and record_confidence >= threshold else "needs_review"
     return ValidationResult(status, messages, review_status)
-
-

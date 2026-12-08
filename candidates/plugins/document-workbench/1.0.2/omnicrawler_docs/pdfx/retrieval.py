@@ -111,4 +111,3 @@ def select_candidates(config: ProjectConfig, db: Database, doc_id: str) -> list[
             ocr_structure=safe_json_loads(row["ocr_structure_json"], default={}),
         ))
     return result
-
