@@ -37,3 +37,4 @@
 使用 transformer 处理已提取的记录。options 支持 field、drop_tracking、sort_query 和 keep_fragment。
 
 默认保留业务键（如 ref_id）及输入字段，只写 _url_key；URL 含身份信息时输入字段也保持脱敏。replace_source=true 才将普通输入字段替换为规范串。仅明确的营销键或 utm_ 参数族会移除，保留 IPv6 authority 的方括号。
+缺少默认 url 字段时，宿主单记录 transformer 可用该记录的 source_url 只生成 _url_key，不新造空 url 字段；显式字段缺失则原样保留。

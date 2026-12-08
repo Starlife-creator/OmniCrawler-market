@@ -107,3 +107,18 @@ def test_academic_processor_uses_request_metadata_never_response_body(tmp_path, 
     payload["result"]["request"] = {"meta": {}}
     with pytest.raises(ValueError, match="doi"):
         mod.handle("processor.process", payload)
+
+
+def test_host_envelope_source_url_fallback_does_not_create_an_empty_field(monkeypatch):
+    adapter = pytest.importorskip("omnicrawler.plugins.plugin_subprocess_adapter")
+    from omnicrawler.core.models import ExtractedRecord
+    mod = candidate("url-canonicalizer", monkeypatch)
+    record = ExtractedRecord("https://example.invalid/p?ref_id=A&utm_source=X", "item", {"title": "Only title"})
+    class Transport:
+        # Test fixture for data shape, not acceptance of the real worker.
+        def call(self, op, payload):
+            return mod.handle(op, payload)
+    assert adapter.SubprocessTransformerAdapter(Transport()).transform(record) == {
+        "title": "Only title", "_url_key": "https://example.invalid/p?ref_id=A"}
+    assert adapter.SubprocessTransformerAdapter(Transport(), options={"field": "link"}).transform(record) == {
+        "title": "Only title"}

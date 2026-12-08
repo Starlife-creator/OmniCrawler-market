@@ -94,7 +94,19 @@ def canonicalize(url, *, drop_tracking=True, sort_query=True, keep_fragment=Fals
 def handle(operation, payload):
     if operation == "transformer.transform":
         options = payload.get("options") or {}
-        item = payload["record"]["data"]
+        record = payload["record"]
+        item = record["data"]
+        field = str(options.get("field") or "url")
+        # The source URL belongs to the host record envelope; do not invent an
+        # empty url column or overwrite a custom field when the item lacks one.
+        if not item.get(field):
+            source = record.get("source_url") if field == "url" else None
+            if not source:
+                return {"data": dict(item)}
+            computed = canonicalize(source, drop_tracking=options.get("drop_tracking", True),
+                                    sort_query=options.get("sort_query", True),
+                                    keep_fragment=options.get("keep_fragment", False))
+            return {"data": {**item, "_url_key": computed["key"]}}
         report = handle("process", {**options, "records": [item]})
         return {"data": report["records"][0]}
 
