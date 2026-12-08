@@ -63,6 +63,23 @@ def _sdk_call(operation: str, payload: dict) -> dict | None:
         return None
 
 
+def _sdk_active() -> bool:
+    try:
+        import omnicrawler_sdk
+    except ImportError:
+        return False
+    return callable(getattr(omnicrawler_sdk, "call", None))
+
+
+def _managed_scratch(name: str) -> Path:
+    # Never choose the plugin installation path or the user's workspace as
+    # writable storage. The host grants a private scope and owns its cleanup.
+    opened = _sdk_call("temp.open", {"name": name})
+    if not opened or not isinstance(opened.get("path"), str) or not Path(opened["path"]).is_absolute():
+        raise _SdkUnavailable("宿主临时目录不可用；请检查本任务是否已授权 temp:write")
+    return Path(opened["path"]).parent
+
+
 class _SdkUnavailable(Exception):
     """宿主 SDK 不可用（独立运行/未授予能力）：调用方按降级处理，不直连网络。"""
 
@@ -196,7 +213,7 @@ PLUGIN_METADATA = {
     "api_version": 1,
     "description": "从 Web of Science 导出文件批量下载论文 PDF，全优化版",
     "plugin_types": ["source", "processor", "hook"],
-    "permissions": ["network:scoped", "records:read", "state:read", "state:write", "secrets:read", "files:read", "artifacts:write"],
+    "permissions": ["network:scoped", "records:read", "state:read", "state:write", "secrets:read", "files:read", "artifacts:write", "temp:write"],
     "domains": [
         "api.crossref.org", "api.unpaywall.org", "api.openalex.org",
         "www.sciencedirect.com", "link.springer.com", "pubs.acs.org",
@@ -721,6 +738,9 @@ def _set_state_dir(workspace) -> None:
     同时清理历史版本可能遗留的 Cookie 明文文件（安全回归修复的善后）。
     """
     global _STATE_DIR
+    if _sdk_active():
+        _STATE_DIR = None  # managed state stays in the signed host broker
+        return
     try:
         _STATE_DIR = Path(workspace) / ".apd_state"
         if _STATE_DIR.is_dir():
@@ -880,14 +900,14 @@ def _normalize_tsv_headers(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     """WoS 两字母字段码头 → 规范列名（未知列名原样保留）。"""
     return [{_WOS_HEADER_MAP.get(k, k): v for k, v in row.items()} for row in rows]
 
-def _iter_excel_rows(path: Path):
+def _iter_excel_rows(path: Path, raw: bytes | None = None):
     """惰性产出工作簿表行（首行头 + 数据行），避免整簿读入内存。
 
     xlsx 走 openpyxl；旧版 .xls 走 xlrd（可选，缺库时静默降级）。
     """
     try:
         import openpyxl
-        wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        wb = openpyxl.load_workbook(io.BytesIO(raw) if raw is not None else path, read_only=True, data_only=True)
         try:
             ws = wb.active
             for row in ws.iter_rows(values_only=True):
@@ -902,33 +922,33 @@ def _iter_excel_rows(path: Path):
     if not _HAS_XLRD:
         return
     try:
-        wb = xlrd.open_workbook(str(path))
+        wb = xlrd.open_workbook(file_contents=raw) if raw is not None else xlrd.open_workbook(str(path))
         sh = wb.sheet_by_index(0)
         for r in range(min(sh.nrows, 50000)):  # 防御性上限
             yield tuple(sh.row_values(r))
     except Exception:
         return
 
-def _excel_records(path: Path) -> list[dict[str, str]]:
-    rows = list(_iter_excel_rows(path))
+def _excel_records(path: Path, raw: bytes | None = None) -> list[dict[str, str]]:
+    rows = list(_iter_excel_rows(path, raw))
     if not rows:
         return []
     headers = [str(h).strip() if h else f"col_{i}" for i, h in enumerate(rows[0])]
     return [{headers[i]: str(c).strip() if c else "" for i, c in enumerate(row)}
             for row in rows[1:] if any(c for c in row)]
 
-def _parse_input_file(file_path: str) -> list[dict[str, str]]:
+def _parse_input_file(file_path: str, raw: bytes | None = None) -> list[dict[str, str]]:
     path = Path(file_path)
-    if not path.exists(): return []
+    if raw is None and not path.exists(): return []
     suffix = path.suffix.lower()
 
     if suffix in (".xlsx", ".xls"):
         try:
-            return _excel_records(path)
+            return _excel_records(path, raw)
         except Exception:
             return []
 
-    raw = path.read_bytes()
+    raw = path.read_bytes() if raw is None else raw
     text = _decode_bytes(raw)
     if text is None:
         return []
@@ -1387,7 +1407,17 @@ def _seed(payload: dict) -> dict:
     eligible_count = 0
     candidate_seen: set[str] = set()
     no_doi_rows = 0  # U3：无 DOI 的行显式计数，进 meta + warning（保证对账闭环）
-    for chunk in _parse_input_file_chunked(str(safe_input)):
+    if _sdk_active():
+        response = _sdk_call("files.read", {"path": str(safe_input)})
+        if not response or not isinstance(response.get("content_b64"), str):
+            raise _SdkUnavailable("宿主拒绝读取该输入；请检查文件是否位于获准工作区和后缀范围")
+        if len(response["content_b64"]) > 11_184_812:  # 8 MiB after base64
+            raise ValueError("书目输入超过 8 MiB，请拆分为较小文件")
+        blob = _base64.b64decode(response["content_b64"], validate=True)
+        chunks = (_parse_input_file(str(safe_input), blob),)
+    else:
+        chunks = _parse_input_file_chunked(str(safe_input))
+    for chunk in chunks:
         for row in chunk:
             seen_rows += 1
             doi = _extract_doi(row)
@@ -1791,7 +1821,8 @@ def _save_pdf(paper: dict, content: bytes | str, workspace: Path, source: str) -
     verified = True
     if ext_doi and req_doi and ext_doi != req_doi:
         _log("pdf_doi_mismatch", doi=req_doi, extracted=ext_doi, path=str(out_path))
-        verified = False
+        out_path.unlink(missing_ok=True)
+        return None
     if req_doi and not ext_doi:
         verified = False
         _log("pdf_doi_unverified", doi=req_doi, path=str(out_path))
@@ -1865,7 +1896,8 @@ def _process(payload: dict) -> dict:
     _reload_plugin_config()  # 外部配置热重载（mtime 变化才生效）
     paper = payload.get("paper", {})
     config = payload.get("config", {})
-    workspace = Path(payload.get("workspace", ".")).resolve()
+    workspace = (_managed_scratch("academic-paper-work") if _sdk_active()
+                 else Path(payload.get("workspace", ".")).resolve())
     progress = payload.get("progress", {"done": 0, "total": 1})
 
     doi = paper.get("doi", "")

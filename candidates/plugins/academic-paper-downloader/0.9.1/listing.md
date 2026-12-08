@@ -20,10 +20,13 @@ allow_weak_pdf_validation: true（默认）允许在无解析器时保留仅格�
 
 ## 权限与数据去向
 
-声明权限：network:scoped, records:read, state:read, state:write, secrets:read, files:read, artifacts:write。网络目标限于声明的出版商与学术 API 域名；产物由宿主管控（大小上限、命名、审计）。Cookie 属会话凭证，插件不写入任何文件。
+声明权限：network:scoped, records:read, state:read, state:write, secrets:read, files:read, artifacts:write, temp:write。网络目标限于声明的出版商与学术 API 域名；产物由宿主管控（大小上限、命名、审计）。Cookie 属会话凭证，插件不写入任何文件。
 
 ## 兼容与许可
 
 最低核心版本：0.11.2；执行模式：subprocess；许可：MIT。
 
 默认处理器从 result.request.meta.paper 接收上游 DOI、从 options 接收处理设置；缺 DOI 明确失败，不从远端响应或页面读取执行配置。旧版直接调用的 paper/config 形式继续兼容。
+
+
+宿主严格运行时，输入由已授权的 `files.read` 读取，PDF 临时校验和本次会话锁仅写入宿主分配的私有临时目录；不会写入已签名的安装目录。新签名版本需要单独确认 `temp:write`。不同隔离会话之间不承诺同一个文件锁；以宿主工件和任务运行状态为准。读取权限、传输上限或临时目录条件不满足时明确失败，不会退回访问任意目录。

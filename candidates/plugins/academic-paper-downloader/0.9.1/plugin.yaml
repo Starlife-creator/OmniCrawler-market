@@ -29,6 +29,7 @@ permissions:
 - secrets:read
 - files:read
 - artifacts:write
+- temp:write
 dependencies:
 - name: yaml
   version: '>=5.4,<7.0'
