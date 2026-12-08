@@ -1,0 +1,87 @@
+template_version: 1
+template:
+  id: sites/market/openalex-works
+  name: OpenAlex 学术目录
+  version: 1.1.1
+  category: sites/academic
+  description: 使用 OpenAlex 官方 API 检索论文目录，运行前配置 OpenAlex API Key
+  tags:
+  - OpenAlex
+  - 学术
+  - CC0
+  - API
+  capabilities:
+  - rest
+  - json
+  - api-key
+  - public-data
+  domains:
+  - api.openalex.org
+  json_keys:
+  - meta
+  - results
+  - group_by
+  placeholders:
+    query:
+      label: 检索词
+      required: true
+  source_urls:
+  - https://developers.openalex.org/
+  - https://developers.openalex.org/api-reference/introduction
+  - https://developers.openalex.org/api-reference/authentication
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 0.7.0
+  verified_at: '2026-07-18'
+  license: OpenAlex data CC0; API subject to current service terms and usage budget
+  limitations: 本模板使用命名凭据 openalex_api_key。未配置时，宿主在发送请求前提示。访问额度和分页条件以 OpenAlex 当前文档为准。
+project:
+  name: openalex_works
+  workspace: work/openalex_works
+source:
+  kind: rest
+  seeds:
+  - https://api.openalex.org/works
+  params:
+    search: '{{query}}'
+    per_page: 100
+    api_key: secret://openalex_api_key
+crawl:
+  max_pages: 100
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 1.0
+  headers:
+    Accept: application/json
+extract:
+  mode: json
+  fields:
+    id:
+      type: jsonpath
+      required: true
+      path: id
+    doi:
+      type: jsonpath
+      path: doi
+    title:
+      type: jsonpath
+      required: true
+      path: title
+    publication_year:
+      type: jsonpath
+      data_type: integer
+      path: publication_year
+    cited_by_count:
+      type: jsonpath
+      data_type: integer
+      path: cited_by_count
+    open_access:
+      type: jsonpath
+      path: open_access.oa_status
+  item_path: $.results[*]
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true
+  parquet: false

@@ -1,25 +1,25 @@
 id: cms/market/mediawiki-category
 name: MediaWiki 分类成员
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/mediawiki
 summary: 通过 MediaWiki Action API 采集分类成员列表，续令牌由站点插件增强处理
-description_file: templates/cms--market--mediawiki-category/listing.md
+description_file: templates/cms--market--mediawiki-category/versions/1.0.1/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.11.1'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据 MediaWiki 官方文档
 tags:
 - MediaWiki
 - Wiki
 - 分类
 - API
-updated_at: '2026-09-24'
-creator_signature_file: templates/cms--market--mediawiki-category/creator.sig
-creator_identity_file: templates/cms--market--mediawiki-category/creator.identity
-package_manifest_file: templates/cms--market--mediawiki-category/package.manifest.json
-creator_package_signature_file: templates/cms--market--mediawiki-category/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--mediawiki-category/package.manifest.maintainer.sig
-package_manifest_sha256: 98de8ac0a2b0abf3b71ceaa7b1526360cddf24006d6a1219caa8a22ae74d4cb2
-template_file: templates/cms--market--mediawiki-category/template.yaml
-signature_file: templates/cms--market--mediawiki-category/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/cms--market--mediawiki-category/versions/1.0.1/creator.sig
+creator_identity_file: templates/cms--market--mediawiki-category/versions/1.0.1/creator.identity
+package_manifest_file: templates/cms--market--mediawiki-category/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/cms--market--mediawiki-category/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--mediawiki-category/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 38a50e009f984a8c61f22cac65ffe1baa408131fa46a8e660d5e5e6dde5f7fe1
+template_file: templates/cms--market--mediawiki-category/versions/1.0.1/template.yaml
+signature_file: templates/cms--market--mediawiki-category/versions/1.0.1/template.yaml.sig

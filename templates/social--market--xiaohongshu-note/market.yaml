@@ -1,11 +1,11 @@
 id: social/market/xiaohongshu-note
 name: 小红书笔记采集
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: social/xiaohongshu
 summary: 采集小红书搜索页、话题标签页或用户主页的笔记列表，自动提取标题、作者、点赞/收藏等互动数据
-description_file: templates/social--market--xiaohongshu-note/listing.md
+description_file: templates/social--market--xiaohongshu-note/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; 仅公开内容; 须符合小红书服务条款
@@ -17,12 +17,12 @@ tags:
 - 社交媒体
 - 小红书
 - 种草
-updated_at: '2026-09-24'
-creator_signature_file: templates/social--market--xiaohongshu-note/creator.sig
-creator_identity_file: templates/social--market--xiaohongshu-note/creator.identity
-package_manifest_file: templates/social--market--xiaohongshu-note/package.manifest.json
-creator_package_signature_file: templates/social--market--xiaohongshu-note/package.manifest.creator.sig
-maintainer_package_signature_file: templates/social--market--xiaohongshu-note/package.manifest.maintainer.sig
-package_manifest_sha256: 054cb177cd7419b8efc6ba570b50b69b33fbd9a3380dfd4f313493860eac2b7f
-template_file: templates/social--market--xiaohongshu-note/template.yaml
-signature_file: templates/social--market--xiaohongshu-note/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/social--market--xiaohongshu-note/versions/1.0.1/creator.sig
+creator_identity_file: templates/social--market--xiaohongshu-note/versions/1.0.1/creator.identity
+package_manifest_file: templates/social--market--xiaohongshu-note/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/social--market--xiaohongshu-note/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/social--market--xiaohongshu-note/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 1f8149391c88a2a59d65023cd890bb7d36a44650889f3457737b3b6567381d4b
+template_file: templates/social--market--xiaohongshu-note/versions/1.0.1/template.yaml
+signature_file: templates/social--market--xiaohongshu-note/versions/1.0.1/template.yaml.sig

@@ -1,11 +1,11 @@
 id: social/market/zhihu-topic
 name: 知乎话题与问答采集
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: social/zhihu
 summary: 采集知乎话题页面或搜索结果的问题列表，自动提取标题、摘要、回答数、关注数
-description_file: templates/social--market--zhihu-topic/listing.md
+description_file: templates/social--market--zhihu-topic/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; 仅公开内容; 须符合知乎服务条款
@@ -16,12 +16,12 @@ tags:
 - 社交媒体
 - 知乎
 - 问答
-updated_at: '2026-09-24'
-creator_signature_file: templates/social--market--zhihu-topic/creator.sig
-creator_identity_file: templates/social--market--zhihu-topic/creator.identity
-package_manifest_file: templates/social--market--zhihu-topic/package.manifest.json
-creator_package_signature_file: templates/social--market--zhihu-topic/package.manifest.creator.sig
-maintainer_package_signature_file: templates/social--market--zhihu-topic/package.manifest.maintainer.sig
-package_manifest_sha256: 791512e7cd94497e07498c60ed318723f2896dc956fe56219d793ed76dfe2827
-template_file: templates/social--market--zhihu-topic/template.yaml
-signature_file: templates/social--market--zhihu-topic/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/social--market--zhihu-topic/versions/1.0.1/creator.sig
+creator_identity_file: templates/social--market--zhihu-topic/versions/1.0.1/creator.identity
+package_manifest_file: templates/social--market--zhihu-topic/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/social--market--zhihu-topic/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/social--market--zhihu-topic/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: e5354b53b22c8568064eb28f211d06c8ff83cd61687394ddecd8b5eed7c68be8
+template_file: templates/social--market--zhihu-topic/versions/1.0.1/template.yaml
+signature_file: templates/social--market--zhihu-topic/versions/1.0.1/template.yaml.sig

@@ -1,11 +1,11 @@
 id: social/market/twitter-profile
 name: Twitter/X 用户主页采集
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: social/twitter
 summary: 采集指定 Twitter/X 用户主页的推文时间线，自动提取推文及互动数据
-description_file: templates/social--market--twitter-profile/listing.md
+description_file: templates/social--market--twitter-profile/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; 仅公开内容; 须符合 X/Twitter 服务条款
@@ -16,12 +16,12 @@ tags:
 - 社交媒体
 - 推特
 - 用户
-updated_at: '2026-09-24'
-creator_signature_file: templates/social--market--twitter-profile/creator.sig
-creator_identity_file: templates/social--market--twitter-profile/creator.identity
-package_manifest_file: templates/social--market--twitter-profile/package.manifest.json
-creator_package_signature_file: templates/social--market--twitter-profile/package.manifest.creator.sig
-maintainer_package_signature_file: templates/social--market--twitter-profile/package.manifest.maintainer.sig
-package_manifest_sha256: 321b2ce913f47faac6341f11b2a70a41e57989a180a975365f2a2817c9bc295c
-template_file: templates/social--market--twitter-profile/template.yaml
-signature_file: templates/social--market--twitter-profile/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/social--market--twitter-profile/versions/1.0.1/creator.sig
+creator_identity_file: templates/social--market--twitter-profile/versions/1.0.1/creator.identity
+package_manifest_file: templates/social--market--twitter-profile/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/social--market--twitter-profile/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/social--market--twitter-profile/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: be4744fde5de00bf5dbeba9293917e6d262ce99f26970cd13f9e9e0912158e43
+template_file: templates/social--market--twitter-profile/versions/1.0.1/template.yaml
+signature_file: templates/social--market--twitter-profile/versions/1.0.1/template.yaml.sig

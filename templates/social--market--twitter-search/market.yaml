@@ -1,11 +1,11 @@
 id: social/market/twitter-search
 name: Twitter/X 搜索采集
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: social/twitter
 summary: 采集 Twitter/X 搜索结果页或话题时间线，自动提取推文内容、作者、互动数据
-description_file: templates/social--market--twitter-search/listing.md
+description_file: templates/social--market--twitter-search/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; 仅公开内容; 须符合 X/Twitter 服务条款
@@ -15,12 +15,12 @@ tags:
 - search
 - 社交媒体
 - 推特
-updated_at: '2026-09-24'
-creator_signature_file: templates/social--market--twitter-search/creator.sig
-creator_identity_file: templates/social--market--twitter-search/creator.identity
-package_manifest_file: templates/social--market--twitter-search/package.manifest.json
-creator_package_signature_file: templates/social--market--twitter-search/package.manifest.creator.sig
-maintainer_package_signature_file: templates/social--market--twitter-search/package.manifest.maintainer.sig
-package_manifest_sha256: f8d04a7b26640c8074cfa20e2038ba70cfe4a8289cf53c2837263b446989ed8f
-template_file: templates/social--market--twitter-search/template.yaml
-signature_file: templates/social--market--twitter-search/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/social--market--twitter-search/versions/1.0.1/creator.sig
+creator_identity_file: templates/social--market--twitter-search/versions/1.0.1/creator.identity
+package_manifest_file: templates/social--market--twitter-search/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/social--market--twitter-search/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/social--market--twitter-search/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: 17cf84b496bd49e58cb27d0cc134b86e141ceb363a6d7687d59804fc1affe853
+template_file: templates/social--market--twitter-search/versions/1.0.1/template.yaml
+signature_file: templates/social--market--twitter-search/versions/1.0.1/template.yaml.sig

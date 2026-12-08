@@ -1,11 +1,11 @@
 id: sites/market/openalex-works
 name: OpenAlex 学术目录
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/academic
-summary: 使用 OpenAlex 官方 API 检索论文目录；API Key 可按需换取，但默认匿名请求也可使用，限制为每分钟 100 次请求
-description_file: templates/sites--market--openalex-works/versions/1.1.0/listing.md
+summary: 使用 OpenAlex 官方 API 检索论文目录，运行前配置 OpenAlex API Key
+description_file: templates/sites--market--openalex-works/versions/1.1.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: OpenAlex data CC0; API subject to current service terms and usage budget
@@ -14,12 +14,12 @@ tags:
 - 学术
 - CC0
 - API
-updated_at: '2026-12-07'
-creator_signature_file: templates/sites--market--openalex-works/versions/1.1.0/creator.sig
-creator_identity_file: templates/sites--market--openalex-works/versions/1.1.0/creator.identity
-package_manifest_file: templates/sites--market--openalex-works/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/sites--market--openalex-works/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/sites--market--openalex-works/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: 0502c31ec1b1383cf354010a1ca1dc15bd271c212cffb242b947ac51b4decc1b
-template_file: templates/sites--market--openalex-works/versions/1.1.0/template.yaml
-signature_file: templates/sites--market--openalex-works/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/sites--market--openalex-works/versions/1.1.1/creator.sig
+creator_identity_file: templates/sites--market--openalex-works/versions/1.1.1/creator.identity
+package_manifest_file: templates/sites--market--openalex-works/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/sites--market--openalex-works/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--openalex-works/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 05c9cba9796a8f006b478d611f195f1e409f5e8604b40d0fd3a07b73371eea1b
+template_file: templates/sites--market--openalex-works/versions/1.1.1/template.yaml
+signature_file: templates/sites--market--openalex-works/versions/1.1.1/template.yaml.sig

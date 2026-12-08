@@ -1,11 +1,11 @@
 id: social/market/weibo-search
 name: 微博搜索采集
-version: 1.0.0
+version: 1.0.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: social/weibo
 summary: 采集微博搜索页或话题页的帖子列表，自动提取内容、作者、转发/评论/点赞数据
-description_file: templates/social--market--weibo-search/listing.md
+description_file: templates/social--market--weibo-search/versions/1.0.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.11.1'
 license: OmniCrawler-MIT; 仅公开内容; 须符合微博服务条款
@@ -16,12 +16,12 @@ tags:
 - 社交媒体
 - 微博
 - 热搜
-updated_at: '2026-09-24'
-creator_signature_file: templates/social--market--weibo-search/creator.sig
-creator_identity_file: templates/social--market--weibo-search/creator.identity
-package_manifest_file: templates/social--market--weibo-search/package.manifest.json
-creator_package_signature_file: templates/social--market--weibo-search/package.manifest.creator.sig
-maintainer_package_signature_file: templates/social--market--weibo-search/package.manifest.maintainer.sig
-package_manifest_sha256: c46692bfd860b1f1ce6399dd3a47881c0d774e13347eab710f025dd0fbaba07e
-template_file: templates/social--market--weibo-search/template.yaml
-signature_file: templates/social--market--weibo-search/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/social--market--weibo-search/versions/1.0.1/creator.sig
+creator_identity_file: templates/social--market--weibo-search/versions/1.0.1/creator.identity
+package_manifest_file: templates/social--market--weibo-search/versions/1.0.1/package.manifest.json
+creator_package_signature_file: templates/social--market--weibo-search/versions/1.0.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/social--market--weibo-search/versions/1.0.1/package.manifest.maintainer.sig
+package_manifest_sha256: e9723b66dde4fe1b90d8517fa755fbfe6a095028ab2e69b8dec941b9c372a605
+template_file: templates/social--market--weibo-search/versions/1.0.1/template.yaml
+signature_file: templates/social--market--weibo-search/versions/1.0.1/template.yaml.sig
