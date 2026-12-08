@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T13:58:29+00:00",
-  "sequence": 1791080383,
+  "generated_at": "2026-12-08T15:39:35+00:00",
+  "sequence": 1791080387,
   "publisher": "starlife",
   "trust_model": "dual-rail-ed25519",
   "official_publishers": [
@@ -12,7 +12,7 @@
     {
       "id": "academic-paper-downloader",
       "name": "academic-paper-downloader",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "publisher": "starlife",
       "category": "utility",
       "plugin_types": [
@@ -20,10 +20,10 @@
         "processor",
         "hook"
       ],
-      "summary": "从 Web of Science 导出文件批量下载论文 PDF，全优化版",
-      "description_file": "plugins/academic-paper-downloader/versions/0.9.1/listing.md",
-      "plugin_file": "plugins/academic-paper-downloader/versions/0.9.1/plugin.py",
-      "signature_file": "plugins/academic-paper-downloader/versions/0.9.1/plugin.py.sig",
+      "summary": "多来源解析 DOI（WoS/RIS/BibTeX/CSV/Excel/JSON）→ Crossref/Unpaywall/OpenAlex 探测 → OA 直连下载",
+      "description_file": "plugins/academic-paper-downloader/versions/0.9.2/listing.md",
+      "plugin_file": "plugins/academic-paper-downloader/versions/0.9.2/plugin.py",
+      "signature_file": "plugins/academic-paper-downloader/versions/0.9.2/plugin.py.sig",
       "signature_algorithm": "ed25519",
       "permissions": [
         "network:scoped",
@@ -35,7 +35,7 @@
         "artifacts:write",
         "temp:write"
       ],
-      "compatible_core": ">=0.11.2",
+      "compatible_core": ">=1.3.2",
       "license": "MIT",
       "tags": [
         "academic",
@@ -48,8 +48,8 @@
         "batch-download"
       ],
       "updated_at": "2026-12-08",
-      "creator_signature_file": "plugins/academic-paper-downloader/versions/0.9.1/creator.sig",
-      "creator_identity_file": "plugins/academic-paper-downloader/versions/0.9.1/creator.identity",
+      "creator_signature_file": "plugins/academic-paper-downloader/versions/0.9.2/creator.sig",
+      "creator_identity_file": "plugins/academic-paper-downloader/versions/0.9.2/creator.identity",
       "execution_mode": "subprocess",
       "domains": [
         "api.crossref.org",
@@ -75,7 +75,11 @@
         "*.csv",
         "*.json"
       ],
-      "required_capabilities": {},
+      "required_capabilities": {
+        "records.page": ">=1",
+        "privacy.redact": ">=1",
+        "artifact.stream.commit": ">=1"
+      },
       "state_schema_version": 1,
       "dependencies": [
         {
@@ -100,18 +104,18 @@
         },
         {
           "name": "pypdf",
-          "version": ">=3.0,<4.0",
+          "version": ">=6.18.0,<6.19",
           "license": "BSD-3-Clause"
         }
       ],
-      "package_manifest_file": "plugins/academic-paper-downloader/versions/0.9.1/package.manifest.json",
-      "creator_package_signature_file": "plugins/academic-paper-downloader/versions/0.9.1/package.manifest.creator.sig",
-      "maintainer_package_signature_file": "plugins/academic-paper-downloader/versions/0.9.1/package.manifest.maintainer.sig",
-      "package_manifest_sha256": "1c7422112651fa080045330f3d2fc6595a334df0d08bb4eb5883864e4838555f",
+      "package_manifest_file": "plugins/academic-paper-downloader/versions/0.9.2/package.manifest.json",
+      "creator_package_signature_file": "plugins/academic-paper-downloader/versions/0.9.2/package.manifest.creator.sig",
+      "maintainer_package_signature_file": "plugins/academic-paper-downloader/versions/0.9.2/package.manifest.maintainer.sig",
+      "package_manifest_sha256": "21204bfba0f8f55b6803ca357119cce7a6f798066456870b81830883ff3fe4a1",
       "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
       "versions": {
-        "0.9.1": {
-          "sha256": "5a12018eae7271d74f62e1d4b96951fa8e15c2bef57ddb0dfba9d6b89b98db0f"
+        "0.9.2": {
+          "sha256": "051c4feae6159c88f1875f5e6c798c09661d249e864dfa139289a3857d4d59a8"
         }
       }
     },
@@ -1217,7 +1221,7 @@
     {
       "id": "signal-sieve",
       "name": "signal-sieve",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "publisher": "starlife",
       "category": "utility",
       "plugin_types": [
@@ -1225,12 +1229,12 @@
         "transformer"
       ],
       "summary": "融合文本密度、语义标签与 JSON-LD 提取正文、元数据和可解释诊断",
-      "description_file": "plugins/signal-sieve/versions/0.4.1/listing.md",
-      "plugin_file": "plugins/signal-sieve/versions/0.4.1/plugin.py",
-      "signature_file": "plugins/signal-sieve/versions/0.4.1/plugin.py.sig",
+      "description_file": "plugins/signal-sieve/versions/0.4.2/listing.md",
+      "plugin_file": "plugins/signal-sieve/versions/0.4.2/plugin.py",
+      "signature_file": "plugins/signal-sieve/versions/0.4.2/plugin.py.sig",
       "signature_algorithm": "ed25519",
       "permissions": [],
-      "compatible_core": ">=0.11.2",
+      "compatible_core": ">=1.3.2",
       "license": "MIT",
       "tags": [
         "html",
@@ -1238,23 +1242,23 @@
         "metadata",
         "explainable"
       ],
-      "updated_at": "2026-11-04",
-      "creator_signature_file": "plugins/signal-sieve/versions/0.4.1/creator.sig",
-      "creator_identity_file": "plugins/signal-sieve/versions/0.4.1/creator.identity",
+      "updated_at": "2026-12-08",
+      "creator_signature_file": "plugins/signal-sieve/versions/0.4.2/creator.sig",
+      "creator_identity_file": "plugins/signal-sieve/versions/0.4.2/creator.identity",
       "execution_mode": "subprocess",
       "domains": [],
       "input_files": [],
       "required_capabilities": {},
       "state_schema_version": 1,
       "dependencies": [],
-      "package_manifest_file": "plugins/signal-sieve/versions/0.4.1/package.manifest.json",
-      "creator_package_signature_file": "plugins/signal-sieve/versions/0.4.1/package.manifest.creator.sig",
-      "maintainer_package_signature_file": "plugins/signal-sieve/versions/0.4.1/package.manifest.maintainer.sig",
-      "package_manifest_sha256": "e525d3c1a9586f0fca260986431a8a9cd9e49fc672320cfcea8e977a708e3625",
+      "package_manifest_file": "plugins/signal-sieve/versions/0.4.2/package.manifest.json",
+      "creator_package_signature_file": "plugins/signal-sieve/versions/0.4.2/package.manifest.creator.sig",
+      "maintainer_package_signature_file": "plugins/signal-sieve/versions/0.4.2/package.manifest.maintainer.sig",
+      "package_manifest_sha256": "c862c7c949f134155fd53e73741245ecc505dd2dfcf0028844bed48f2daacca4",
       "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
       "versions": {
-        "0.4.1": {
-          "sha256": "6b748513f09e31138bc98e76ec99481ed3251aa5d43fb1e4d09485c8d7dc2e34"
+        "0.4.2": {
+          "sha256": "7c6788a716e781e58ce0adcb901d34bec6c8f2e4d21c6425e7c73d496b2a7b77"
         }
       }
     },
@@ -1821,15 +1825,15 @@
     {
       "id": "cms/market/discuz-forum",
       "name": "Discuz 公开论坛",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "publisher": "starlife",
       "category": "cms/discuz",
-      "summary": "采集 Discuz 公开版块与帖子页面，不含登录验证与反爬机制绕过",
-      "description_file": "templates/cms--market--discuz-forum/listing.md",
-      "template_file": "templates/cms--market--discuz-forum/template.yaml",
-      "signature_file": "templates/cms--market--discuz-forum/template.yaml.sig",
+      "summary": "逐条读取 Discuz 标准公开版块页中的主题列表；不是进入所有详情页的通用抓取。",
+      "description_file": "templates/cms--market--discuz-forum/versions/2.0.0/listing.md",
+      "template_file": "templates/cms--market--discuz-forum/versions/2.0.0/template.yaml",
+      "signature_file": "templates/cms--market--discuz-forum/versions/2.0.0/template.yaml.sig",
       "signature_algorithm": "ed25519",
-      "compatible_core": ">=0.11.1",
+      "compatible_core": ">=1.3.1",
       "license": "OmniCrawler-MIT; 仅采集公开页面; 内容权利归站点与作者",
       "tags": [
         "Discuz",
@@ -1837,13 +1841,13 @@
         "主题",
         "帖子"
       ],
-      "updated_at": "2026-09-24",
-      "creator_signature_file": "templates/cms--market--discuz-forum/creator.sig",
-      "creator_identity_file": "templates/cms--market--discuz-forum/creator.identity",
-      "package_manifest_file": "templates/cms--market--discuz-forum/package.manifest.json",
-      "creator_package_signature_file": "templates/cms--market--discuz-forum/package.manifest.creator.sig",
-      "maintainer_package_signature_file": "templates/cms--market--discuz-forum/package.manifest.maintainer.sig",
-      "package_manifest_sha256": "05489f4b97705545baa72fc273f78fddfdf115961cd399c33707e0a7865ada4d",
+      "updated_at": "2026-12-08",
+      "creator_signature_file": "templates/cms--market--discuz-forum/versions/2.0.0/creator.sig",
+      "creator_identity_file": "templates/cms--market--discuz-forum/versions/2.0.0/creator.identity",
+      "package_manifest_file": "templates/cms--market--discuz-forum/versions/2.0.0/package.manifest.json",
+      "creator_package_signature_file": "templates/cms--market--discuz-forum/versions/2.0.0/package.manifest.creator.sig",
+      "maintainer_package_signature_file": "templates/cms--market--discuz-forum/versions/2.0.0/package.manifest.maintainer.sig",
+      "package_manifest_sha256": "d2a59d7568558d36b696c8c5dc81f47b96b25b9bcf8e5c9c3247d23dccabed79",
       "creator_fingerprint": "4c3014804d85de2568f85e62a3048429"
     },
     {
@@ -1904,28 +1908,28 @@
     {
       "id": "cms/market/shopify-public",
       "name": "Shopify 公开商品与集合",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "publisher": "starlife",
       "category": "cms/shopify",
-      "summary": "采集仅公开的商品与集合页面；不使用或绕过商店后台接口",
-      "description_file": "templates/cms--market--shopify-public/listing.md",
-      "template_file": "templates/cms--market--shopify-public/template.yaml",
-      "signature_file": "templates/cms--market--shopify-public/template.yaml.sig",
+      "summary": "读取商店公开 products.json 返回的一批商品，一件商品一条记录。",
+      "description_file": "templates/cms--market--shopify-public/versions/2.0.0/listing.md",
+      "template_file": "templates/cms--market--shopify-public/versions/2.0.0/template.yaml",
+      "signature_file": "templates/cms--market--shopify-public/versions/2.0.0/template.yaml.sig",
       "signature_algorithm": "ed25519",
-      "compatible_core": ">=0.11.1",
+      "compatible_core": ">=1.3.1",
       "license": "OmniCrawler-MIT; 仅采集公开页面; 商品数据权利归各商店所有者",
       "tags": [
         "Shopify",
         "电商",
         "商品"
       ],
-      "updated_at": "2026-09-24",
-      "creator_signature_file": "templates/cms--market--shopify-public/creator.sig",
-      "creator_identity_file": "templates/cms--market--shopify-public/creator.identity",
-      "package_manifest_file": "templates/cms--market--shopify-public/package.manifest.json",
-      "creator_package_signature_file": "templates/cms--market--shopify-public/package.manifest.creator.sig",
-      "maintainer_package_signature_file": "templates/cms--market--shopify-public/package.manifest.maintainer.sig",
-      "package_manifest_sha256": "b67bf266cbef8a79f02120dda5543382a54b6052c03a1d19ffbfcd2daf4308e5",
+      "updated_at": "2026-12-08",
+      "creator_signature_file": "templates/cms--market--shopify-public/versions/2.0.0/creator.sig",
+      "creator_identity_file": "templates/cms--market--shopify-public/versions/2.0.0/creator.identity",
+      "package_manifest_file": "templates/cms--market--shopify-public/versions/2.0.0/package.manifest.json",
+      "creator_package_signature_file": "templates/cms--market--shopify-public/versions/2.0.0/package.manifest.creator.sig",
+      "maintainer_package_signature_file": "templates/cms--market--shopify-public/versions/2.0.0/package.manifest.maintainer.sig",
+      "package_manifest_sha256": "fe9d2d5f12cdfba6925fb870552408eac3ab5a830d9b1a54f3c12a7f9a8785ad",
       "creator_fingerprint": "4c3014804d85de2568f85e62a3048429"
     },
     {

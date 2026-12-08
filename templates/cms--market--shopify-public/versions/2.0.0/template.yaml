@@ -1,0 +1,61 @@
+template_version: 1
+template:
+  id: cms/market/shopify-public
+  name: Shopify 公开商品与集合
+  category: cms/shopify
+  description: 读取商店公开 products.json 返回的一批商品，一件商品一条记录。
+  version: 2.0.0
+  min_core_version: 1.3.1
+  compatible_core: ">=1.3.1"
+  tags:
+  - Shopify
+  - 电商
+  - 商品
+  capabilities:
+  - rest
+  - json
+  - public-data
+  placeholders:
+    products_url:
+      label: 完整公开商品 JSON 地址（不是 HTML 集合页）
+      required: true
+  verified_at: '2026-07-17'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  license: OmniCrawler-MIT; 仅采集公开页面; 商品数据权利归各商店所有者
+  url_patterns:
+  - '*/products.json*'
+project:
+  name: shopify_public
+  workspace: work/shopify_public
+source:
+  kind: rest
+  seeds:
+  - '{{products_url}}'
+crawl:
+  max_pages: 1
+  concurrency: 1
+  same_host: true
+http:
+  respect_robots: true
+  delay_seconds: 1.5
+  headers:
+    Accept: application/json
+extract:
+  processor_options:
+    collection_contract:
+      object_array: true
+  mode: json
+  item_path: $.products[*]
+  fields: {}
+  enrich: false
+incremental:
+  skip_unchanged: true
+  archive_raw: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true
+quality:
+  normalize:
+    enabled: false

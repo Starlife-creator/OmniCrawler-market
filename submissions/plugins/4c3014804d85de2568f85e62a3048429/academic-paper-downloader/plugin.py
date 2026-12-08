@@ -63,6 +63,23 @@ def _sdk_call(operation: str, payload: dict) -> dict | None:
         return None
 
 
+def _sdk_active() -> bool:
+    try:
+        import omnicrawler_sdk
+    except ImportError:
+        return False
+    return callable(getattr(omnicrawler_sdk, "call", None))
+
+
+def _managed_scratch(name: str) -> Path:
+    # Never choose the plugin installation path or the user's workspace as
+    # writable storage. The host grants a private scope and owns its cleanup.
+    opened = _sdk_call("temp.open", {"name": name})
+    if not opened or not isinstance(opened.get("path"), str) or not Path(opened["path"]).is_absolute():
+        raise _SdkUnavailable("宿主临时目录不可用；请检查本任务是否已授权 temp:write")
+    return Path(opened["path"]).parent
+
+
 class _SdkUnavailable(Exception):
     """宿主 SDK 不可用（独立运行/未授予能力）：调用方按降级处理，不直连网络。"""
 
@@ -192,11 +209,13 @@ _OA_PRECHECK_CONCURRENCY = _DEFAULT_CONFIG["oa_precheck_concurrency"]
 
 PLUGIN_METADATA = {
     "name": "academic-paper-downloader",
-    "version": "0.9.0",
+    "version": "0.9.2",
     "api_version": 1,
     "description": "从 Web of Science 导出文件批量下载论文 PDF，全优化版",
     "plugin_types": ["source", "processor", "hook"],
-    "permissions": ["network:scoped", "records:read", "state:read", "state:write", "secrets:read", "files:read", "artifacts:write"],
+    "hook_events": ["before_run", "after_run"],
+    "required_capabilities": {"records.page": ">=1", "privacy.redact": ">=1", "artifact.stream.commit": ">=1"},
+    "permissions": ["network:scoped", "records:read", "state:read", "state:write", "secrets:read", "files:read", "artifacts:write", "temp:write"],
     "domains": [
         "api.crossref.org", "api.unpaywall.org", "api.openalex.org",
         "www.sciencedirect.com", "link.springer.com", "pubs.acs.org",
@@ -213,11 +232,11 @@ PLUGIN_METADATA = {
         #   optional_dependencies ⇒ 不声明就是 error（实测 gate3_imported_but_not_declared）。
         {"name": "xlrd", "version": ">=2.0,<3.0", "license": "BSD-3-Clause"},
         {"name": "pdfplumber", "version": ">=0.10,<1.0", "license": "MIT"},
-        {"name": "pypdf", "version": ">=3.0,<4.0", "license": "BSD-3-Clause"},
+        {"name": "pypdf", "version": ">=6.18.0,<6.19", "license": "BSD-3-Clause"},
     ],
     "license": "MIT",
     "execution_mode": "subprocess",
-    "min_core_version": "0.11.2",
+    "min_core_version": "1.3.2",
 }
 
 # ---------------------------------------------------------------------------
@@ -721,6 +740,9 @@ def _set_state_dir(workspace) -> None:
     同时清理历史版本可能遗留的 Cookie 明文文件（安全回归修复的善后）。
     """
     global _STATE_DIR
+    if _sdk_active():
+        _STATE_DIR = None  # managed state stays in the signed host broker
+        return
     try:
         _STATE_DIR = Path(workspace) / ".apd_state"
         if _STATE_DIR.is_dir():
@@ -880,14 +902,14 @@ def _normalize_tsv_headers(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     """WoS 两字母字段码头 → 规范列名（未知列名原样保留）。"""
     return [{_WOS_HEADER_MAP.get(k, k): v for k, v in row.items()} for row in rows]
 
-def _iter_excel_rows(path: Path):
+def _iter_excel_rows(path: Path, raw: bytes | None = None):
     """惰性产出工作簿表行（首行头 + 数据行），避免整簿读入内存。
 
     xlsx 走 openpyxl；旧版 .xls 走 xlrd（可选，缺库时静默降级）。
     """
     try:
         import openpyxl
-        wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        wb = openpyxl.load_workbook(io.BytesIO(raw) if raw is not None else path, read_only=True, data_only=True)
         try:
             ws = wb.active
             for row in ws.iter_rows(values_only=True):
@@ -902,33 +924,33 @@ def _iter_excel_rows(path: Path):
     if not _HAS_XLRD:
         return
     try:
-        wb = xlrd.open_workbook(str(path))
+        wb = xlrd.open_workbook(file_contents=raw) if raw is not None else xlrd.open_workbook(str(path))
         sh = wb.sheet_by_index(0)
         for r in range(min(sh.nrows, 50000)):  # 防御性上限
             yield tuple(sh.row_values(r))
     except Exception:
         return
 
-def _excel_records(path: Path) -> list[dict[str, str]]:
-    rows = list(_iter_excel_rows(path))
+def _excel_records(path: Path, raw: bytes | None = None) -> list[dict[str, str]]:
+    rows = list(_iter_excel_rows(path, raw))
     if not rows:
         return []
     headers = [str(h).strip() if h else f"col_{i}" for i, h in enumerate(rows[0])]
     return [{headers[i]: str(c).strip() if c else "" for i, c in enumerate(row)}
             for row in rows[1:] if any(c for c in row)]
 
-def _parse_input_file(file_path: str) -> list[dict[str, str]]:
+def _parse_input_file(file_path: str, raw: bytes | None = None) -> list[dict[str, str]]:
     path = Path(file_path)
-    if not path.exists(): return []
+    if raw is None and not path.exists(): return []
     suffix = path.suffix.lower()
 
     if suffix in (".xlsx", ".xls"):
         try:
-            return _excel_records(path)
+            return _excel_records(path, raw)
         except Exception:
             return []
 
-    raw = path.read_bytes()
+    raw = path.read_bytes() if raw is None else raw
     text = _decode_bytes(raw)
     if text is None:
         return []
@@ -1017,50 +1039,44 @@ def _parse_bibtex_text(text: str) -> list[dict[str, str]]:
 _INSPECT_CACHE: dict[tuple, tuple[bool, dict[str, Any]]] = {}
 _INSPECT_CACHE_MAX = 256
 
-def _inspect_pdf(path: Path) -> tuple[bool, dict[str, Any]]:
-    """一次打开完成「校验 + 元数据提取」。返回 (is_valid, meta)。"""
-    parser_available = False
+def _inspect_pdf(path: Path | bytes) -> tuple[bool, dict[str, Any]]:
+    """校验已取得的 PDF 字节或独立模式下的原有文件。"""
+    # Use the declared reader as the structural authority. In particular, a PDF
+    # with an empty user password is still encrypted; pdfplumber may open it.
+    from pypdf import PdfReader
+    def source():
+        return io.BytesIO(path) if isinstance(path, bytes) else str(path)
     try:
-        import pdfplumber
-        parser_available = True
-        with pdfplumber.open(path) as pdf:
-            if len(pdf.pages) == 0:
-                return False, {}
-            first_text = pdf.pages[0].extract_text() or ""
-            errors = ["access denied", "403 forbidden", "captcha", "please verify", "robot check"]
-            if any(e in first_text.lower() for e in errors):
-                return False, {}
-            text = "".join(p.extract_text() or "" for p in pdf.pages[:2])
-            meta: dict[str, Any] = {}
-            m = re.search(r"(10\.\d{4,}/[^\s]+)", text)
-            if m:
-                meta["extracted_doi"] = m.group(1)
-            title_m = re.search(r"(?:Title|Article)[：\:]\s*(.+?)(?:\n|$)", text[:500])
-            if title_m:
-                meta["extracted_title"] = title_m.group(1).strip()
-        meta["validation_level"] = "structure_parsed"
-        return True, meta
-    except Exception:
-        pass
-    try:
-        from pypdf import PdfReader
-        parser_available = True
-        reader = PdfReader(str(path))
-        if len(reader.pages) == 0 or reader.is_encrypted:
-            return False, {}
-        return True, {"validation_level": "structure_parsed"}
-    except Exception:
-        pass
-    # 两个 PDF 解析库均不可用（或文件损坏）时退化为魔数校验，
-    # 避免在最小环境里把已成功下载的 PDF 误判删除
-    try:
-        with path.open("rb") as stream:
-            header_matches = stream.read(1024).lstrip().startswith(b"%PDF-")
-        if parser_available:
+        reader = PdfReader(source())
+        if reader.is_encrypted:
+            return False, {"validation_level": "encrypted"}
+        if not len(reader.pages):
             return False, {"validation_level": "structure_invalid"}
-        return header_matches, {"validation_level": "header_only" if header_matches else "invalid_format"}
+        try:
+            text = "\n".join(page.extract_text() or "" for page in reader.pages[:2])
+        except Exception:
+            text = ""
     except Exception:
-        return False, {}
+        return False, {"validation_level": "structure_invalid"}
+    if not text.strip():
+        try:
+            import pdfplumber
+            with pdfplumber.open(source()) as pdf:
+                text = "\n".join(page.extract_text() or "" for page in pdf.pages[:2])
+        except Exception:
+            # A structural PDF with no readable ID is not a verified match.
+            text = ""
+    if any(sentinel in text.lower() for sentinel in
+           ("access denied", "403 forbidden", "captcha", "please verify", "robot check")):
+        return False, {"validation_level": "unexpected_content"}
+    meta = {"validation_level": "structure_parsed"}
+    doi = re.search(r"(10\.\d{4,}/[^\s]+)", text)
+    if doi:
+        meta["extracted_doi"] = doi.group(1)
+    title = re.search(r"(?:Title|Article)[：:]\s*(.+?)(?:\n|$)", text[:500])
+    if title:
+        meta["extracted_title"] = title.group(1).strip()
+    return True, meta
 
 def _inspect_pdf_cached(path: Path) -> tuple[bool, dict[str, Any]]:
     """带缓存的一次性解析：同一文件同一次运行内只开一次。"""
@@ -1336,6 +1352,10 @@ def _apply_runtime_tuning(config: dict) -> None:
 
 def _seed(payload: dict) -> dict:
     config = payload.get("config", {})
+    managed = _sdk_active()
+    if managed and not config.get("dry_run", False) and config.get("seed_provider") != "crossref":
+        raise ValueError("宿主不支持 academic:// 合成种子；如同意将选定 DOI 发送给 Crossref，"
+                         "为 Crossref 登记的作品显式配置 source.seed_provider: crossref；否则只用 dry_run 预览")
     cfg_errors = _validate_config(config)
     if cfg_errors:
         return {"requests": [], "errors": [{"config": e} for e in cfg_errors], "warnings": cfg_errors}
@@ -1387,7 +1407,17 @@ def _seed(payload: dict) -> dict:
     eligible_count = 0
     candidate_seen: set[str] = set()
     no_doi_rows = 0  # U3：无 DOI 的行显式计数，进 meta + warning（保证对账闭环）
-    for chunk in _parse_input_file_chunked(str(safe_input)):
+    if _sdk_active():
+        response = _sdk_call("files.read", {"path": str(safe_input)})
+        if not response or not isinstance(response.get("content_b64"), str):
+            raise _SdkUnavailable("宿主拒绝读取该输入；请检查文件是否位于获准工作区和后缀范围")
+        if len(response["content_b64"]) > 11_184_812:  # 8 MiB after base64
+            raise ValueError("书目输入超过 8 MiB，请拆分为较小文件")
+        blob = _base64.b64decode(response["content_b64"], validate=True)
+        chunks = (_parse_input_file(str(safe_input), blob),)
+    else:
+        chunks = _parse_input_file_chunked(str(safe_input))
+    for chunk in chunks:
         for row in chunk:
             seen_rows += 1
             doi = _extract_doi(row)
@@ -1430,8 +1460,13 @@ def _seed(payload: dict) -> dict:
         if not _is_known_oa(publisher or "", str(issn), False):
             to_precheck.append(doi)
 
+        if managed and not dry_run:
+            from urllib.parse import quote
+            seed_url = "https://api.crossref.org/works/" + quote(doi, safe="")
+        else:
+            seed_url = f"academic://paper/{doi}"
         requests.append({
-            "url": f"academic://paper/{doi}",
+            "url": seed_url,
             "method": "GET",
             "meta": {"paper": {"doi": doi, "title": title, "first_author": first_author,
                               "year": year, "publisher": publisher or "unknown",
@@ -1440,7 +1475,7 @@ def _seed(payload: dict) -> dict:
 
     # 批量查 OpenAlex（仅查真正不确定的，且限量防 seed 过慢）
     oa_status = {}
-    if to_precheck and config.get("level", 1) >= 2:
+    if to_precheck and not dry_run and config.get("level", 1) >= 2:
         to_precheck = to_precheck[:_OA_PRECHECK_LIMIT]
         oa_status = _batch_check_oa_sync(to_precheck)
         _log("oa_precheck", total=len(to_precheck), oa_count=sum(1 for v in oa_status.values() if v))
@@ -1745,6 +1780,38 @@ def _download_with_retry(pdf_url: str, paper: dict, config: dict, cookies: dict 
 # ---------------------------------------------------------------------------
 # PDF 下载保存（工作区内）
 # ---------------------------------------------------------------------------
+def _save_managed_pdf(paper: dict, content: bytes, source: str) -> dict | None:
+    valid, meta = _inspect_pdf(content)
+    if not valid:
+        return None
+    level = meta.get("validation_level", "unknown")
+    if level == "header_only" and not _get_download_config().get("allow_weak_pdf_validation", True):
+        return None
+    expected = normalize_doi(paper.get("doi") or "").rstrip(".")
+    observed = normalize_doi(meta.get("extracted_doi") or "").rstrip(".")
+    if expected and observed and observed != expected:
+        _log("pdf_doi_mismatch", doi=expected, extracted=observed)
+        return None
+    verified = level != "header_only" and (not expected or bool(observed))
+    title = str(meta.get("extracted_title") or paper.get("title") or "untitled")
+    stem = re.sub(r"[^\w-]+", "_", title)[:52].strip("_") or "paper"
+    identity = hashlib.sha256(expected.encode() if expected else content).hexdigest()[:16]
+    artifact = _host_save_pdf(f"{stem}-{identity}.pdf", content, maximum_bytes=_MAX_PDF_BYTES)
+    if not artifact:
+        return None
+    record = {
+        "doi": expected, "title": paper.get("title", ""), "publisher": paper.get("publisher", ""),
+        "year": paper.get("year", ""), "first_author": paper.get("first_author", ""),
+        "artifact_id": artifact["artifact_id"], "local_path": "", "download_source": source,
+        "file_size": len(content), "pdf_meta": meta, "verified": verified,
+        "verification": "header_only" if level == "header_only" else
+                        ("doi_matched" if observed else "doi_not_found_in_pdf") if expected else "doi_not_requested",
+        "sha256": artifact["sha256"],
+    }
+    record["download_evidence"] = build_evidence(record)
+    return record
+
+
 def _save_pdf(paper: dict, content: bytes | str, workspace: Path, source: str) -> dict | None:
     # v0.9.0：迁移到宿主 artifact.stream（不再写 workspace 本地文件）。
     # 校验与元数据提取需要在本地临时文件进行，完成后经 artifact.stream.commit 交付宿主，
@@ -1754,6 +1821,8 @@ def _save_pdf(paper: dict, content: bytes | str, workspace: Path, source: str) -
         return None
     if len(content) > _MAX_PDF_BYTES:
         return None
+    if _sdk_active():
+        return _save_managed_pdf(paper, content, source)
     papers_dir = workspace / "papers"
     _safe_mkdir(papers_dir)
 
@@ -1791,7 +1860,8 @@ def _save_pdf(paper: dict, content: bytes | str, workspace: Path, source: str) -
     verified = True
     if ext_doi and req_doi and ext_doi != req_doi:
         _log("pdf_doi_mismatch", doi=req_doi, extracted=ext_doi, path=str(out_path))
-        verified = False
+        out_path.unlink(missing_ok=True)
+        return None
     if req_doi and not ext_doi:
         verified = False
         _log("pdf_doi_unverified", doi=req_doi, path=str(out_path))
@@ -1843,6 +1913,19 @@ def _get_concurrency_controller(config: ConfigDict) -> _ConcurrencyController:
 # ---------------------------------------------------------------------------
 def _process(payload: dict) -> dict:
     """完整三层降级 + 并发控制 + 分布式锁。"""
+    # Processor adapter sends {result:{request:{meta:{paper:...}}},options}.
+    # Preserve the legacy direct-call shape; never use the remote response
+    # body as operation configuration or paper metadata.
+    if isinstance(payload.get("result"), dict):
+        result = payload["result"]
+        request = result.get("request") or {}
+        paper = (request.get("meta") or {}).get("paper")
+        options = payload.get("options") or {}
+        if not isinstance(paper, dict) or not str(paper.get("doi") or "").strip():
+            raise ValueError("论文请求缺少 request.meta.paper.doi")
+        if not isinstance(options, dict):
+            raise ValueError("processor options 必须是对象")
+        payload = {**payload, "paper": paper, "config": options}
     config_errors = _validate_config(payload.get("config", {}))
     if config_errors:
         return {"records": [], "errors": [{"config": e} for e in config_errors]}
@@ -1852,7 +1935,8 @@ def _process(payload: dict) -> dict:
     _reload_plugin_config()  # 外部配置热重载（mtime 变化才生效）
     paper = payload.get("paper", {})
     config = payload.get("config", {})
-    workspace = Path(payload.get("workspace", ".")).resolve()
+    workspace = (_managed_scratch("academic-paper-work") if _sdk_active()
+                 else Path(payload.get("workspace", ".")).resolve())
     progress = payload.get("progress", {"done": 0, "total": 1})
 
     doi = paper.get("doi", "")
@@ -2013,17 +2097,13 @@ def _process_download(paper: dict, config: dict, workspace: Path, progress: dict
     # U6：面板进度推送（每篇一次，兼任 drive_loop 会话保活——宿主每读到一行输出
     # 重置会话超时，超过 ~30s 无输出会话会被回收）
     if content:
-        _RUN_STATS["success"] += 1
-    else:
-        _RUN_STATS["failed"] += 1
-    _report_view_progress(done, total, doi, eta, _RUN_STATS["success"], _RUN_STATS["failed"])
-
-    if content:
         record = _save_pdf(paper, content, workspace, layer_used)
         if record:
             record["pdf_url"] = public_source_url(pdf_url or "")
             record["download_evidence"] = build_evidence(record, pdf_url or "", duration_ms)
             _mark_done(config, doi, record)
+            _RUN_STATS["success"] += int(bool(record.get("verified")))
+            _report_view_progress(done, total, doi, eta, _RUN_STATS["success"], _RUN_STATS["failed"])
             return {
                 "records": [record], "errors": [],
                 "progress": {"done": done, "total": total, "current_doi": doi,
@@ -2037,6 +2117,8 @@ def _process_download(paper: dict, config: dict, workspace: Path, progress: dict
 
     _mark_failed(config, doi, layer_used, error_class, title=paper.get("title", ""),
                  first_author=paper.get("first_author", ""), year=str(paper.get("year", "")))
+    _RUN_STATS["failed"] += 1
+    _report_view_progress(done, total, doi, eta, _RUN_STATS["success"], _RUN_STATS["failed"])
     return {
         "records": [],
         "errors": [{"doi": doi, "title": paper.get("title", ""), "reason": "all_layers_failed",
@@ -2052,7 +2134,8 @@ from functools import wraps
 def _serialize_state_lists(function):
     @wraps(function)
     def wrapped(config, *args, **kwargs):
-        lock = _DistributedLock(config, _STATE_DIR)
+        lock_root = _managed_scratch("academic-paper-work") if _sdk_active() else _STATE_DIR
+        lock = _DistributedLock(config, lock_root)
         deadline = time.monotonic() + 5
         while not lock.acquire("__state_index__"):
             if time.monotonic() >= deadline:
@@ -2715,12 +2798,86 @@ def _view_action(payload: dict) -> dict:
         return {"view": _view()}
     return {"view": _view(), "message": f"未知操作: {action}"}
 
+# The worker is scoped to the host registry; explicit subscriptions give each
+# run a clean journal. Receipts correlate output rows, not independent DOI state.
+_REPORT_RUN = ""
+_REPORT_INVOLVED = False
+_REPORT_IDS = set()
+_REPORT_ERRORS = {}
+_REPORT_LAST = None
+
+
+def _managed_before(payload):
+    global _REPORT_RUN, _REPORT_INVOLVED, _REPORT_LAST
+    _REPORT_RUN = str(payload.get("run_id") or "")
+    if not _REPORT_RUN:
+        raise ValueError("论文报告缺少运行标识")
+    _REPORT_INVOLVED, _REPORT_LAST = False, None
+    _REPORT_IDS.clear()
+    _REPORT_ERRORS.clear()
+    # Do not visit publishers or mutate cancellation state for unrelated tasks.
+    # The broker already enforces policy on each actual, authorized request.
+    return {"status": "ready"}
+
+
+def _managed_after(payload):
+    global _REPORT_LAST
+    if not _REPORT_INVOLVED:
+        return {"status": "not_applicable"}
+    if not _REPORT_RUN or str(payload.get("run_id") or "") != _REPORT_RUN:
+        return {"status": "failed", "report_generated": False, "error": "run_scope_mismatch"}
+    if _REPORT_LAST is None:
+        import omnicrawler_sdk
+        from lifecycle_reports import deliver
+        _REPORT_LAST = deliver(omnicrawler_sdk.call, _REPORT_RUN, _REPORT_IDS, _REPORT_ERRORS)
+    return _REPORT_LAST
+
+
 def handle(operation: str, payload: dict) -> dict:
-    if operation == "source.seed": return _seed(payload)
-    if operation == "processor.process": return _process(payload)
+    global _REPORT_INVOLVED
+    if operation in ("source.seed", "processor.process") and _REPORT_RUN:
+        _REPORT_INVOLVED = True
+    if operation == "source.seed":
+        result = _seed(payload)
+        if _sdk_active() and result.get("errors") and not result.get("requests"):
+            raise ValueError("书目入口未完成；请检查输入格式与源配置")
+        return result
+    if operation == "processor.process":
+        try:
+            result = _process(payload)
+        except Exception:
+            if _REPORT_RUN:
+                _REPORT_ERRORS["processor_error"] = _REPORT_ERRORS.get("processor_error", 0) + 1
+            raise
+        if _REPORT_RUN:
+            for err in result.get("errors") or ():
+                kind = str(err.get("error_class") or "unknown") if isinstance(err, dict) else "unknown"
+                kind = kind if kind in _FAILURE_REASON_MAP else "unknown"
+                _REPORT_ERRORS[kind] = _REPORT_ERRORS.get(kind, 0) + 1
+            for row in result.get("records") or ():
+                if isinstance(row, dict) and row.get("artifact_id"):
+                    _REPORT_IDS.add(row["artifact_id"])
+                    row["report_source"] = "academic-paper-downloader"
+        if isinstance(payload.get("result"), dict):
+            errors = result.get("errors") or []
+            if errors and not result.get("records"):
+                first = errors[0]
+                if first.get("reason") not in {"already_downloading", "用户取消；已完成的增量状态保留"}:
+                    kind = str(first.get("error_class") or "unknown")
+                    if kind not in _FAILURE_REASON_MAP:
+                        kind = "unknown"
+                    raise ValueError(f"学术 PDF 未交付 ({kind}): {_failure_reason(kind)}")
+            source_url = str(payload["result"].get("url") or (payload["result"].get("request") or {}).get("url", ""))
+            result["records"] = [
+                {"source_url": source_url, "record_type": "academic-paper", "data": row,
+                 "evidence": {"download": row.get("download_evidence", {})}}
+                for row in result.get("records", [])
+            ]
+        return result
     if operation == "hook.after_run":
-        return _after_run(payload)
-    if operation == "hook.before_run": return _before_run(payload)
+        return _managed_after(payload) if _sdk_active() else _after_run(payload)
+    if operation == "hook.before_run":
+        return _managed_before(payload) if _sdk_active() else _before_run(payload)
     if operation == "view.describe": return {"view": _view()}
     if operation == "view.action": return _view_action(payload)
     return {"error": "unsupported_operation", "operation": str(operation)}

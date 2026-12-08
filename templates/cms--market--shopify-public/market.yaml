@@ -1,24 +1,24 @@
 id: cms/market/shopify-public
 name: Shopify 公开商品与集合
-version: 1.0.0
+version: 2.0.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/shopify
-summary: 采集仅公开的商品与集合页面；不使用或绕过商店后台接口
-description_file: templates/cms--market--shopify-public/listing.md
+summary: 读取商店公开 products.json 返回的一批商品，一件商品一条记录。
+description_file: templates/cms--market--shopify-public/versions/2.0.0/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.11.1'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; 仅采集公开页面; 商品数据权利归各商店所有者
 tags:
 - Shopify
 - 电商
 - 商品
-updated_at: '2026-09-24'
-creator_signature_file: templates/cms--market--shopify-public/creator.sig
-creator_identity_file: templates/cms--market--shopify-public/creator.identity
-package_manifest_file: templates/cms--market--shopify-public/package.manifest.json
-creator_package_signature_file: templates/cms--market--shopify-public/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--shopify-public/package.manifest.maintainer.sig
-package_manifest_sha256: b67bf266cbef8a79f02120dda5543382a54b6052c03a1d19ffbfcd2daf4308e5
-template_file: templates/cms--market--shopify-public/template.yaml
-signature_file: templates/cms--market--shopify-public/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/cms--market--shopify-public/versions/2.0.0/creator.sig
+creator_identity_file: templates/cms--market--shopify-public/versions/2.0.0/creator.identity
+package_manifest_file: templates/cms--market--shopify-public/versions/2.0.0/package.manifest.json
+creator_package_signature_file: templates/cms--market--shopify-public/versions/2.0.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--shopify-public/versions/2.0.0/package.manifest.maintainer.sig
+package_manifest_sha256: fe9d2d5f12cdfba6925fb870552408eac3ab5a830d9b1a54f3c12a7f9a8785ad
+template_file: templates/cms--market--shopify-public/versions/2.0.0/template.yaml
+signature_file: templates/cms--market--shopify-public/versions/2.0.0/template.yaml.sig

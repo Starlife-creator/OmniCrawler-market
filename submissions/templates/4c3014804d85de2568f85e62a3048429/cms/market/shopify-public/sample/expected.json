@@ -1,0 +1,19 @@
+[
+  {
+    "id": 702,
+    "title": "North",
+    "handle": "north",
+    "variants": [
+      {
+        "sku": "0007",
+        "price": "12.30"
+      }
+    ]
+  },
+  {
+    "id": 703,
+    "title": "South",
+    "handle": "south",
+    "variants": []
+  }
+]

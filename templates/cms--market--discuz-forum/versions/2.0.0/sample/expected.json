@@ -1,0 +1,16 @@
+[
+  {
+    "title": "First",
+    "url": "https://example.test/thread-1",
+    "author": "A",
+    "replies": "1",
+    "views": "10"
+  },
+  {
+    "title": "Second",
+    "url": "https://example.test/thread-2",
+    "author": "B",
+    "replies": "2",
+    "views": "20"
+  }
+]

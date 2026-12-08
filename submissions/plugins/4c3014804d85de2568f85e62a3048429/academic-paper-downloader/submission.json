@@ -1,6 +1,11 @@
 {
   "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
-  "package_manifest_sha256": "ba2ee4f6c3df0733a909fa9d7b8018638a910743776ed8789b81076ef3e90222",
+  "market_metadata": {
+    "category": "utility",
+    "name": "academic-paper-downloader",
+    "summary": "多来源解析 DOI（WoS/RIS/BibTeX/CSV/Excel/JSON）→ Crossref/Unpaywall/OpenAlex 探测 → OA 直连下载"
+  },
+  "package_manifest_sha256": "21204bfba0f8f55b6803ca357119cce7a6f798066456870b81830883ff3fe4a1",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

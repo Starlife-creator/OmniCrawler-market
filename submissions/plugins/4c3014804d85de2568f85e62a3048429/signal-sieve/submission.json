@@ -1,6 +1,11 @@
 {
   "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
-  "package_manifest_sha256": "e525d3c1a9586f0fca260986431a8a9cd9e49fc672320cfcea8e977a708e3625",
+  "market_metadata": {
+    "category": "utility",
+    "name": "signal-sieve",
+    "summary": "融合文本密度、语义标签与 JSON-LD 提取正文、元数据和可解释诊断"
+  },
+  "package_manifest_sha256": "c862c7c949f134155fd53e73741245ecc505dd2dfcf0028844bed48f2daacca4",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

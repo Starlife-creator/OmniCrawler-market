@@ -3,18 +3,19 @@ template:
   id: cms/market/discuz-forum
   name: Discuz 公开论坛
   category: cms/discuz
-  description: 采集 Discuz 公开版块与帖子页面，不含登录验证与反爬机制绕过
-  version: 1.0.0
+  description: 逐条读取 Discuz 标准公开版块页中的主题列表；不是进入所有详情页的通用抓取。
+  version: 2.0.0
+  min_core_version: 1.3.1
+  compatible_core: ">=1.3.1"
   tags:
   - Discuz
   - 论坛
   - 主题
   - 帖子
   capabilities:
-  - crawl
+  - html
+  - public-data
   - forum
-  - pagination
-  - evidence
   placeholders:
     forum_url:
       label: 公开版块地址
@@ -34,29 +35,36 @@ project:
   name: discuz_forum
   workspace: work/discuz_forum
 source:
-  kind: focused
+  kind: url_list
   seeds:
   - '{{forum_url}}'
 crawl:
-  strategy: priority
-  focus_keywords:
-  - thread
-  - forum
-  - 主题
-  - 帖子
-  max_pages: 5000
-  max_depth: 4
+  max_pages: 1
+  max_depth: 0
+  concurrency: 1
   same_host: true
-  concurrency: 3
 http:
   respect_robots: true
   delay_seconds: 1.5
-  auto_browser_fallback: true
 extract:
-  mode: auto
-  fields: {}
-  quality_threshold: 0.8
-  review_low_confidence: true
+  processor_options:
+    collection_contract:
+      empty_selector: "#threadlisttableid > tbody > tr > th.emp"
+  mode: html
+  item_selector: tbody[id^="normalthread_"] > tr:has(a.xst[href])
+  fields:
+    title:
+      selector: a.xst
+    url:
+      selector: a.xst
+      attr: href
+    author:
+      selector: th + td.by cite
+    replies:
+      selector: td.num a
+    views:
+      selector: td.num em
+  enrich: false
 incremental:
   skip_unchanged: true
   archive_raw: true
@@ -64,3 +72,6 @@ outputs:
   jsonl: true
   csv: true
   xlsx: true
+quality:
+  normalize:
+    enabled: false

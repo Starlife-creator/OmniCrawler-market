@@ -1,6 +1,6 @@
 id: signal-sieve
 name: Signal Sieve
-version: 0.4.1
+version: 0.4.2
 api_version: 1
 description: 融合文本密度、语义标签与 JSON-LD 提取正文、元数据和可解释诊断
 plugin_types:
@@ -18,6 +18,6 @@ input_files: []
 dependencies: []
 license: MIT
 execution_mode: subprocess
-min_core_version: 0.11.2
-compatible_core: '>=0.11.2'
-updated_at: '2026-11-02'
+min_core_version: 1.3.2
+compatible_core: '>=1.3.2'
+updated_at: '2026-12-08'

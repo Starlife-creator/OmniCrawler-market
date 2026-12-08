@@ -1,25 +1,25 @@
 id: cms/market/discuz-forum
 name: Discuz 公开论坛
-version: 1.0.0
+version: 2.0.0
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/discuz
-summary: 采集 Discuz 公开版块与帖子页面，不含登录验证与反爬机制绕过
-description_file: templates/cms--market--discuz-forum/listing.md
+summary: 逐条读取 Discuz 标准公开版块页中的主题列表；不是进入所有详情页的通用抓取。
+description_file: templates/cms--market--discuz-forum/versions/2.0.0/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.11.1'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; 仅采集公开页面; 内容权利归站点与作者
 tags:
 - Discuz
 - 论坛
 - 主题
 - 帖子
-updated_at: '2026-09-24'
-creator_signature_file: templates/cms--market--discuz-forum/creator.sig
-creator_identity_file: templates/cms--market--discuz-forum/creator.identity
-package_manifest_file: templates/cms--market--discuz-forum/package.manifest.json
-creator_package_signature_file: templates/cms--market--discuz-forum/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--discuz-forum/package.manifest.maintainer.sig
-package_manifest_sha256: 05489f4b97705545baa72fc273f78fddfdf115961cd399c33707e0a7865ada4d
-template_file: templates/cms--market--discuz-forum/template.yaml
-signature_file: templates/cms--market--discuz-forum/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/cms--market--discuz-forum/versions/2.0.0/creator.sig
+creator_identity_file: templates/cms--market--discuz-forum/versions/2.0.0/creator.identity
+package_manifest_file: templates/cms--market--discuz-forum/versions/2.0.0/package.manifest.json
+creator_package_signature_file: templates/cms--market--discuz-forum/versions/2.0.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--discuz-forum/versions/2.0.0/package.manifest.maintainer.sig
+package_manifest_sha256: d2a59d7568558d36b696c8c5dc81f47b96b25b9bcf8e5c9c3247d23dccabed79
+template_file: templates/cms--market--discuz-forum/versions/2.0.0/template.yaml
+signature_file: templates/cms--market--discuz-forum/versions/2.0.0/template.yaml.sig

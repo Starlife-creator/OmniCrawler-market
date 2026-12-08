@@ -3,9 +3,9 @@
   "market_metadata": {
     "category": "cms/discuz",
     "name": "Discuz 公开论坛",
-    "summary": "采集 Discuz 公开版块与帖子页面，不含登录验证与反爬机制绕过"
+    "summary": "逐条读取 Discuz 标准公开版块页中的主题列表；不是进入所有详情页的通用抓取。"
   },
-  "package_manifest_sha256": "3d7b25ecabd4677423a587e3e2e392b62069fef485d3e3986877ff941b14216b",
+  "package_manifest_sha256": "d2a59d7568558d36b696c8c5dc81f47b96b25b9bcf8e5c9c3247d23dccabed79",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

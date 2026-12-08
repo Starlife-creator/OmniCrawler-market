@@ -1,28 +1,28 @@
 id: signal-sieve
 name: signal-sieve
-version: 0.4.1
+version: 0.4.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
 summary: 融合文本密度、语义标签与 JSON-LD 提取正文、元数据和可解释诊断
-description_file: plugins/signal-sieve/versions/0.4.1/listing.md
+description_file: plugins/signal-sieve/versions/0.4.2/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.11.2'
+compatible_core: '>=1.3.2'
 license: MIT
 tags:
 - html
 - article
 - metadata
 - explainable
-updated_at: '2026-11-04'
-creator_signature_file: plugins/signal-sieve/versions/0.4.1/creator.sig
-creator_identity_file: plugins/signal-sieve/versions/0.4.1/creator.identity
-package_manifest_file: plugins/signal-sieve/versions/0.4.1/package.manifest.json
-creator_package_signature_file: plugins/signal-sieve/versions/0.4.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/signal-sieve/versions/0.4.1/package.manifest.maintainer.sig
-package_manifest_sha256: e525d3c1a9586f0fca260986431a8a9cd9e49fc672320cfcea8e977a708e3625
-plugin_file: plugins/signal-sieve/versions/0.4.1/plugin.py
-signature_file: plugins/signal-sieve/versions/0.4.1/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/signal-sieve/versions/0.4.2/creator.sig
+creator_identity_file: plugins/signal-sieve/versions/0.4.2/creator.identity
+package_manifest_file: plugins/signal-sieve/versions/0.4.2/package.manifest.json
+creator_package_signature_file: plugins/signal-sieve/versions/0.4.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/signal-sieve/versions/0.4.2/package.manifest.maintainer.sig
+package_manifest_sha256: c862c7c949f134155fd53e73741245ecc505dd2dfcf0028844bed48f2daacca4
+plugin_file: plugins/signal-sieve/versions/0.4.2/plugin.py
+signature_file: plugins/signal-sieve/versions/0.4.2/plugin.py.sig
 permissions: []
 plugin_types:
 - extractor

@@ -12,7 +12,7 @@ from typing import Any
 
 PLUGIN_METADATA = {
     "name": "signal-sieve",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "api_version": 1,
     "description": "融合文本密度、语义标签与 JSON-LD 提取正文、元数据和可解释诊断",
     "plugin_types": ["extractor", "transformer"],
@@ -24,13 +24,21 @@ PLUGIN_METADATA = {
     "dependencies": [],
     "license": "MIT",
     "execution_mode": "subprocess",
-    "min_core_version": "0.11.2",
+    "min_core_version": "1.3.2",
 }
 
 BLOCK_TAGS = {"article", "blockquote", "div", "h1", "h2", "h3", "li", "main", "p", "pre", "section"}
 SKIP_TAGS = {"aside", "footer", "form", "nav", "noscript", "script", "style", "svg"}
 SPACE = re.compile(r"\s+")
-BOILERPLATE = re.compile(r"(?:nav|menu|footer|sidebar|cookie|banner|advert|share|related)", re.I)
+# Match a region token, not arbitrary fragments of words (e.g. "naval-history").
+# A CSS feature flag on <html>/<body> cannot classify every descendant as boilerplate.
+BOILERPLATE = re.compile(
+    r"^(?:(?:site|page|main|primary|secondary|global|mw|vector|widget)[-_])?"
+    r"(?:nav(?:bar|box|igation)?|menu|sidebar|footer|cookies?|banner|advert(?:isement)?s?|share|related)"
+    r"(?:[-_](?:menu|bar|list|links?|items?|inner|outer|wrapper|container|box|section|tools|panel|"
+    r"notice|banner|posts|articles|content|buttons|consent))?$", re.I,
+)
+REGION_ROLES = {"navigation", "complementary", "menu", "menubar", "contentinfo"}
 MAX_JSONLD_CHARS = 256 * 1024
 
 
@@ -59,7 +67,11 @@ class _Extractor(HTMLParser):
         marker = values.get("class", "") + " " + values.get("id", "")
         parent_noise = any(frame[1] for frame in self.stack)
         semantic = tag in {"article", "main"} or any(frame[2] for frame in self.stack)
-        noise = parent_noise or bool(BOILERPLATE.search(marker))
+        region = tag not in {"html", "body"} and (
+            bool(set(values.get("role", "").lower().split()) & REGION_ROLES)
+            or any(BOILERPLATE.fullmatch(token) for token in marker.split())
+        )
+        noise = parent_noise or region
         # Void elements never acquire ancestry or skip state.
         if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}:
             self.stack.append((tag, noise, semantic))
@@ -89,7 +101,6 @@ class _Extractor(HTMLParser):
         if tag in BLOCK_TAGS:
             self._flush()
             self.current_tag = tag
-            marker = values.get("class", "") + " " + values.get("id", "")
             self.current_penalty = 1000000 if noise else 0
             self.current_semantic = semantic
 
@@ -130,6 +141,15 @@ class _Extractor(HTMLParser):
             return
         if self.in_title:
             self.title_parts.append(text)
+            return
+        # End-of-block flush resets local attribution. Tail text still belongs
+        # to its nearest live containing block, not an implicit neutral block.
+        if not self.current_tag and self.stack:
+            nearest = next((frame for frame in reversed(self.stack) if frame[0] in BLOCK_TAGS), None)
+            if nearest:
+                self.current_tag, parent_noise, self.current_semantic = nearest
+                self.current_penalty = 1000000 if parent_noise else 0
+        if self.stack and self.stack[-1][1] and not self.current_penalty:
             return
         self.current.append(text)
         if self.link_depth:
@@ -282,59 +302,76 @@ def extract_html(source: str, *, mode: str = "balanced") -> dict[str, Any]:
             "structured_ratio": round(structured, 3),
             "link_clean_ratio": round(link_clean, 3),
             "punctuation_density": round(punctuation, 3),
+            # Preserve 0.4.x's diagnostic field for transformer/library users.
             "reason": "" if text else "no_block_met_density_threshold",
+            "reason_code": (
+                "" if text else "no_candidate_blocks" if not parser.blocks
+                else "all_candidates_noise" if all(b["noise"] for b in parser.blocks)
+                else "below_density_threshold"
+            ),
             "top_candidates": sorted(parser.blocks, key=lambda item: item["score"], reverse=True)[:5],
         },
     }
 
 
 def _html_from_result(result: dict[str, Any]) -> str:
+    """The host always serializes a base64 string. Never mislabel broken transport as no match."""
     body = result.get("body_b64")
-    if not body:
-        return ""
+    if not isinstance(body, str):
+        raise ValueError("invalid_response_payload: body_b64 is required")
     try:
-        raw = base64.b64decode(str(body), validate=True)
-        headers = result.get("headers") or {}
-        content_type = str(result.get("content_type") or next((v for k, v in headers.items() if str(k).lower() == "content-type"), "")) if isinstance(headers, dict) else ""
-        match = re.search(r"charset\s*=\s*['\"]?([\w-]+)", content_type, re.I)
-        declared = match.group(1) if match else ""
-        if not declared:
-            match = re.search(rb"charset\s*=\s*['\"]?([\w-]+)", raw[:4096], re.I)
-            declared = match.group(1).decode("ascii") if match else ""
-        encodings = (["utf-16"] if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else []) + [declared, "utf-8-sig", "gb18030", "windows-1252"]
-        for encoding in encodings:
-            if not encoding:
-                continue
+        raw = base64.b64decode(body, validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("invalid_response_payload: invalid base64") from None
+    if "body_bytes" in result and (type(result["body_bytes"]) is not int or result["body_bytes"] != len(raw)):
+        raise ValueError("invalid_response_payload: body length mismatch")
+    headers = result.get("headers") or {}
+    if not isinstance(headers, dict):
+        raise ValueError("invalid_response_payload: invalid headers")
+    content_type = str(result.get("content_type") or next((v for k, v in headers.items() if str(k).lower() == "content-type"), ""))
+    match = re.search(r"charset\s*=\s*['\"]?([\w-]+)", content_type, re.I)
+    declared = match.group(1) if match else ""
+    if not declared:
+        match = re.search(rb"charset\s*=\s*['\"]?([\w-]+)", raw[:4096], re.I)
+        declared = match.group(1).decode("ascii") if match else ""
+    encodings = (["utf-16"] if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else []) + [declared, "utf-8-sig", "gb18030", "windows-1252"]
+    for encoding in encodings:
+        if encoding:
             try:
                 return raw.decode(encoding)
             except (UnicodeError, LookupError):
-                continue
-        return raw.decode("utf-8", errors="replace")
-    except (ValueError, TypeError):
-        return ""
+                pass
+    return raw.decode("utf-8", errors="replace")
 
 
 def handle(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     options = dict(payload.get("options") or {})
     if operation == "extractor.process":
-        result = dict(payload.get("result") or {})
-        extracted = extract_html(_html_from_result(result), mode=str(options.get("mode", "balanced")))
+        result = payload.get("result")
+        if not isinstance(result, dict):
+            raise ValueError("invalid_response_payload: result is required")
+        source = _html_from_result(result)
+        require_article = options.get("require_article", False)
+        if type(require_article) is not bool:
+            raise ValueError("require_article must be a boolean")
+        extracted = extract_html(source, mode=str(options.get("mode", "balanced")))
+        if not extracted["ok"]:
+            facts = extracted["diagnostics"]
+            diagnostic = {
+                "reason": facts["reason_code"] if source else "empty_response",
+                "candidate_blocks": facts["candidate_blocks"], "accepted_blocks": 0,
+            }
+            # Older hosts ignore unrecognized result keys. Fail visibly instead of
+            # silently completing with zero rows or emitting a fake business record.
+            if require_article or payload.get("extraction_diagnostic_version") != 1:
+                raise ValueError("article_not_extracted: " + diagnostic["reason"])
+            return {"records": [], "requests": [], "artifact_path": None, "extraction_diagnostic": diagnostic}
         return {
-            "records": [
-                {
-                    "source_url": str(result.get("final_url") or result.get("url") or (result.get("request") or {}).get("url") or ""),
-                    "record_type": "clean_article",
-                    "data": extracted,
-                    "evidence": {"method": "signal-sieve-v1", "confidence": extracted["confidence"]},
-                }
-            ]
-            if extracted["ok"]
-            else ([{"source_url": str(result.get("final_url") or result.get("url") or (result.get("request") or {}).get("url") or ""),
-                    "record_type": "extraction_diagnostic", "data": extracted["diagnostics"],
-                    "evidence": {"method": "signal-sieve-v2", "confidence": 0.0}}]
-                  if options.get("emit_diagnostics") else []),
-            "requests": [],
-            "artifact_path": None,
+            "records": [{
+                "source_url": str(result.get("final_url") or result.get("url") or (result.get("request") or {}).get("url") or ""),
+                "record_type": "clean_article", "data": extracted,
+                "evidence": {"method": "signal-sieve-v1", "confidence": extracted["confidence"]},
+            }], "requests": [], "artifact_path": None,
         }
     if operation == "transformer.transform":
         record = dict(payload.get("record") or {})

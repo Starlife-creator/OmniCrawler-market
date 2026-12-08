@@ -1,0 +1,77 @@
+template_version: 1
+template:
+  id: cms/market/discuz-forum
+  name: Discuz 公开论坛
+  category: cms/discuz
+  description: 逐条读取 Discuz 标准公开版块页中的主题列表；不是进入所有详情页的通用抓取。
+  version: 2.0.0
+  min_core_version: 1.3.1
+  compatible_core: ">=1.3.1"
+  tags:
+  - Discuz
+  - 论坛
+  - 主题
+  - 帖子
+  capabilities:
+  - html
+  - public-data
+  - forum
+  placeholders:
+    forum_url:
+      label: 公开版块地址
+      required: true
+  url_patterns:
+  - '*/forum-*-*.html'
+  - '*forumdisplay.php?fid=*'
+  html_contains:
+  - discuz_uid
+  - forum.php
+  - thread-
+  verified_at: '2026-07-17'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  license: OmniCrawler-MIT; 仅采集公开页面; 内容权利归站点与作者
+project:
+  name: discuz_forum
+  workspace: work/discuz_forum
+source:
+  kind: url_list
+  seeds:
+  - '{{forum_url}}'
+crawl:
+  max_pages: 1
+  max_depth: 0
+  concurrency: 1
+  same_host: true
+http:
+  respect_robots: true
+  delay_seconds: 1.5
+extract:
+  processor_options:
+    collection_contract:
+      empty_selector: "#threadlisttableid > tbody > tr > th.emp"
+  mode: html
+  item_selector: tbody[id^="normalthread_"] > tr:has(a.xst[href])
+  fields:
+    title:
+      selector: a.xst
+    url:
+      selector: a.xst
+      attr: href
+    author:
+      selector: th + td.by cite
+    replies:
+      selector: td.num a
+    views:
+      selector: td.num em
+  enrich: false
+incremental:
+  skip_unchanged: true
+  archive_raw: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true
+quality:
+  normalize:
+    enabled: false

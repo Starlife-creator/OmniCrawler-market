@@ -3,9 +3,9 @@
   "market_metadata": {
     "category": "cms/shopify",
     "name": "Shopify 公开商品与集合",
-    "summary": "采集仅公开的商品与集合页面；不使用或绕过商店后台接口"
+    "summary": "读取商店公开 products.json 返回的一批商品，一件商品一条记录。"
   },
-  "package_manifest_sha256": "93cc2a677ce60d44c1e62114b5f8035e5d3e3f467ad5e781034fb14e0306de64",
+  "package_manifest_sha256": "fe9d2d5f12cdfba6925fb870552408eac3ab5a830d9b1a54f3c12a7f9a8785ad",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"
