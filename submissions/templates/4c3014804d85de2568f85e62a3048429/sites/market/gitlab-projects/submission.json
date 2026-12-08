@@ -5,7 +5,7 @@
     "name": "GitLab 公开项目",
     "summary": "通过 GitLab 官方 REST API 采集公开项目（名称、命名空间、星标、Fork、最近活动、仓库地址），按响应头 Link 指示的下一页自动翻页"
   },
-  "package_manifest_sha256": "ec65ee45a26c382b3b0b1a1fa2a4c35e0214664717dcd59ad230316af7c92834",
+  "package_manifest_sha256": "7ef17aea20c6a555fb51da0f785608a93fe1d234f815607e2b7aebb6ac2fa516",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

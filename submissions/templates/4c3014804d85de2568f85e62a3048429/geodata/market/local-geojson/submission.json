@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "geodata/local",
+    "name": "本地 GeoJSON 要素清册",
+    "summary": "从本地 GeoJSON FeatureCollection 导出逐要素 JSONL。"
+  },
+  "package_manifest_sha256": "467f928f8ab06379232664cc2fc1358e88d6e30dc73827e4bc78a229163c164e",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

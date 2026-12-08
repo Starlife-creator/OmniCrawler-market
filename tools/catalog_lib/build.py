@@ -88,6 +88,8 @@ def _entry_from_component_recipe(recipe_path: Path) -> dict[str, Any]:
         # 平台 × 架构：全局 `architectures` 表达不了「某平台只支持部分架构」
         # （实测 paddlepaddle 的 macOS 轮子只有 arm64）。
         "platform_architectures": dict(recipe.get("platform_architectures") or {}),
+        "artifact_selection_version": 1,
+        **({"platform_matrix": recipe["platform_matrix"]} if "platform_matrix" in recipe else {}),
         "entry": dict(recipe["entry"]),
         "artifacts": [
             # 内置构件（`source: builtin`）**没有 url**，只有 `builtin_path`。
@@ -102,6 +104,9 @@ def _entry_from_component_recipe(recipe_path: Path) -> dict[str, Any]:
                 ),
                 "sha256": str(item["sha256"]),
                 "size": item.get("size"),
+                # Preserve every selector the installer's compatibility resolver consumes.
+                **{key: item[key] for key in ("platforms", "filename", "format", "architectures")
+                   if key in item},
             }
             for item in artifacts
         ],
@@ -158,6 +163,28 @@ def _entry_from_component_recipe(recipe_path: Path) -> dict[str, Any]:
             entry[key] = str(
                 candidate.relative_to(_registry_root(recipe_path))
             ).replace("\\", "/")
+    if bool(entry.get("creator_package_signature_file")) != bool(entry.get("creator_identity_file")):
+        raise ValueError(f"组件 {component_id} 的创作者签名轨不完整")
+    if entry.get("creator_package_signature_file") and entry.get("creator_identity_file"):
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        from .identity import CreatorIdentity
+
+        manifest_bytes = (directory / "package.manifest.json").read_bytes()
+        manifest = json.loads(manifest_bytes)
+        identity = CreatorIdentity.from_dict(json.loads((directory / "creator.identity").read_bytes()))
+        if (manifest.get("package_type"), manifest.get("package_id"), manifest.get("version"),
+                manifest.get("creator_fingerprint")) != (
+                "component", component_id, entry["version"], identity.key_fingerprint):
+            raise ValueError(f"组件 {component_id} 签名清单与条目身份或版本不符")
+        if manifest.get("files", {}).get("recipe.json") != "sha256:" + hashlib.sha256(recipe_path.read_bytes()).hexdigest():
+            raise ValueError(f"组件 {component_id} 签名清单未覆盖当前 recipe.json")
+        try:
+            Ed25519PublicKey.from_public_bytes(identity.public_key).verify(
+                (directory / "package.manifest.creator.sig").read_bytes(), manifest_bytes)
+        except InvalidSignature as exc:
+            raise ValueError(f"组件 {component_id} 创作者清单签名无效") from exc
+        entry["creator_fingerprint"] = identity.key_fingerprint
     return entry
 
 

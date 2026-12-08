@@ -1,0 +1,9 @@
+{
+  "url": "https://transit.example.test/toy/feed.zip",
+  "parameters": {
+    "feed_url": "https://transit.example.test/toy/feed.zip"
+  },
+  "route": "signed_gtfs_attachment_pipeline",
+  "binary_fixture": "feed.zip",
+  "note": "expected.json is two artifact assertions, not two extracted records. No external origin is contacted; the test driver must replace the seed with a loopback URL."
+}

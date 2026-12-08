@@ -1,0 +1,8 @@
+{
+  "url": "https://forum.example.test/latest.json",
+  "parameters": {
+    "site_url": "https://forum.example.test",
+    "end_page": 1
+  },
+  "verification_kind": "builtin_processor"
+}

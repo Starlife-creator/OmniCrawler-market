@@ -1,0 +1,43 @@
+[
+  {
+    "feature": {
+      "id": "P-01",
+      "type": "Feature",
+      "properties": {
+        "name": "Invented beacon",
+        "operating": false,
+        "capacity": 0
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -72.25,
+          45.5
+        ]
+      }
+    }
+  },
+  {
+    "feature": {
+      "id": "L-02",
+      "type": "Feature",
+      "properties": {
+        "name": "Invented transect",
+        "notes": null
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -72.3,
+            45.4
+          ],
+          [
+            -72.2,
+            45.6
+          ]
+        ]
+      }
+    }
+  }
+]

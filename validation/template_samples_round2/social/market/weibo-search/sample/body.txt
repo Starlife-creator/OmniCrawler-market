@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Fictional offline fixture</title></head>
+<body><main>
+<article class="card-wrap"><a class="name">虚构站甲</a><p class="txt">样本甲：晨间水位</p><div class="from"><a>03-01 08:10</a></div>
+ <button node-type="forward_btn_text"><span>0</span></button><button node-type="comment_btn_text"><span>2</span></button><button node-type="like"><span>9</span></button></article>
+<article class="card-wrap"><a class="W_autocut">虚构站乙</a><p class="WB_text">样本乙：午后水位</p><time class="time">03-01 14:35</time>
+ <button node-type="forward_btn_text"><span>3</span></button><button node-type="comment_btn_text"><span>0</span></button><span class="woo-like-count">7</span></article>
+</main></body></html>

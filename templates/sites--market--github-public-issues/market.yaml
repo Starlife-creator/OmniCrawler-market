@@ -1,11 +1,11 @@
 id: sites/market/github-public-issues
 name: GitHub 公开仓库 Issues
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: sites/development
 summary: 使用 GitHub 官方 REST API 获取公开仓库 Issue/PR 列表，支持分页和并发控制以遵守速率额度
-description_file: templates/sites--market--github-public-issues/versions/1.1.0/listing.md
+description_file: templates/sites--market--github-public-issues/versions/1.1.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: GitHub API terms; repository content retains its original license
@@ -14,12 +14,12 @@ tags:
 - Issues
 - REST
 - 开源项目
-updated_at: '2026-12-07'
-creator_signature_file: templates/sites--market--github-public-issues/versions/1.1.0/creator.sig
-creator_identity_file: templates/sites--market--github-public-issues/versions/1.1.0/creator.identity
-package_manifest_file: templates/sites--market--github-public-issues/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/sites--market--github-public-issues/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/sites--market--github-public-issues/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: 6d565fa5749b6636c62e98d96c3435118edaab2c65d5a3db76d4f97062077e6e
-template_file: templates/sites--market--github-public-issues/versions/1.1.0/template.yaml
-signature_file: templates/sites--market--github-public-issues/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/sites--market--github-public-issues/versions/1.1.1/creator.sig
+creator_identity_file: templates/sites--market--github-public-issues/versions/1.1.1/creator.identity
+package_manifest_file: templates/sites--market--github-public-issues/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/sites--market--github-public-issues/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/sites--market--github-public-issues/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 2b133429f1e418970d410572b6ee745e623767a38cfe26cb46197d3e9bd5788e
+template_file: templates/sites--market--github-public-issues/versions/1.1.1/template.yaml
+signature_file: templates/sites--market--github-public-issues/versions/1.1.1/template.yaml.sig

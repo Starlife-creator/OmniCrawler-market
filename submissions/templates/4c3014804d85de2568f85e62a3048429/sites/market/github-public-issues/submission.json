@@ -1,6 +1,11 @@
 {
   "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
-  "package_manifest_sha256": "fba7308b9ec4483369a14b2982e5c79fb90b0326d658a2e418e32e8878642a0c",
+  "market_metadata": {
+    "category": "sites/development",
+    "name": "GitHub 公开仓库 Issues",
+    "summary": "使用 GitHub 官方 REST API 获取公开仓库 Issue/PR 列表，支持分页和并发控制以遵守速率额度"
+  },
+  "package_manifest_sha256": "2b133429f1e418970d410572b6ee745e623767a38cfe26cb46197d3e9bd5788e",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

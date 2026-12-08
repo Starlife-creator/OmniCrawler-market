@@ -1,11 +1,11 @@
 id: microdata-to-records
 name: microdata-to-records
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
 summary: schema.org microdata（itemscope/itemprop）转结构化记录，按规范解析属性取值
-description_file: plugins/microdata-to-records/versions/1.0.1/listing.md
+description_file: plugins/microdata-to-records/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
@@ -16,14 +16,14 @@ tags:
 - schema.org
 - structured-data
 updated_at: '2026-12-08'
-creator_signature_file: plugins/microdata-to-records/versions/1.0.1/creator.sig
-creator_identity_file: plugins/microdata-to-records/versions/1.0.1/creator.identity
-package_manifest_file: plugins/microdata-to-records/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/microdata-to-records/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/microdata-to-records/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: 6f6362ca3b1bc93b5499f03d66b75443fccf60dab2cd7b6c8d279a123c31b818
-plugin_file: plugins/microdata-to-records/versions/1.0.1/plugin.py
-signature_file: plugins/microdata-to-records/versions/1.0.1/plugin.py.sig
+creator_signature_file: plugins/microdata-to-records/versions/1.0.2/creator.sig
+creator_identity_file: plugins/microdata-to-records/versions/1.0.2/creator.identity
+package_manifest_file: plugins/microdata-to-records/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/microdata-to-records/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/microdata-to-records/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: a961fab5547a4cd8eab33ffc9702ff5018fcc0ce02748c51f8c33e9e8458630a
+plugin_file: plugins/microdata-to-records/versions/1.0.2/plugin.py
+signature_file: plugins/microdata-to-records/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

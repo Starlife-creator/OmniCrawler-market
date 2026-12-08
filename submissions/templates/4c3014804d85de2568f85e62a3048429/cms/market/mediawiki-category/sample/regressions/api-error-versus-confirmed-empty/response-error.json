@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "badtitle",
+    "info": "Fixture category not valid."
+  },
+  "servedby": "fixture"
+}

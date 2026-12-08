@@ -1,25 +1,25 @@
 id: environment/market/openaq-air
 name: OpenAQ 空气质量监测站
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: environment/air
 summary: 用 OpenAQ v3 Locations API 获取指定国家的监测站清单
-description_file: templates/environment--market--openaq-air/versions/1.1.0/listing.md
+description_file: templates/environment--market--openaq-air/versions/1.1.1/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.15.0'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
 tags:
 - OpenAQ
 - 空气质量
 - 环境
 - 公开数据
-updated_at: '2026-12-07'
-creator_signature_file: templates/environment--market--openaq-air/versions/1.1.0/creator.sig
-creator_identity_file: templates/environment--market--openaq-air/versions/1.1.0/creator.identity
-package_manifest_file: templates/environment--market--openaq-air/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/environment--market--openaq-air/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/environment--market--openaq-air/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: 5230e94b76599addbaf578c78f635bb808236aaa2b4694b2c9d3a904da4347fb
-template_file: templates/environment--market--openaq-air/versions/1.1.0/template.yaml
-signature_file: templates/environment--market--openaq-air/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/environment--market--openaq-air/versions/1.1.1/creator.sig
+creator_identity_file: templates/environment--market--openaq-air/versions/1.1.1/creator.identity
+package_manifest_file: templates/environment--market--openaq-air/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/environment--market--openaq-air/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/environment--market--openaq-air/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 0f1d4e0f968ef767bfc3f08dcbc1ca883efb45e237926e8eadac556b12a7c002
+template_file: templates/environment--market--openaq-air/versions/1.1.1/template.yaml
+signature_file: templates/environment--market--openaq-air/versions/1.1.1/template.yaml.sig

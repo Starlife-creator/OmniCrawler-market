@@ -5,7 +5,7 @@
     "name": "Europe PMC 文献检索",
     "summary": "通过 Europe PMC 官方 REST API 检索生物医学文献（标题、作者、期刊、年份、DOI、PMID、被引次数），用响应体里的 nextCursorMark 游标翻页"
   },
-  "package_manifest_sha256": "b4200a65233babe04d60840b099e065ee1b24e4ca2eacc46e214ab39d7ff527e",
+  "package_manifest_sha256": "24288760b027577ec006faa7b75b886ca8890774099fa5502e8fe97ee838e7c1",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

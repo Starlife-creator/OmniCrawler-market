@@ -1,0 +1,8 @@
+{
+  "url": "https://oaipmh.arxiv.org/oai?verb=ListRecords&metadataPrefix=arXiv&from=2026-01-01&until=2026-01-02",
+  "parameters": {
+    "from_date": "2026-01-01",
+    "until_date": "2026-01-02"
+  },
+  "validation_route": "builtin_registry:oai-pmh"
+}

@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "processor",
+    "name": "mask-sensitive",
+    "summary": "手动与 standalone 入口的 keep 都取 0–10；0 表示完全掩盖。host 引擎仍以宿主交付策略为准，不接受本地覆盖。"
+  },
+  "package_manifest_sha256": "88600e259147d172d31e030fb63093a6d388699ec6513238d58366b512f34995",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

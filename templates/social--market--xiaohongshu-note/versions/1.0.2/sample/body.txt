@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Fictional offline fixture</title></head>
+<body><main>
+<section class="note-item"><a href="/explore/demo101"><h3 class="title">蓝纸灯</h3></a><span class="desc">折痕练习</span>
+ <div class="author"><span class="name">样本青</span></div><span class="like-wrapper"><i class="count">0</i></span></section>
+<section class="note-item"><a href="/explore/demo102"><h3 class="note-title">橙纸舟</h3></a>
+ <span class="username">样本橙</span><span class="like-count">12</span></section>
+</main></body></html>

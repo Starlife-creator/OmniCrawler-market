@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "utility",
+    "name": "diff-report",
+    "summary": "只作为处理器读取包含 previous 和 current 两组对象行的 JSON，两组均需显式提供且稳定键唯一；不把单条记录冒充两次运行。"
+  },
+  "package_manifest_sha256": "447f713377c142dca9d33d242d420ea62bdc3ab659800e655f27e0a0db83f0ca",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

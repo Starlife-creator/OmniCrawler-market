@@ -1,0 +1,7 @@
+{
+  "url": "https://social.example.test/weibo?q=offline",
+  "parameters": {
+    "search_url": "https://social.example.test/weibo?q=offline"
+  },
+  "verification_kind": "builtin_processor"
+}

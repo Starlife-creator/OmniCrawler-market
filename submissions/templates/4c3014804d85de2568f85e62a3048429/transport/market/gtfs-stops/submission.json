@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "transport/transit",
+    "name": "GTFS 本地停靠站清册",
+    "summary": "离线导入已解压的 GTFS stops.txt。"
+  },
+  "package_manifest_sha256": "4e4e3a2a835fc06a89d71c2a71db0a9221f1d052b591312f656c5efbce345a95",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

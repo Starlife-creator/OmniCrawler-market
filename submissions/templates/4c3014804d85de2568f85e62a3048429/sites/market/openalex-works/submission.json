@@ -1,6 +1,11 @@
 {
   "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
-  "package_manifest_sha256": "3c48e64a5b805472c99d4be789aeb8067fd0bd880cfc4de992fac27d30c10e7c",
+  "market_metadata": {
+    "category": "sites/academic",
+    "name": "OpenAlex 学术目录",
+    "summary": "使用 OpenAlex 官方 API 检索论文目录，运行前配置 OpenAlex API Key"
+  },
+  "package_manifest_sha256": "e8da94dffec154c4452cc1f58fb1c49d9a37fc5bac233fc788862984ea0f6544",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

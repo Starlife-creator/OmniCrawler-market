@@ -1,25 +1,25 @@
 id: science/market/datacite-dois
 name: DataCite DOI
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: science/repository
 summary: 使用 DataCite 公开 API 按资源类型与年份采集 DOI 元数据（标题、创作者、出版商、许可）
-description_file: templates/science--market--datacite-dois/versions/1.1.0/listing.md
+description_file: templates/science--market--datacite-dois/versions/1.1.1/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.15.0'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
 tags:
 - DataCite
 - DOI
 - 研究数据
 - 公开数据
-updated_at: '2026-12-07'
-creator_signature_file: templates/science--market--datacite-dois/versions/1.1.0/creator.sig
-creator_identity_file: templates/science--market--datacite-dois/versions/1.1.0/creator.identity
-package_manifest_file: templates/science--market--datacite-dois/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/science--market--datacite-dois/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/science--market--datacite-dois/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: 1ef2c73689b152d8cee49e7bc40a0f79640e6a1f39dfbab974d4f3e255957b39
-template_file: templates/science--market--datacite-dois/versions/1.1.0/template.yaml
-signature_file: templates/science--market--datacite-dois/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/science--market--datacite-dois/versions/1.1.1/creator.sig
+creator_identity_file: templates/science--market--datacite-dois/versions/1.1.1/creator.identity
+package_manifest_file: templates/science--market--datacite-dois/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/science--market--datacite-dois/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/science--market--datacite-dois/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 3d5ed1484e278b876a3f44c6daa67350d443f643068fa20a4b9fbce6c27a35cf
+template_file: templates/science--market--datacite-dois/versions/1.1.1/template.yaml
+signature_file: templates/science--market--datacite-dois/versions/1.1.1/template.yaml.sig

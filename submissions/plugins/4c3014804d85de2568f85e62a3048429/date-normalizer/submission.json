@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "processor",
+    "name": "日期时间归一",
+    "summary": "把中文/英文/相对时间统一成 ISO 8601（含时区），无法确定时如实标 unparsed 而不猜。"
+  },
+  "package_manifest_sha256": "bfb3dfd6b74736dd43fb6ad73a264cd321e1849b787e7ff275579afc5b646c77",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

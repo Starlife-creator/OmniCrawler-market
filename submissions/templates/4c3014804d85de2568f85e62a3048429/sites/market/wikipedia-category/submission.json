@@ -5,7 +5,7 @@
     "name": "Wikipedia 分类成员",
     "summary": "使用 MediaWiki 官方 Action API 采集 Wikipedia 分类成员"
   },
-  "package_manifest_sha256": "db41619d9a07167a9c954b0420c7bf8808d9cc4d686b99d0abea3e2b0196c3c4",
+  "package_manifest_sha256": "0c0da4fa2e45e972b817e8a68ee68fdeb310c73f240895cb42216cf9f0b4df38",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

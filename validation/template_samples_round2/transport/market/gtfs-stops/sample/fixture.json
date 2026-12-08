@@ -1,0 +1,8 @@
+{
+  "url": "https://transit.example.test/toy/stops.txt",
+  "parameters": {
+    "stops_file": "stops.txt"
+  },
+  "route": "signed_csv_to_records_local_file",
+  "note": "Illustrative HTTP URL is never contacted. Copy body.txt as stops.txt, install and enable the signed csv-to-records plugin, run the template, and compare exported stop columns. Not a built-in preview."
+}

@@ -1,0 +1,7 @@
+{
+  "url": "https://query.wikidata.org/sparql",
+  "parameters": {
+    "sparql": "SELECT ?site ?label ?count WHERE { VALUES (?site ?label ?count) { (<https://example.invalid/site/a> \"潮汐\"@zh 0) (<https://example.invalid/site/b> \"Dunes\"@en 12) } }"
+  },
+  "verification_kind": "builtin_processor"
+}

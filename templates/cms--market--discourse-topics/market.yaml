@@ -1,11 +1,11 @@
 id: cms/market/discourse-topics
 name: Discourse 公开话题列表
-version: 1.1.1
+version: 1.1.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/discourse
 summary: 采集 Discourse 公开的全站最新话题列表
-description_file: templates/cms--market--discourse-topics/versions/1.1.1/listing.md
+description_file: templates/cms--market--discourse-topics/versions/1.1.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据 Discourse 官方文档
@@ -15,11 +15,11 @@ tags:
 - 社区
 - JSON
 updated_at: '2026-12-08'
-creator_signature_file: templates/cms--market--discourse-topics/versions/1.1.1/creator.sig
-creator_identity_file: templates/cms--market--discourse-topics/versions/1.1.1/creator.identity
-package_manifest_file: templates/cms--market--discourse-topics/versions/1.1.1/package.manifest.json
-creator_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.1/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.1/package.manifest.maintainer.sig
-package_manifest_sha256: aaa1e73862f1bfab4cbd988b1286193b9b848dc770acbd89050fd8641ea7c564
-template_file: templates/cms--market--discourse-topics/versions/1.1.1/template.yaml
-signature_file: templates/cms--market--discourse-topics/versions/1.1.1/template.yaml.sig
+creator_signature_file: templates/cms--market--discourse-topics/versions/1.1.2/creator.sig
+creator_identity_file: templates/cms--market--discourse-topics/versions/1.1.2/creator.identity
+package_manifest_file: templates/cms--market--discourse-topics/versions/1.1.2/package.manifest.json
+creator_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.2/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.2/package.manifest.maintainer.sig
+package_manifest_sha256: 249d4d52cdd9c3ab93352660c755406a97806fe58f8fa3647093f9f26d0ecc06
+template_file: templates/cms--market--discourse-topics/versions/1.1.2/template.yaml
+signature_file: templates/cms--market--discourse-topics/versions/1.1.2/template.yaml.sig

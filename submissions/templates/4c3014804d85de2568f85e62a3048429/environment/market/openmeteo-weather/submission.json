@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "environment/weather",
+    "name": "Open-Meteo 天气预报",
+    "summary": "采集单个位置的逐小时温度、降水和风速预报。"
+  },
+  "package_manifest_sha256": "82d6335a25212467765d2b5d8b6acedc9b676655863c3511156d5b03faf9829d",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

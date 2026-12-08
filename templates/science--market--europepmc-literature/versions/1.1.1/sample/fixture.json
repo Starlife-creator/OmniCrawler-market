@@ -1,0 +1,9 @@
+{
+  "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=omni-fixture&format=json&resultType=lite&pageSize=2&cursorMark=%2A",
+  "parameters": {
+    "query": "omni-fixture",
+    "page_size": 2,
+    "max_pages": 1
+  },
+  "verification_kind": "builtin_processor"
+}

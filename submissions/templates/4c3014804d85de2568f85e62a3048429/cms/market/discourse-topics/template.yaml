@@ -3,8 +3,8 @@ template:
   id: cms/market/discourse-topics
   name: Discourse 公开话题列表
   category: cms/discourse
-  description: 采集 Discourse 公开话题列表及详情 JSON
-  version: 1.0.0
+  description: 采集 Discourse 公开的全站最新话题列表
+  version: 1.1.2
   tags:
   - Discourse
   - 论坛
@@ -18,7 +18,9 @@ template:
     site_url:
       label: Discourse 站点根地址
       required: true
-    end_page: '{label: 最大页码, default: 20}'
+    end_page:
+      label: 最多读取页数（1–100，含第一页）
+      default: 20
   url_patterns:
   - '*/latest.json*'
   - '*/top.json*'
@@ -39,6 +41,8 @@ template:
   verified_at: '2026-07-17'
   publisher: starlife
   author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 1.3.1
+  compatible_core: '>=1.3.1'
 project:
   name: discourse_topics
   workspace: work/discourse_topics
@@ -48,8 +52,9 @@ source:
   - '{{site_url}}/latest.json'
   max_pages: '{{end_page}}'
 crawl:
-  max_pages: 500
+  max_pages: 100
   concurrency: 2
+  max_depth: 99
 http:
   respect_robots: true
   delay_seconds: 1.0

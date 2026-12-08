@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fictional offline fixture</title></head>
+<body><main>
+<article data-testid="tweet">
+  <div data-testid="User-Name">Fixture Observatory</div>
+  <div data-testid="tweetText">Trial A: north roof.</div>
+  <a href="/lab_observatory/status/101"><time datetime="2025-03-01T05:10:00Z">Sample time</time></a>
+  <button data-testid="like"><span>0</span></button><button data-testid="retweet">2</button><button data-testid="reply">1</button>
+</article>
+<article data-testid="tweet">
+  <div data-testid="UserName">Fixture Observatory</div>
+  <div data-testid="tweetText">Trial B: 6°C &amp; windy.</div>
+  <a href="/lab_observatory/status/102"><time datetime="2025-03-02T06:15:00Z">Sample time</time></a>
+  <button data-testid="like"><span>8</span></button><button data-testid="retweet">0</button><button data-testid="reply">3</button>
+</article>
+</main></body></html>

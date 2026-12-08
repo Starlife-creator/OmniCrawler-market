@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "utility",
+    "name": "本地终态通知预览",
+    "summary": "根据显式终态事件生成本地通知预览，零权限，不发送 Webhook。"
+  },
+  "package_manifest_sha256": "8c27653732ba4f1c61fed7acaecae0712a099fc2a52fc41ba5aa2a167c3594da",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

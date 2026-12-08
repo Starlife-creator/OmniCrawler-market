@@ -1,0 +1,17 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "categorymembers": [
+      {
+        "pageid": 840011,
+        "ns": 0,
+        "title": "虚构潮汐样本"
+      },
+      {
+        "pageid": 840012,
+        "ns": 14,
+        "title": "Category:虚构沙丘样本"
+      }
+    ]
+  }
+}

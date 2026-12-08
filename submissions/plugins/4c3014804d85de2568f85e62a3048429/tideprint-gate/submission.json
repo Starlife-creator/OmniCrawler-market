@@ -1,6 +1,11 @@
 {
   "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
-  "package_manifest_sha256": "31214108e45e10773bf5ce102898c0a0acc652e69850c71c0bbfd95109591893",
+  "market_metadata": {
+    "category": "utility",
+    "name": "Tideprint Gate",
+    "summary": "以持久指纹建议条件重验证，并输出当前运行的可解释变化分类"
+  },
+  "package_manifest_sha256": "e45d7c5f56d66e7bd414f47f1bc07ee94f1f6201306b8572515febd529085677",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "ordering",
+    "name": "natural-sort",
+    "summary": "处理器对一次 JSON 输入中的对象数组或 items 数组排序；不跨页面重新排整次运行，也不作为逐记录转换器。数字相同即保留输入顺序。"
+  },
+  "package_manifest_sha256": "f8fc4eba78720730a4168c3efb836f183798eb4e164c15b6383682c023dce286",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "economy/development",
+    "name": "世界银行指标",
+    "summary": "使用世界银行开放数据 API 按国家与指标采集发展指标时间序列"
+  },
+  "package_manifest_sha256": "bbbd2bca1dd4ce4673b4055622d86b1119a470d6fcd4f1e357bea0aec43ec474",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

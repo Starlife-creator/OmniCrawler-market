@@ -1,0 +1,6 @@
+{
+  "url": "https://fixtures.example.test/offline/sample.geojson",
+  "parameters": {
+    "geojson_file": "sample.geojson"
+  }
+}

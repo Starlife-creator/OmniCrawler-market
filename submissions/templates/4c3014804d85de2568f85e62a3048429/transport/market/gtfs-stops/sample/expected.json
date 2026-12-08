@@ -1,0 +1,14 @@
+[
+  {
+    "stop_id": "0007",
+    "stop_name": "Sample Bay, East",
+    "stop_lat": "35.1000",
+    "stop_lon": "-120.2500"
+  },
+  {
+    "stop_id": "0008",
+    "stop_name": "示例码头",
+    "stop_lat": "35.1200",
+    "stop_lon": "-120.2000"
+  }
+]

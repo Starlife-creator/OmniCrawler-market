@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 PLUGIN_METADATA = {
     "name": "tideprint-gate",
-    "version": "0.4.2",
+    "version": "0.4.3",
     "api_version": 1,
     "description": "以持久指纹建议条件重验证，并输出当前运行的可解释变化分类",
     "plugin_types": ["processor", "hook"],

@@ -1,11 +1,11 @@
 id: transport/market/gtfs-static
 name: GTFS 静态数据 ZIP 下载
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: transport/transit
 summary: 从提供方下载一个 GTFS 静态 ZIP 附件。
-description_file: templates/transport--market--gtfs-static/versions/1.1.0/listing.md
+description_file: templates/transport--market--gtfs-static/versions/1.1.1/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.15.0'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
@@ -13,12 +13,12 @@ tags:
 - GTFS
 - 公共交通
 - 附件
-updated_at: '2026-12-07'
-creator_signature_file: templates/transport--market--gtfs-static/versions/1.1.0/creator.sig
-creator_identity_file: templates/transport--market--gtfs-static/versions/1.1.0/creator.identity
-package_manifest_file: templates/transport--market--gtfs-static/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/transport--market--gtfs-static/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/transport--market--gtfs-static/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: 34e2e915ec30a163f2f2d668d32d4c87e3f925bf29bc64bffc4377bc0968a357
-template_file: templates/transport--market--gtfs-static/versions/1.1.0/template.yaml
-signature_file: templates/transport--market--gtfs-static/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/transport--market--gtfs-static/versions/1.1.1/creator.sig
+creator_identity_file: templates/transport--market--gtfs-static/versions/1.1.1/creator.identity
+package_manifest_file: templates/transport--market--gtfs-static/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/transport--market--gtfs-static/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/transport--market--gtfs-static/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 85b890d1b90e3b172b95e5016765a3ee5d024333dda43e615853b0c4e62be700
+template_file: templates/transport--market--gtfs-static/versions/1.1.1/template.yaml
+signature_file: templates/transport--market--gtfs-static/versions/1.1.1/template.yaml.sig

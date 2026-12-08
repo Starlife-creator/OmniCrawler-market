@@ -1,25 +1,25 @@
 id: diff-report
 name: diff-report
-version: 1.1.1
+version: 1.1.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
-summary: 对比两次采集结果，产出新增/删除/修改三类差异摘要
-description_file: plugins/diff-report/versions/1.1.1/listing.md
+summary: 只作为处理器读取包含 previous 和 current 两组对象行的 JSON，两组均需显式提供且稳定键唯一；不把单条记录冒充两次运行。
+description_file: plugins/diff-report/versions/1.1.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
 tags:
 - processor
 updated_at: '2026-12-08'
-creator_signature_file: plugins/diff-report/versions/1.1.1/creator.sig
-creator_identity_file: plugins/diff-report/versions/1.1.1/creator.identity
-package_manifest_file: plugins/diff-report/versions/1.1.1/package.manifest.json
-creator_package_signature_file: plugins/diff-report/versions/1.1.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/diff-report/versions/1.1.1/package.manifest.maintainer.sig
-package_manifest_sha256: 87ebc0272d964dde781a4e210c35eb45f0c026be5268231e90efaa61be3f20c0
-plugin_file: plugins/diff-report/versions/1.1.1/plugin.py
-signature_file: plugins/diff-report/versions/1.1.1/plugin.py.sig
+creator_signature_file: plugins/diff-report/versions/1.1.2/creator.sig
+creator_identity_file: plugins/diff-report/versions/1.1.2/creator.identity
+package_manifest_file: plugins/diff-report/versions/1.1.2/package.manifest.json
+creator_package_signature_file: plugins/diff-report/versions/1.1.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/diff-report/versions/1.1.2/package.manifest.maintainer.sig
+package_manifest_sha256: 447f713377c142dca9d33d242d420ea62bdc3ab659800e655f27e0a0db83f0ca
+plugin_file: plugins/diff-report/versions/1.1.2/plugin.py
+signature_file: plugins/diff-report/versions/1.1.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

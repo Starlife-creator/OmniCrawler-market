@@ -1,0 +1,7 @@
+{
+  "url": "https://data.sec.gov/submissions/CIK0000000407.json",
+  "parameters": {
+    "cik": "0000000407"
+  },
+  "verification_kind": "builtin_processor"
+}

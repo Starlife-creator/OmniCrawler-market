@@ -1,0 +1,20 @@
+{
+  "route": "loopback_pipeline_then_compare_runs",
+  "method": "Run each variant in an independent workspace. In each, first use ../../sample/body.txt; then rerun the same URL with one of the HTTP 200 responses below. Compare their run IDs.",
+  "variants": [
+    {
+      "response": "response-error.json",
+      "required_confirmed_removed": 0,
+      "must_not_report": "successful verified empty collection"
+    },
+    {
+      "response": "response-empty.json",
+      "expected_record_count": 0,
+      "expected_confirmed_removed": 2
+    }
+  ],
+  "expected_baseline_ids": [
+    901,
+    902
+  ]
+}

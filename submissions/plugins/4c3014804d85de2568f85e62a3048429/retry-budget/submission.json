@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "reliability",
+    "name": "retry-budget",
+    "summary": "诊断处理器只读用户提供的 JSON 观察值，输出可审阅的重试建议，不消费决策、不接管调度、不新增请求。不再声明自动 hook。"
+  },
+  "package_manifest_sha256": "15cfe370779f9325b0371f6affd7a23c7a48907b021fde62316bb1b5534106bd",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

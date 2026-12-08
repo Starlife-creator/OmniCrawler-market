@@ -1,0 +1,8 @@
+{
+  "url": "https://gitlab.com/api/v4/projects?visibility=public&order_by=last_activity_at",
+  "parameters": {
+    "visibility": "public",
+    "order_by": "last_activity_at",
+    "max_pages": 1
+  }
+}

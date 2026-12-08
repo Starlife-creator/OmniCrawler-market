@@ -4,7 +4,7 @@ template:
   name: 小红书笔记采集
   category: social/xiaohongshu
   description: 采集小红书搜索页、话题标签页或用户主页的笔记列表，自动提取标题、作者、点赞/收藏等互动数据
-  version: 1.0.0
+  version: 1.0.2
   tags:
   - xiaohongshu
   - social
@@ -16,11 +16,13 @@ template:
   capabilities:
   - browser
   - auto-extraction
-  - pagination
+  - current-page
   intents:
   - collect_section
   recommended_when: 需要采集小红书上特定关键词、话题或用户的笔记内容
-  limitations: 小红书反爬严格，需要已登录的浏览器会话；建议使用高隐身等级 + 较长延迟
+  limitations: '仅处理当前会话可见、用户获授权的页面内容。卡片结构发生变化时，请先试跑并核对卡片数、缺失字段和链接。
+
+    仅采集当前会话中已渲染的当前页面；不会自动滚动、打开下一页或回补历史。合成 HTML 样本不代表浏览器或线上访问已验证。'
   domains:
   - xiaohongshu.com
   - www.xiaohongshu.com
@@ -41,6 +43,8 @@ template:
   publisher: starlife
   author_fingerprint: 4c3014804d85de2568f85e62a3048429
   license: OmniCrawler-MIT; 仅公开内容; 须符合小红书服务条款
+  min_core_version: 0.11.1
+  compatible_core: '>=0.11.1'
 project:
   name: xiaohongshu_notes
   workspace: work/xiaohongshu_notes
@@ -54,8 +58,8 @@ crawl:
   - note
   - item
   - card
-  max_pages: 200
-  max_depth: 2
+  max_pages: 1
+  max_depth: 0
   same_host: true
   concurrency: 1
 http:
@@ -63,7 +67,7 @@ http:
   delay_seconds: 4.0
   auto_browser_fallback: true
 extract:
-  mode: auto
+  mode: html
   fields:
     title:
       selector: .title, .note-title, [data-v] .title
@@ -80,4 +84,5 @@ extract:
     note_url:
       selector: a[href*="/explore/"]
       selector_type: css
-      attribute: href
+      attr: href
+  item_selector: .note-item

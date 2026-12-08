@@ -1,0 +1,8 @@
+{
+  "url": "https://zh.wikipedia.org/w/api.php",
+  "parameters": {
+    "language": "zh",
+    "category_name": "虚构海岸样本"
+  },
+  "verification_kind": "builtin_processor"
+}

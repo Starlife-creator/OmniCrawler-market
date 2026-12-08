@@ -4,7 +4,7 @@ template:
   name: 微博搜索采集
   category: social/weibo
   description: 采集微博搜索页或话题页的帖子列表，自动提取内容、作者、转发/评论/点赞数据
-  version: 1.0.0
+  version: 1.0.2
   tags:
   - weibo
   - social
@@ -15,11 +15,13 @@ template:
   capabilities:
   - browser
   - auto-extraction
-  - pagination
+  - current-page
   intents:
   - collect_section
   recommended_when: 需要采集微博关键词搜索结果或话题标签页的帖子
-  limitations: 需要已登录的微博账号；微博反爬较严，建议使用 browser 模式 + 较长延迟
+  limitations: '仅处理当前会话可见、用户获授权的页面内容。卡片结构发生变化时，请先试跑并核对卡片数、缺失字段和链接。
+
+    仅采集当前会话中已渲染的当前页面；不会自动滚动、打开下一页或回补历史。合成 HTML 样本不代表浏览器或线上访问已验证。'
   domains:
   - weibo.com
   - s.weibo.com
@@ -38,6 +40,8 @@ template:
   publisher: starlife
   author_fingerprint: 4c3014804d85de2568f85e62a3048429
   license: OmniCrawler-MIT; 仅公开内容; 须符合微博服务条款
+  min_core_version: 0.11.1
+  compatible_core: '>=0.11.1'
 project:
   name: weibo_search
   workspace: work/weibo_search
@@ -51,8 +55,8 @@ crawl:
   - weibo
   - WB_feed
   - card-wrap
-  max_pages: 200
-  max_depth: 2
+  max_pages: 1
+  max_depth: 0
   same_host: true
   concurrency: 1
 http:
@@ -60,7 +64,7 @@ http:
   delay_seconds: 3.0
   auto_browser_fallback: true
 extract:
-  mode: auto
+  mode: html
   fields:
     author:
       selector: .name, .W_autocut
@@ -80,3 +84,4 @@ extract:
     likes:
       selector: '[node-type="like"] span, .woo-like-count'
       selector_type: css
+  item_selector: .card-wrap

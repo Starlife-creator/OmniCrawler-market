@@ -1,0 +1,7 @@
+{
+  "url": "https://api.openaq.org/v3/locations?iso=FI&limit=2",
+  "parameters": {
+    "country": "FI",
+    "limit": "2"
+  }
+}

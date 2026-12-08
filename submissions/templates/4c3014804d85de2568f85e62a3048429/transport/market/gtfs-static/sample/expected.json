@@ -1,0 +1,18 @@
+[
+  {
+    "assertion": "saved_attachment",
+    "input": "feed.zip",
+    "bytes": 1091,
+    "sha256": "a30756b0e7ae438b3529cc079d82da8a25f9088eb4aaaa6c115b6fc5a2418916"
+  },
+  {
+    "assertion": "archive_member",
+    "path": "stops.txt",
+    "bytes": 117,
+    "sha256": "1ead8146b0bbf5640e1ce0bcc9e06231e767fe89a129952adeb93c633e197d37",
+    "stop_ids": [
+      "0007",
+      "0008"
+    ]
+  }
+]

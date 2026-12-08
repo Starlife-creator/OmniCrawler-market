@@ -85,3 +85,9 @@
 ## 许可
 
 MIT。
+
+processor.process / parser.process 的 options.item_type（或 types）支持完整类型 URI 或完整短名，可传字符串/数组。不以子串匹配，例如 Product 不匹配 ProductGroup。
+
+## 1.0.2
+
+只提取实际内容中的 microdata。template、script、style、noscript 内的整个子树（包括嵌套模板、属性值与 itemscope）不会新增记录或污染外层实体。

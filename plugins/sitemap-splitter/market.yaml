@@ -1,11 +1,11 @@
 id: sitemap-splitter
 name: sitemap-splitter
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: discovery
-summary: 解析 sitemap 索引并展开为 URL 清单（递归上限/相对路径/优先级过滤）
-description_file: plugins/sitemap-splitter/versions/1.0.1/listing.md
+summary: 解析器、处理器只读已取得的 sitemap XML，分别输出页面或子站点地图记录，不跟随链接。
+description_file: plugins/sitemap-splitter/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
@@ -13,14 +13,14 @@ tags:
 - processor
 - parser
 updated_at: '2026-12-08'
-creator_signature_file: plugins/sitemap-splitter/versions/1.0.1/creator.sig
-creator_identity_file: plugins/sitemap-splitter/versions/1.0.1/creator.identity
-package_manifest_file: plugins/sitemap-splitter/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/sitemap-splitter/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/sitemap-splitter/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: bf71def8dfac3cb996a680d9eb43e0742c7ef0f408eab104fb7e90a10e82a10d
-plugin_file: plugins/sitemap-splitter/versions/1.0.1/plugin.py
-signature_file: plugins/sitemap-splitter/versions/1.0.1/plugin.py.sig
+creator_signature_file: plugins/sitemap-splitter/versions/1.0.2/creator.sig
+creator_identity_file: plugins/sitemap-splitter/versions/1.0.2/creator.identity
+package_manifest_file: plugins/sitemap-splitter/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/sitemap-splitter/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/sitemap-splitter/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: b33c21087142d3a33900fd75133f14f10e76358fc128a3ecef5ccb7a13dbda24
+plugin_file: plugins/sitemap-splitter/versions/1.0.2/plugin.py
+signature_file: plugins/sitemap-splitter/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

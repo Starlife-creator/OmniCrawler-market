@@ -1,0 +1,51 @@
+{
+  "data": [
+    {
+      "id": "10.5555/omni-fixture.tides",
+      "type": "dois",
+      "attributes": {
+        "titles": [
+          {
+            "title": "Tidal samples"
+          },
+          {
+            "title": "潮汐样本",
+            "lang": "zh"
+          }
+        ],
+        "creators": [
+          {
+            "name": "Estuary Fixture Lab",
+            "nameType": "Organizational"
+          }
+        ],
+        "publisher": "Synthetic Archive",
+        "publicationYear": 2024,
+        "rightsList": [
+          {
+            "rights": "CC0",
+            "rightsIdentifier": "CC0-1.0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "10.5555/omni-fixture.dunes",
+      "type": "dois",
+      "attributes": {
+        "titles": [
+          {
+            "title": "Dune counts"
+          }
+        ],
+        "creators": [],
+        "publisher": "Dune Fixture Lab",
+        "publicationYear": 2024,
+        "rightsList": []
+      }
+    }
+  ],
+  "meta": {
+    "total": 2
+  }
+}

@@ -5,7 +5,7 @@
     "name": "Shopify 公开商品与集合",
     "summary": "读取商店公开 products.json 返回的一批商品，一件商品一条记录。"
   },
-  "package_manifest_sha256": "fe9d2d5f12cdfba6925fb870552408eac3ab5a830d9b1a54f3c12a7f9a8785ad",
+  "package_manifest_sha256": "da873fadf50a3d4d548643f1c6f4f59fb0a208bd42e3b2eaf43700f7ff012b9e",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

@@ -1,0 +1,17 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "categorymembers": [
+      {
+        "pageid": 901,
+        "ns": 0,
+        "title": "Harbor North"
+      },
+      {
+        "pageid": 902,
+        "ns": 14,
+        "title": "Category:Coastal maps"
+      }
+    ]
+  }
+}

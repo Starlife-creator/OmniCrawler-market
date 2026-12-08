@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -15,37 +16,31 @@ from generate_discovery_page import build_site
 
 
 def _probe_dom(file: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    diagnostics = []
     for name in ("google-chrome", "chromium", "chromium-browser"):
         exe = shutil.which(name)
-        if (
-            exe
-            and subprocess.run(
-                [exe, "--version"], capture_output=True, timeout=5, check=False
-            ).returncode
-            == 0
-        ):
-            return subprocess.run(
-                [
-                    exe,
-                    "--headless",
-                    "--disable-background-networking",
-                    "--disable-component-update",
-                    f"--user-data-dir={file.parent / 'profile'}",
-                    "--dump-dom",
-                    file.as_uri(),
-                ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=True,
-                timeout=30,
-            ).stdout
+        if not exe:
+            continue
+        for attempt in range(2):
+            try:
+                subprocess.run([exe, "--version"], capture_output=True, timeout=5, check=True)
+                return subprocess.run(
+                    [exe, "--headless", "--disable-background-networking", "--disable-component-update",
+                     f"--user-data-dir={file.parent / f'profile-{name}-{attempt}'}", "--dump-dom", file.as_uri()],
+                    capture_output=True, text=True, encoding="utf-8", check=True, timeout=30,
+                ).stdout
+            except (OSError, subprocess.SubprocessError) as exc:
+                diagnostics.append(f"{name} attempt {attempt + 1}: {str(exc)[:250]}")
 
-    # The desktop development environment may provide Qt's embedded Chromium instead.
+    # An actual rendering assertion remains mandatory on CI; unavailable local engines can skip.
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    qt_web = pytest.importorskip(
-        "PySide6.QtWebEngineCore", reason="requires local Chrome or Qt WebEngine"
-    )
+    try:
+        from PySide6 import QtWebEngineCore as qt_web
+    except ImportError:
+        reason = "No working Chrome or Qt WebEngine; " + "; ".join(diagnostics)
+        if os.getenv("CI"):
+            pytest.fail(reason)
+        pytest.skip(reason)
     from PySide6.QtCore import QEvent, QEventLoop, QTimer, QUrl
     from PySide6.QtWidgets import QApplication
 
@@ -127,3 +122,19 @@ def test_real_catalog_reflows_without_hiding_wide_listing_content(
             assert s["sameRow"] == (s["width"] == 1024), s
         if s["page"] == "wide" and s["width"] == 320:
             assert s["scrollableBlocks"] == [True, True], s
+
+
+def test_browser_probe_retries_a_version_timeout_without_skipping_render(tmp_path, monkeypatch):
+    file = tmp_path / "probe.html"
+    file.write_text("<!doctype html>")
+    monkeypatch.setattr(shutil, "which", lambda name: name)
+    calls = []
+    def fake(argv, **kwargs):
+        calls.append((tuple(argv), kwargs["timeout"]))
+        if len(calls) == 1:
+            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        return subprocess.CompletedProcess(argv, 0, stdout="<output>measured</output>")
+    monkeypatch.setattr(subprocess, "run", fake)
+    assert _probe_dom(file, monkeypatch) == "<output>measured</output>"
+    assert [limit for _, limit in calls] == [5, 5, 30]
+    assert "--dump-dom" in calls[-1][0]

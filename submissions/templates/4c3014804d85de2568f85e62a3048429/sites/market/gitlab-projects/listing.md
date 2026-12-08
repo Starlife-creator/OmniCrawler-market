@@ -55,3 +55,8 @@ omnicrawler run --config gitlab_projects.yaml --max-pages 2
 ## 许可
 
 GitLab API 受其服务条款约束；项目内容保留各自的开源许可。
+
+## 使用范围与离线验收
+
+- 页数预算包含首页；在协议终止或达到预算时停止。达到预算不表示已经取完整个结果集。
+- 内附可重复的合成正例（sample/fixture.json、body.txt、expected.json），仅验证内置处理器的离线输出，不证明网络、登录、分页或真实站点可用。

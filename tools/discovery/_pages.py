@@ -687,7 +687,7 @@ def _card(
             part
             for part in (
                 _tag_buttons(platforms, platform=True),
-                _chips(architectures, "chip", "arch"),
+                _chips(_component_platform_pairs(entry) or architectures, "chip", "arch"),
                 _chips([engine] if (is_ocr and engine) else [], "chip", "type"),
                 _tag_buttons(tags),
             )
@@ -1057,6 +1057,16 @@ def _package_trust_rows(entry: dict, *, official: set[str], repo: str) -> list[t
     return rows
 
 
+def _component_platform_pairs(entry: dict) -> list[str]:
+    matrix = entry.get("platform_matrix") or entry.get("platform_architectures")
+    if not isinstance(matrix, dict) or not matrix:
+        return []
+    # A sparse platform_architectures map overrides only its named platforms.
+    return [f"{platform} / {arch}" for platform in entry.get("platforms", [])
+            for arches in [matrix.get(platform, [] if entry.get("platform_matrix") else entry.get("architectures", []))]
+            if isinstance(arches, (list, dict)) for arch in arches]
+
+
 def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, str, list[tuple[str, str]]]:
     """渲染组件专属的（安装指引面板、配方与上游构件面板、信任事实行）。"""
     recipe_file = str(entry.get("recipe_file") or "")
@@ -1105,11 +1115,13 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
         else '<p class="note">未声明上游构件。</p>'
     )
 
+    pairs = _component_platform_pairs(entry)
     recipe_rows: list[tuple[str, str]] = [
         ("托管边界", f'<span class="b b-recipe">{_esc(_COMPONENT_BADGE_TEXT)}</span>'),
         ("提供的能力 ID", " ".join(f"<code>{_esc(cap)}</code>" for cap in _component_provides(entry))),
+        ("平台 / 架构组合", _detail_chips(pairs, "chip", "arch")),
         ("支持平台", _detail_chips(platforms, "chip", "plat")),
-        ("支持架构", _detail_chips(architectures, "chip", "arch")),
+        ("支持架构", _detail_chips(architectures, "chip", "arch") if not pairs else ""),
         ("目标引擎", f"<code>{_esc(entry_engine)}</code>" if entry_engine else ""),
         ("入口协议", f"<code>{_esc(entry_protocol)}</code>" if entry_protocol else ""),
         ("装配路径", f"<code>{_esc(entry_path)}</code>" if entry_path else ""),
@@ -1147,6 +1159,7 @@ def _detail_page(
     site_root_url: str,
     siblings: list[dict],
     listing_markdown: str | None,
+    template_evidence: tuple[str, list[tuple[str, str, bool]]] | None = None,
 ) -> str:
     id_ = str(entry.get("id") or "")
     name = str(entry.get("name") or id_)
@@ -1195,6 +1208,8 @@ def _detail_page(
             ("配方 SHA-256", f'<code class="hash">{_esc(entry.get("recipe_digest"))}</code>' if entry.get("recipe_digest") else ""),
             (_COMPONENT_BYTES_LABEL, _esc(size_text or "未提供")),
         ]
+        if pairs := _component_platform_pairs(entry):
+            platforms, architectures = pairs, []
         head_tags = " ".join(
             part
             for part in (
@@ -1236,8 +1251,15 @@ def _detail_page(
             install_title = "模板导入指引"
             install_hint = "在 OmniCrawler 客户端市场中找到模板并安装；验签通过后可从模板库导入项目配置。"
             install_note = "下载模板可能需要联网；导入不会运行采集任务，也不会授予联网权限。"
-            middle_panel = """<section class="panel">
-<h2>运行时网络访问</h2>
+            evidence, requirements = template_evidence or ("当前签名包未核验到固定样本", [])
+            dep_links = []
+            for plugin_id, constraint, available in requirements:
+                name = f"<code>{_esc(plugin_id)} {_esc(constraint)}</code>"
+                dep_links.append(f'<a href="{rel}{_esc(plugin_id)}.html">{name}</a>' if available else name)
+            dependencies = "、".join(dep_links) or "未声明外部插件"
+            middle_panel = f"""<section class="panel"><h2>样本与运行依赖</h2>
+<p>固定样本：{_esc(evidence)}。</p><p>需要的插件：{dependencies}。安装模板不会自动安装或启用插件。</p></section>
+<section class="panel"><h2>运行时网络访问</h2>
 <p>采集任务可能访问外部站点，模板目录不提供运行时域名清单。运行采集任务前，请在项目中核对数据源、目标域名和网络设置。</p>
 </section>"""
         else:

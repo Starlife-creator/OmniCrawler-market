@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "transport/transit",
+    "name": "GTFS 静态数据 ZIP 下载",
+    "summary": "从提供方下载一个 GTFS 静态 ZIP 附件。"
+  },
+  "package_manifest_sha256": "85b890d1b90e3b172b95e5016765a3ee5d024333dda43e615853b0c4e62be700",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

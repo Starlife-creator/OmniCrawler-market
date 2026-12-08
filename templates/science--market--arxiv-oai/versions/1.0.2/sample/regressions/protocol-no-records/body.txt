@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+  <responseDate>2026-01-03T00:00:00Z</responseDate>
+  <request verb="ListRecords" metadataPrefix="arXiv" from="2026-01-01" until="2026-01-02">https://oaipmh.arxiv.org/oai</request>
+  <error code="noRecordsMatch">No records match the test window</error>
+</OAI-PMH>

@@ -1,0 +1,16 @@
+[
+  {
+    "form": "10-Q",
+    "accession": "0000000407-26-000011",
+    "filing_date": "2026-04-15",
+    "report_date": "2026-03-31",
+    "primary_doc": "fixture-quarter.htm"
+  },
+  {
+    "form": "8-K",
+    "accession": "0000000407-26-000022",
+    "filing_date": "2026-04-22",
+    "report_date": "2026-04-21",
+    "primary_doc": "fixture-notice.htm"
+  }
+]

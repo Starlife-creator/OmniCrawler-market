@@ -3,9 +3,9 @@
   "market_metadata": {
     "category": "cms/discourse",
     "name": "Discourse 公开话题列表",
-    "summary": "采集 Discourse 公开话题列表及详情 JSON"
+    "summary": "采集 Discourse 公开的全站最新话题列表"
   },
-  "package_manifest_sha256": "dcd907175974351bf6623b987c2acd77c46b30c66e3bd624e4062d63c2409970",
+  "package_manifest_sha256": "249d4d52cdd9c3ab93352660c755406a97806fe58f8fa3647093f9f26d0ecc06",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

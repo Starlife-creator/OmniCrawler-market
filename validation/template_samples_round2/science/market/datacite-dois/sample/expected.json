@@ -1,0 +1,33 @@
+[
+  {
+    "doi": "10.5555/omni-fixture.tides",
+    "titles": [
+      {
+        "title": "Tidal samples"
+      },
+      {
+        "title": "潮汐样本",
+        "lang": "zh"
+      }
+    ],
+    "publisher": "Synthetic Archive",
+    "year": 2024,
+    "rights": [
+      {
+        "rights": "CC0",
+        "rightsIdentifier": "CC0-1.0"
+      }
+    ]
+  },
+  {
+    "doi": "10.5555/omni-fixture.dunes",
+    "titles": [
+      {
+        "title": "Dune counts"
+      }
+    ],
+    "publisher": "Dune Fixture Lab",
+    "year": 2024,
+    "rights": []
+  }
+]

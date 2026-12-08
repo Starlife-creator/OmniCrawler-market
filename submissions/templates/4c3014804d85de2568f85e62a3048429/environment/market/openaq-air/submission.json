@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "environment/air",
+    "name": "OpenAQ 空气质量监测站",
+    "summary": "用 OpenAQ v3 Locations API 获取指定国家的监测站清单"
+  },
+  "package_manifest_sha256": "0f1d4e0f968ef767bfc3f08dcbc1ca883efb45e237926e8eadac556b12a7c002",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

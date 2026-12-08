@@ -1,11 +1,11 @@
 id: science/market/arxiv-oai
 name: arXiv OAI-PMH 收割
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: science/preprint
 summary: 使用 arXiv OAI-PMH 接口按日期窗口收割预印本元数据（标识、标题、作者、分类）
-description_file: templates/science--market--arxiv-oai/versions/1.0.1/listing.md
+description_file: templates/science--market--arxiv-oai/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
@@ -15,11 +15,11 @@ tags:
 - 预印本
 - 公开数据
 updated_at: '2026-12-08'
-creator_signature_file: templates/science--market--arxiv-oai/versions/1.0.1/creator.sig
-creator_identity_file: templates/science--market--arxiv-oai/versions/1.0.1/creator.identity
-package_manifest_file: templates/science--market--arxiv-oai/versions/1.0.1/package.manifest.json
-creator_package_signature_file: templates/science--market--arxiv-oai/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: templates/science--market--arxiv-oai/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: 99c8e44dce6e835480123a9d6787fe5c5a9c0d0f5eaa87f7f5f508afd41a27e8
-template_file: templates/science--market--arxiv-oai/versions/1.0.1/template.yaml
-signature_file: templates/science--market--arxiv-oai/versions/1.0.1/template.yaml.sig
+creator_signature_file: templates/science--market--arxiv-oai/versions/1.0.2/creator.sig
+creator_identity_file: templates/science--market--arxiv-oai/versions/1.0.2/creator.identity
+package_manifest_file: templates/science--market--arxiv-oai/versions/1.0.2/package.manifest.json
+creator_package_signature_file: templates/science--market--arxiv-oai/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: templates/science--market--arxiv-oai/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 976ed1c940ac472d0d2486765ea36ad47b3b58821e1e9fef94d956facdc59dc5
+template_file: templates/science--market--arxiv-oai/versions/1.0.2/template.yaml
+signature_file: templates/science--market--arxiv-oai/versions/1.0.2/template.yaml.sig

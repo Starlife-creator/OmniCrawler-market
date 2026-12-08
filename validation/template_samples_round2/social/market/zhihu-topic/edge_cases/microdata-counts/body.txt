@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Fictional offline fixture</title></head>
+<body><main>
+<article class="List-item"><h2 class="QuestionItem-title"><a href="/question/201">如何记录蓝色刻度？</a></h2><p class="RichText">样本蓝记录。</p>
+ <meta itemprop="answerCount" content="0"><meta itemprop="followerCount" content="11"><span class="AuthorInfo-name">虚构蓝</span></article>
+<article class="List-item"><h2 class="ContentItem-title"><a href="/question/202">如何记录黄色刻度？</a></h2><p class="ContentItem-excerpt">样本黄记录。</p>
+ <span class="QuestionItem-answerCount">6</span><span class="NumberBoard-itemValue">0</span><a class="UserLink-link">虚构黄</a></article>
+</main></body></html>

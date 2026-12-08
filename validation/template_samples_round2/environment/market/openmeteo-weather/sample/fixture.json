@@ -1,0 +1,9 @@
+{
+  "url": "https://api.open-meteo.com/v1/forecast?latitude=45.5&longitude=-72.25&hourly=temperature_2m%2Cprecipitation%2Cwind_speed_10m&past_days=0&timezone=auto",
+  "parameters": {
+    "latitude": "45.5",
+    "longitude": "-72.25",
+    "past_days": "0"
+  },
+  "validation_route": "strict_plugin:hourly-weather-rows"
+}

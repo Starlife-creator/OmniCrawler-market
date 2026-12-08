@@ -1,0 +1,7 @@
+{
+  "url": "https://wiki.example.test/w/api.php?action=query&list=categorymembers&cmtitle=Category%3ALab+%26+Coast&cmlimit=max&format=json",
+  "parameters": {
+    "site_url": "https://wiki.example.test",
+    "category_name": "Lab & Coast"
+  }
+}

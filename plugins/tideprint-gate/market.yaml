@@ -1,11 +1,11 @@
 id: tideprint-gate
 name: Tideprint Gate
-version: 0.4.2
+version: 0.4.3
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: utility
 summary: 以持久指纹建议条件重验证，并输出当前运行的可解释变化分类
-description_file: plugins/tideprint-gate/versions/0.4.2/listing.md
+description_file: plugins/tideprint-gate/versions/0.4.3/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.3.1'
 license: MIT
@@ -15,14 +15,14 @@ tags:
 - change-detection
 - bounded-state
 updated_at: '2026-12-08'
-creator_signature_file: plugins/tideprint-gate/versions/0.4.2/creator.sig
-creator_identity_file: plugins/tideprint-gate/versions/0.4.2/creator.identity
-package_manifest_file: plugins/tideprint-gate/versions/0.4.2/package.manifest.json
-creator_package_signature_file: plugins/tideprint-gate/versions/0.4.2/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/tideprint-gate/versions/0.4.2/package.manifest.maintainer.sig
-package_manifest_sha256: 31214108e45e10773bf5ce102898c0a0acc652e69850c71c0bbfd95109591893
-plugin_file: plugins/tideprint-gate/versions/0.4.2/plugin.py
-signature_file: plugins/tideprint-gate/versions/0.4.2/plugin.py.sig
+creator_signature_file: plugins/tideprint-gate/versions/0.4.3/creator.sig
+creator_identity_file: plugins/tideprint-gate/versions/0.4.3/creator.identity
+package_manifest_file: plugins/tideprint-gate/versions/0.4.3/package.manifest.json
+creator_package_signature_file: plugins/tideprint-gate/versions/0.4.3/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/tideprint-gate/versions/0.4.3/package.manifest.maintainer.sig
+package_manifest_sha256: e45d7c5f56d66e7bd414f47f1bc07ee94f1f6201306b8572515febd529085677
+plugin_file: plugins/tideprint-gate/versions/0.4.3/plugin.py
+signature_file: plugins/tideprint-gate/versions/0.4.3/plugin.py.sig
 permissions:
 - state:read
 - state:write

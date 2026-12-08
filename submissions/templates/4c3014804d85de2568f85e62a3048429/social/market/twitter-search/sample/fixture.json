@@ -1,0 +1,7 @@
+{
+  "url": "https://social.example.test/search?q=sample",
+  "parameters": {
+    "search_url": "https://social.example.test/search?q=sample"
+  },
+  "verification_kind": "builtin_processor"
+}

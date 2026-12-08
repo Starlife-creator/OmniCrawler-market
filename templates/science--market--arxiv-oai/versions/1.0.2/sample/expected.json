@@ -1,0 +1,36 @@
+[
+  {
+    "identifier": "oai:arXiv.org:2601.99001",
+    "datestamp": "2026-01-01",
+    "title": "A synthetic coastal index",
+    "authors": [
+      {
+        "keyname": "Sample",
+        "forenames": "Nia"
+      }
+    ],
+    "categories": [
+      "cs.DL",
+      "cs.IR"
+    ]
+  },
+  {
+    "identifier": "oai:arXiv.org:2601.99002",
+    "datestamp": "2026-01-02",
+    "title": "Counting & comparing synthetic paths",
+    "authors": [
+      {
+        "keyname": "Fixture",
+        "forenames": "Hua"
+      },
+      {
+        "keyname": "Example",
+        "forenames": "Ari",
+        "suffix": "Jr."
+      }
+    ],
+    "categories": [
+      "math.CO"
+    ]
+  }
+]

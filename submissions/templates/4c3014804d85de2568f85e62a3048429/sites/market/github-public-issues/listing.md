@@ -29,3 +29,8 @@
 1. GUI 模板市场安装
 2. 新建任务填写 owner/repository
 3. 运行后 JSONL/CSV/XLSX 输出
+
+## 使用范围与离线验收
+
+- GitHub Issues 端点也可能返回拉取请求；pull_request_url、pull_request_api_url 分别直接取自原始响应的 HTML/API 地址，普通 issue 留缺失。
+- 内附可重复的合成正例（sample/fixture.json、body.txt、expected.json），仅验证内置处理器的离线输出，不证明网络、登录、分页或真实站点可用。

@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "science/preprint",
+    "name": "arXiv OAI-PMH 收割",
+    "summary": "使用 arXiv OAI-PMH 接口按日期窗口收割预印本元数据（标识、标题、作者、分类）"
+  },
+  "package_manifest_sha256": "976ed1c940ac472d0d2486765ea36ad47b3b58821e1e9fef94d956facdc59dc5",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

@@ -1,25 +1,26 @@
 id: json-schema-lite
 name: json-schema-lite
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: validation
-summary: 用 JSON-Schema 子集校验记录，失败不丢数据只附路径级错误
-description_file: plugins/json-schema-lite/versions/1.0.1/listing.md
+summary: 处理器对输入的 JSON 对象数组或 items 数组按 options.schema 校验，保留原始字段并标注不匹配。没有导出前 hook；需阻断交付请使用
+  validate-items。
+description_file: plugins/json-schema-lite/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
 tags:
 - processor
 updated_at: '2026-12-08'
-creator_signature_file: plugins/json-schema-lite/versions/1.0.1/creator.sig
-creator_identity_file: plugins/json-schema-lite/versions/1.0.1/creator.identity
-package_manifest_file: plugins/json-schema-lite/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/json-schema-lite/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/json-schema-lite/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: 2fa9a48bcdce7a138f88a89bd81dab064fe8f8092de7393f3f4cfb904ce4b472
-plugin_file: plugins/json-schema-lite/versions/1.0.1/plugin.py
-signature_file: plugins/json-schema-lite/versions/1.0.1/plugin.py.sig
+creator_signature_file: plugins/json-schema-lite/versions/1.0.2/creator.sig
+creator_identity_file: plugins/json-schema-lite/versions/1.0.2/creator.identity
+package_manifest_file: plugins/json-schema-lite/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/json-schema-lite/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/json-schema-lite/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 3e8843c8c38897da6f21caed25af8144e3563ad6099b00e9a11efe7a74f8a0b5
+plugin_file: plugins/json-schema-lite/versions/1.0.2/plugin.py
+signature_file: plugins/json-schema-lite/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "utility",
+    "name": "validate-items",
+    "summary": "分页检查本次运行的必填字段、重复键和异常内容，按任务策略报告或阻止交付。"
+  },
+  "package_manifest_sha256": "48ab1d81773ddf39099144be8042a308643b99740c239ab42091190853a189a0",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

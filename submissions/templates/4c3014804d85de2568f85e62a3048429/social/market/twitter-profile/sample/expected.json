@@ -1,0 +1,18 @@
+[
+  {
+    "author": "Fixture Observatory",
+    "content": "Trial A: north roof.",
+    "timestamp": "2025-03-01T05:10:00Z",
+    "likes": "0",
+    "retweets": "2",
+    "tweet_url": "https://social.example.test/lab_observatory/status/101"
+  },
+  {
+    "author": "Fixture Observatory",
+    "content": "Trial B: 6°C & windy.",
+    "timestamp": "2025-03-02T06:15:00Z",
+    "likes": "8",
+    "retweets": "0",
+    "tweet_url": "https://social.example.test/lab_observatory/status/102"
+  }
+]

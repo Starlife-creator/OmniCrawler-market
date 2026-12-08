@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "science/knowledge",
+    "name": "Wikidata SPARQL 查询",
+    "summary": "向 Wikidata Query Service 提交 SELECT 查询，交付 results.bindings 中的逐行变量绑定。"
+  },
+  "package_manifest_sha256": "87d9bc90e9cd0b2f7d47d5081cec1cf51c28ddef885151fcad2fc52ccf1dd5dd",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "page": 1,
+    "limit": 2,
+    "found": 3
+  },
+  "results": [
+    {
+      "id": 4201,
+      "name": "Fixture inlet",
+      "country": {
+        "id": 99,
+        "code": "FI",
+        "name": "Finland"
+      },
+      "isMobile": false,
+      "sensors": []
+    },
+    {
+      "id": 4202,
+      "name": "Fixture jetty",
+      "country": {
+        "id": 99,
+        "code": "FI",
+        "name": "Finland"
+      },
+      "isMobile": false,
+      "sensors": []
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 id: date-normalizer
 name: 日期时间归一
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: processor
 summary: 把中文/英文/相对时间统一成 ISO 8601（含时区），无法确定时如实标 unparsed 而不猜。
-description_file: plugins/date-normalizer/versions/1.0.1/listing.md
+description_file: plugins/date-normalizer/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.2.7'
 license: MIT
@@ -15,15 +15,15 @@ tags:
 - datetime
 - normalization
 - timezone
-updated_at: '2026-12-06'
-creator_signature_file: plugins/date-normalizer/versions/1.0.1/creator.sig
-creator_identity_file: plugins/date-normalizer/versions/1.0.1/creator.identity
-package_manifest_file: plugins/date-normalizer/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/date-normalizer/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/date-normalizer/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: 90d3f463ac267fe5dbb3535140a55800b1955e6fcc3718be46e6876ee8d663bf
-plugin_file: plugins/date-normalizer/versions/1.0.1/plugin.py
-signature_file: plugins/date-normalizer/versions/1.0.1/plugin.py.sig
+updated_at: '2026-12-08'
+creator_signature_file: plugins/date-normalizer/versions/1.0.2/creator.sig
+creator_identity_file: plugins/date-normalizer/versions/1.0.2/creator.identity
+package_manifest_file: plugins/date-normalizer/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/date-normalizer/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/date-normalizer/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: bfb3dfd6b74736dd43fb6ad73a264cd321e1849b787e7ff275579afc5b646c77
+plugin_file: plugins/date-normalizer/versions/1.0.2/plugin.py
+signature_file: plugins/date-normalizer/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - transformer

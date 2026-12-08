@@ -2,25 +2,46 @@ template_version: 1
 template:
   id: sites/market/github-public-issues
   name: GitHub 公开仓库 Issues
-  version: 1.0.0
+  version: 1.1.1
   category: sites/development
   description: 使用 GitHub 官方 REST API 获取公开仓库 Issue/PR 列表，支持分页和并发控制以遵守速率额度
-  tags: [GitHub, Issues, REST, 开源项目]
-  capabilities: [rest, json, numbered-pagination, public-api]
-  domains: [api.github.com]
-  json_keys: [url, number, title, state]
+  tags:
+  - GitHub
+  - Issues
+  - REST
+  - 开源项目
+  capabilities:
+  - rest
+  - json
+  - numbered-pagination
+  - public-api
+  domains:
+  - api.github.com
+  json_keys:
+  - url
+  - number
+  - title
+  - state
   placeholders:
-    owner: {label: 仓库所有者, required: true}
-    repository: {label: 仓库名称, required: true}
-    end_page: {label: 截止页码, default: 10}
+    owner:
+      label: 仓库所有者
+      required: true
+    repository:
+      label: 仓库名称
+      required: true
+    end_page:
+      label: 截止页码
+      default: 10
   source_urls:
-    - https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api
-    - https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
+  - https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api
+  - https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
   publisher: starlife
   author_fingerprint: 4c3014804d85de2568f85e62a3048429
   min_core_version: 0.7.0
   verified_at: '2026-07-18'
   license: GitHub API terms; repository content retains its original license
+  compatible_core: '>=0.7.0'
+  limitations: GitHub Issues 端点也可能返回拉取请求；pull_request_url 直接取自原始响应，普通 issue 留缺失。
 project:
   name: github_public_issues
   workspace: work/github_public_issues
@@ -49,27 +70,36 @@ extract:
   mode: json
   fields:
     number:
-      selector: number
       type: jsonpath
       required: true
+      path: number
     title:
-      selector: title
       type: jsonpath
       required: true
+      path: title
     state:
-      selector: state
       type: jsonpath
+      path: state
     url:
-      selector: html_url
       type: jsonpath
+      path: html_url
     created_at:
-      selector: created_at
       type: jsonpath
       data_type: datetime
+      path: created_at
     updated_at:
-      selector: updated_at
       type: jsonpath
       data_type: datetime
+      path: updated_at
+    pull_request_url:
+      type: jsonpath
+      path: pull_request.html_url
+      description: 仅合并请求行有该地址；普通 issue 不生成此字段。
+    pull_request_api_url:
+      type: jsonpath
+      path: pull_request.url
+      description: 仅合并请求行有该 API 地址；直接读取源字段，不从 HTML URL 推断。
+  item_path: $[*]
 outputs:
   jsonl: true
   csv: true

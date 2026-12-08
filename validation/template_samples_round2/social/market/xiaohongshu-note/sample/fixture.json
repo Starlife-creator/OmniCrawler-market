@@ -1,0 +1,6 @@
+{
+  "url": "https://social.example.test/notes/search",
+  "parameters": {
+    "search_url": "https://social.example.test/notes/search"
+  }
+}

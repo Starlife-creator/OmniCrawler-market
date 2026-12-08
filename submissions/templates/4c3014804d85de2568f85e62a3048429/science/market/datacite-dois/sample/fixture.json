@@ -1,0 +1,8 @@
+{
+  "url": "https://api.datacite.org/dois?resource-type-id=dataset&query=publicationYear%3A2024&page%5Bsize%5D=100",
+  "parameters": {
+    "resource_type": "dataset",
+    "year": "2024"
+  },
+  "verification_kind": "builtin_processor"
+}

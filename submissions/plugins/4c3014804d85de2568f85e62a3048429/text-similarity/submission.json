@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "utility",
+    "name": "text-similarity",
+    "summary": "处理器读取显式 before/after 字符串对，接受单对或 pairs 列表；不跨运行猜配对、不覆盖原记录。"
+  },
+  "package_manifest_sha256": "94a5a9d01b81d7d4b5c4a698df0b7118f5d13f1422326230b939530504f5d625",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "author": "虚构站甲",
+    "content": "样本甲：晨间水位",
+    "timestamp": "03-01 08:10",
+    "reposts": "0",
+    "comments": "2",
+    "likes": "9"
+  },
+  {
+    "author": "虚构站乙",
+    "content": "样本乙：午后水位",
+    "timestamp": "03-01 14:35",
+    "reposts": "3",
+    "comments": "0",
+    "likes": "7"
+  }
+]

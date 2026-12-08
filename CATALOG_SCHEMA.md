@@ -111,6 +111,9 @@
 | `architectures` | array[string] | `recipe.architectures` | 全局支持的架构 |
 | `python_abi` | array[string] | `recipe.python_abi`，缺省 `[]` | Python ABI 声明，用于下载前的兼容性判断 |
 | `provides` | array[string] | `recipe.provides`，缺省 `[]` | 组件提供的能力，如 `ocr.paddle`；与插件的需求字段 `requires_components` 配对 |
+| `creator_fingerprint` | string | 创作者整包签名通过、清单绑定当前配方及 ID / 版本后才给出 | 由实际 Ed25519 公钥推导；旧目录缺失时不能据同名跨源折叠 |
+| `artifact_selection_version` | int | 值为 1 时，构件列表完整保留安装器所需的筛选信息 | 可按本机平台、架构和 ABI 计算待下载声明量；不是缓存命中后的流量 |
+| `platform_matrix` | object | 仅当配方声明时保留 | 平台、架构、ABI 与构件下标的精确组合 |
 | `platform_architectures` | object | `recipe.platform_architectures`，缺省 `{}` | 限定某一平台可用的架构子集 |
 | `entry` | object | `recipe.entry` | 按配方声明传递；不要假设纯数据组件也有 `runner` 或 `module` |
 | `artifacts` | array[object] | `recipe.artifacts` | 至少一项，每项有 `sha256` 和 `size`。远程构件（默认）用 `url`，内置构件用 `builtin_path` |

@@ -1,25 +1,25 @@
 id: science/market/wikidata-sparql
 name: Wikidata SPARQL 查询
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: science/knowledge
-summary: 向 Wikidata Query Service 提交 SPARQL 查询，采集结构化知识图谱结果
-description_file: templates/science--market--wikidata-sparql/versions/1.1.0/listing.md
+summary: 向 Wikidata Query Service 提交 SELECT 查询，交付 results.bindings 中的逐行变量绑定。
+description_file: templates/science--market--wikidata-sparql/versions/1.1.1/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.15.0'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
 tags:
 - Wikidata
 - SPARQL
 - 知识图谱
 - 公开数据
-updated_at: '2026-12-07'
-creator_signature_file: templates/science--market--wikidata-sparql/versions/1.1.0/creator.sig
-creator_identity_file: templates/science--market--wikidata-sparql/versions/1.1.0/creator.identity
-package_manifest_file: templates/science--market--wikidata-sparql/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/science--market--wikidata-sparql/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/science--market--wikidata-sparql/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: ef167a8ac6c8adb6e2ef7424349b0637763145d05e7d1e284cb1aa3f72500241
-template_file: templates/science--market--wikidata-sparql/versions/1.1.0/template.yaml
-signature_file: templates/science--market--wikidata-sparql/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/science--market--wikidata-sparql/versions/1.1.1/creator.sig
+creator_identity_file: templates/science--market--wikidata-sparql/versions/1.1.1/creator.identity
+package_manifest_file: templates/science--market--wikidata-sparql/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/science--market--wikidata-sparql/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/science--market--wikidata-sparql/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: 87d9bc90e9cd0b2f7d47d5081cec1cf51c28ddef885151fcad2fc52ccf1dd5dd
+template_file: templates/science--market--wikidata-sparql/versions/1.1.1/template.yaml
+signature_file: templates/science--market--wikidata-sparql/versions/1.1.1/template.yaml.sig

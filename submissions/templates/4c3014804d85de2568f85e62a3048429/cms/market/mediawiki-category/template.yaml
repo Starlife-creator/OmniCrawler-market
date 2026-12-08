@@ -4,7 +4,7 @@ template:
   name: MediaWiki 分类成员
   category: cms/mediawiki
   description: 通过 MediaWiki Action API 采集分类成员列表，续令牌由站点插件增强处理
-  version: 1.0.0
+  version: 1.0.2
   tags:
   - MediaWiki
   - Wiki
@@ -20,7 +20,7 @@ template:
       label: Wiki 站点根地址
       required: true
     category_name:
-      label: 分类名称
+      label: '分类名称（不带 Category: 前缀）'
       required: true
   url_patterns:
   - '*/w/api.php*'
@@ -41,16 +41,26 @@ template:
   verified_at: '2026-07-17'
   publisher: starlife
   author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 1.3.1
+  compatible_core: '>=1.3.1'
+  limitations: 只有响应中明确存在预期的对象数组，才承认空集合。错误响应、字段缺失或类型错误均失败，不作为记录删除的证据。
 project:
   name: mediawiki_category
   workspace: work/mediawiki_category
 source:
   kind: site_mediawiki
   seeds:
-  - '{{site_url}}/w/api.php?action=query&list=categorymembers&cmtitle=Category:{{category_name}}&cmlimit=max&format=json'
+  - '{{site_url}}/w/api.php'
+  params:
+    action: query
+    list: categorymembers
+    cmtitle: Category:{{category_name}}
+    cmlimit: max
+    format: json
 crawl:
-  max_pages: 1000
+  max_pages: 100
   concurrency: 2
+  max_depth: 99
 http:
   respect_robots: true
   delay_seconds: 1.0
@@ -71,6 +81,9 @@ extract:
       path: title
       type: jsonpath
       required: true
+  processor_options:
+    collection_contract:
+      object_array: true
 outputs:
   jsonl: true
   csv: true

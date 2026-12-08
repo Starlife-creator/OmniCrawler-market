@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "validation",
+    "name": "json-schema-lite",
+    "summary": "处理器对输入的 JSON 对象数组或 items 数组按 options.schema 校验，保留原始字段并标注不匹配。没有导出前 hook；需阻断交付请使用 validate-items。"
+  },
+  "package_manifest_sha256": "3e8843c8c38897da6f21caed25af8144e3563ad6099b00e9a11efe7a74f8a0b5",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

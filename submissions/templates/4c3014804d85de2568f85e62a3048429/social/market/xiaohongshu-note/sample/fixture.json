@@ -1,0 +1,7 @@
+{
+  "url": "https://social.example.test/notes/search",
+  "parameters": {
+    "search_url": "https://social.example.test/notes/search"
+  },
+  "verification_kind": "builtin_processor"
+}

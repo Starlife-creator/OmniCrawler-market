@@ -39,7 +39,7 @@ from html.parser import HTMLParser
 
 PLUGIN_METADATA = {
     "name": "microdata-to-records",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "description": "schema.org microdata（itemscope/itemprop）转结构化记录，按规范解析属性取值",
     "plugin_types": ["processor", "parser"],
     "permissions": [],
@@ -67,8 +67,8 @@ _ATTR_VALUE = {
     "time": ("datetime", True),
 }
 
-#: 这些标签里的文本不是内容。
-_SKIP_TEXT = frozenset({"script", "style", "template", "noscript"})
+#: 忽略整个子树：其中的标注也不属于页面的有效实体。
+_INERT = frozenset({"script", "style", "template", "noscript"})
 
 
 class _Item:
@@ -117,7 +117,7 @@ class _MicrodataParser(HTMLParser):
         self._stack = []
         self.items = []
         self.problems = []
-        self._skip_depth = 0
+        self._inert = []
 
     def _current_item(self):
         for frame in reversed(self._stack):
@@ -132,10 +132,12 @@ class _MicrodataParser(HTMLParser):
         return None
 
     def handle_starttag(self, tag, attrs):
-        attributes = {name.lower(): (value or "") for name, value in attrs}
-        if tag in _SKIP_TEXT:
-            self._skip_depth += 1
+        if tag in _INERT:
+            self._inert.append(tag)
             return
+        if self._inert:
+            return
+        attributes = {name.lower(): (value or "") for name, value in attrs}
         if tag in {"br", "hr"}:
             state = self._pending_text_prop()
             if state is not None:
@@ -177,8 +179,9 @@ class _MicrodataParser(HTMLParser):
         self.handle_endtag(tag)
 
     def handle_endtag(self, tag):
-        if tag in _SKIP_TEXT:
-            self._skip_depth = max(0, self._skip_depth - 1)
+        if self._inert:
+            if tag == self._inert[-1]:
+                self._inert.pop()
             return
         index = None
         for position in range(len(self._stack) - 1, -1, -1):
@@ -206,7 +209,7 @@ class _MicrodataParser(HTMLParser):
             self.items.append(item.as_dict())
 
     def handle_data(self, data):
-        if self._skip_depth:
+        if self._inert:
             return
         state = self._pending_text_prop()
         if state is not None:
@@ -237,7 +240,8 @@ def extract(html_text, *, item_type_filter=None):
     if wanted:
         items = [
             item for item in items
-            if any(token in str(item.get("_type", "")).lower() for token in wanted)
+            if any(token == ty or token == ty.rstrip("/").rsplit("/", 1)[-1]
+                   for token in wanted for ty in str(item.get("_type", "")).lower().split())
         ]
     return items, parser.problems
 
@@ -259,12 +263,15 @@ def handle(operation, payload):
             raw_html = _decode(envelope.get("body_b64") or "")
         if not raw_html:
             return {"records": [], "items": 0, "types": {}, "problems": ["没有可解析的 HTML 正文"]}
-        wanted = payload.get("item_type") or payload.get("types")
+        options = payload.get("options") or {}
+        wanted = options.get("item_type", options.get("types",
+                             payload.get("item_type", payload.get("types"))))
         if isinstance(wanted, str):
             wanted = [wanted]
         items, problems = extract(raw_html, item_type_filter=wanted)
         if not items and not problems:
-            problems = ["这一页没有任何 itemscope 标注（不是解析失败）"]
+            problems = (["没有匹配筛选条件的顶层实体"] if wanted else
+                        ["这一页没有任何 itemscope 标注（不是解析失败）"])
         types = {}
         for item in items:
             key = str(item.get("_type") or "(未声明 itemtype)")

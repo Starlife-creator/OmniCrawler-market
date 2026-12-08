@@ -5,7 +5,7 @@
     "name": "MediaWiki 分类成员",
     "summary": "通过 MediaWiki Action API 采集分类成员列表，续令牌由站点插件增强处理"
   },
-  "package_manifest_sha256": "78f0fc62a1976ff33d5c0ebcb269656703b0f310ec89c26dccdefc81b5969d37",
+  "package_manifest_sha256": "c2be0680ae717d140b6d9d9e512a600dcc69d22379a8dd4311c6bdff2f43ed24",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

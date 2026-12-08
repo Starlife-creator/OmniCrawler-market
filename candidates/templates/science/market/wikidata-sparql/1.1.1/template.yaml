@@ -1,0 +1,70 @@
+template_version: 1
+template:
+  id: science/market/wikidata-sparql
+  name: Wikidata SPARQL 查询
+  category: science/knowledge
+  description: 向 Wikidata Query Service 提交 SELECT 查询，交付 results.bindings 中的逐行变量绑定。
+  version: 1.1.1
+  tags:
+  - Wikidata
+  - SPARQL
+  - 知识图谱
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - query.wikidata.org
+  placeholders:
+    sparql:
+      label: SPARQL SELECT 查询（JSON 变量绑定行）
+      required: true
+  source_urls:
+  - https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual
+  verified_at: '2026-11-30'
+  limitations: '仅支持 SELECT 返回的 results.bindings 对象数组；ASK 的布尔值、CONSTRUCT 与 DESCRIBE 的图结果不属于本模板。请遵守查询服务的速率限制，限定结果范围。
+
+    只有响应中明确存在预期的对象数组，才承认空集合。错误响应、字段缺失或类型错误均失败，不作为记录删除的证据。'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 1.3.1
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+  compatible_core: '>=1.3.1'
+project:
+  name: science_wikidata_sparql
+  workspace: work/science_wikidata_sparql
+source:
+  kind: rest
+  seeds:
+  - https://query.wikidata.org/sparql
+  params:
+    format: json
+    query: '{{sparql}}'
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.results.bindings[*]
+  fields:
+    binding:
+      path: $
+      type: jsonpath
+      description: SPARQL 结果行（含各变量）
+  quality_threshold: 0.8
+  review_low_confidence: true
+  processor_options:
+    collection_contract:
+      object_array: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true

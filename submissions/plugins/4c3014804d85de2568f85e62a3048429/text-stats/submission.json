@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "content-processing",
+    "name": "text-stats",
+    "summary": "逐记录 transformer.transform 保留来源及数据，在新字段 _text_stats 附加统计；options.field 默认 text。无该字段时不改动。"
+  },
+  "package_manifest_sha256": "82bc7376e17f3ca254991ee2635cc3128df032b8422e3ccfb071edf024447ada",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

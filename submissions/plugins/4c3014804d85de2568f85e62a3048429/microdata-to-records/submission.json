@@ -1,6 +1,11 @@
 {
   "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
-  "package_manifest_sha256": "5d6039a46bc691fc8daf7d0751887bbd48629e6722d8b631d25f6db0c31f16c4",
+  "market_metadata": {
+    "category": "utility",
+    "name": "microdata-to-records",
+    "summary": "schema.org microdata（itemscope/itemprop）转结构化记录，按规范解析属性取值"
+  },
+  "package_manifest_sha256": "a961fab5547a4cd8eab33ffc9702ff5018fcc0ce02748c51f8c33e9e8458630a",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

@@ -12,6 +12,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import yaml
+
 _TOOLS_DIR = Path(__file__).resolve().parents[1]
 _REGISTRY = _TOOLS_DIR.parent
 if str(_TOOLS_DIR) not in sys.path:
@@ -48,6 +50,65 @@ def verify_registry_catalog(registry: Path = _REGISTRY, trust: str | None = None
     _verify_catalog_signature(registry, trust)
 
 
+def _template_evidence(entry: dict, registry: Path, plugins: set[str]) -> tuple[str, list[tuple[str, str, bool]]]:
+    """Only the selected release's catalog-pinned manifest may attest a bundled sample."""
+    absent = "当前签名包未核验到固定样本"
+    path = entry.get("package_manifest_file")
+    pin = entry.get("package_manifest_sha256")
+    if not isinstance(path, str) or not isinstance(pin, str):
+        return absent, []
+    root = registry.resolve()
+    manifest_path = (root / path).resolve()
+    if not manifest_path.is_relative_to(root) or not manifest_path.is_file():
+        return absent, []
+    raw = manifest_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != pin:
+        return "包清单摘要与目录不符，无法核验样本", []
+    manifest = json.loads(raw)
+    if (manifest.get("package_type"), manifest.get("package_id"), manifest.get("version")) != (
+            "template", entry.get("id"), entry.get("version")):
+        return "包清单身份与条目不符，无法核验样本", []
+    files = manifest.get("files") or {}
+
+    def pinned(name: str) -> bytes | None:
+        target = (manifest_path.parent / name).resolve()
+        if not target.is_relative_to(manifest_path.parent) or not target.is_file() or name not in files:
+            return None
+        content = target.read_bytes()
+        return content if "sha256:" + hashlib.sha256(content).hexdigest() == files[name] else None
+
+    template = pinned("template.yaml")
+    if template is None:
+        return absent, []
+    try:
+        doc = yaml.safe_load(template) or {}
+        declared = (doc.get("template") or {}).get("required_plugins", [])
+        mode = str((doc.get("extract") or {}).get("mode") or "")
+        if not declared and mode in plugins:
+            # Older packages identify the processor in extract.mode. A floor is shown only
+            # when the signed template explicitly requires it, never from the current plugin version.
+            note = str((doc.get("template") or {}).get("limitations") or "")
+            floor = re.search(re.escape(mode) + r"\s+(\d+\.\d+\.\d+)\s*(?:或更新版本|或以上)", note)
+            exact = re.search(re.escape(mode) + r"\s+(\d+\.\d+\.\d+)\b", note)
+            declared = [{"id": mode, "version": ">=" + floor[1] if floor else exact[1] if exact else ""}]
+        deps = [(d["id"], str(d.get("version") or ""), d["id"] in plugins)
+                for d in declared if isinstance(d, dict) and isinstance(d.get("id"), str)]
+        descriptor = pinned("sample/fixture.json")
+        if descriptor is None or pinned("sample/expected.json") is None or pinned("sample/body.txt") is None:
+            return absent, deps
+        fixture = json.loads(descriptor)
+    except (AttributeError, TypeError, ValueError, yaml.YAMLError):
+        return "样本或模板声明无法解析", []
+    if not isinstance(fixture, dict) or not isinstance(fixture.get("url"), str):
+        return "样本描述无效，无法核验预览类型", deps
+    kind = fixture.get("verification_kind", "builtin_processor")
+    if kind == "specialized":
+        return "已含专用流程样本；不等于宿主内置预览可运行", deps
+    if kind == "builtin_processor" and fixture.get("expectation", "positive") == "positive" and mode in {"html", "json"}:
+        return "已含内置处理器固定样本；离线预览不是线上实跑", deps
+    return "已含固定样本；当前未确认内置预览通道", deps
+
+
 def build_site(
     catalog: dict,
     *,
@@ -57,6 +118,7 @@ def build_site(
     repo: str | None = None,
     web_assets: Path | None = None,
     listing_reader=None,
+    registry_root: Path | None = None,
     site_url: str | None = None,
 ) -> dict[str, str]:
     """渲染整站：`{页面相对路径: HTML}`（index.html / catalog.html / 各条目详情页）。"""
@@ -69,7 +131,9 @@ def build_site(
     plugins = sorted(catalog.get("plugins") or [], key=lambda e: str(e.get("id")))
     templates = sorted(catalog.get("templates") or [], key=lambda e: str(e.get("id")))
     components = sorted(catalog.get("components") or [], key=lambda e: str(e.get("id")))
-    reader = listing_reader or (lambda path: _REGISTRY / path)
+    registry = registry_root or _REGISTRY
+    reader = listing_reader or (lambda path: registry / path)
+    plugin_ids = {str(item["id"]) for item in plugins if item.get("id")}
 
     pages: dict[str, str] = {
         _INDEX: _index_page(
@@ -116,6 +180,7 @@ def build_site(
                 site_root_url=site_root_url,
                 siblings=siblings,
                 listing_markdown=listing,
+                template_evidence=_template_evidence(entry, registry, plugin_ids) if kind == "template" else None,
             )
     return pages
 

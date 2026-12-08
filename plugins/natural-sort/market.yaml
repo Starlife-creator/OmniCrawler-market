@@ -1,25 +1,25 @@
 id: natural-sort
 name: natural-sort
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: ordering
-summary: 自然排序（数字段按数值比较，支持多列与升降序）
-description_file: plugins/natural-sort/versions/1.0.1/listing.md
+summary: 处理器对一次 JSON 输入中的对象数组或 items 数组排序；不跨页面重新排整次运行，也不作为逐记录转换器。数字相同即保留输入顺序。
+description_file: plugins/natural-sort/versions/1.0.2/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=0.7.0'
 license: MIT
 tags:
 - processor
 updated_at: '2026-12-08'
-creator_signature_file: plugins/natural-sort/versions/1.0.1/creator.sig
-creator_identity_file: plugins/natural-sort/versions/1.0.1/creator.identity
-package_manifest_file: plugins/natural-sort/versions/1.0.1/package.manifest.json
-creator_package_signature_file: plugins/natural-sort/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/natural-sort/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: fa561a369e47eb7aca7c2e42c53b3ee47cc1e0736a4ba25937b96eed84ab3bac
-plugin_file: plugins/natural-sort/versions/1.0.1/plugin.py
-signature_file: plugins/natural-sort/versions/1.0.1/plugin.py.sig
+creator_signature_file: plugins/natural-sort/versions/1.0.2/creator.sig
+creator_identity_file: plugins/natural-sort/versions/1.0.2/creator.identity
+package_manifest_file: plugins/natural-sort/versions/1.0.2/package.manifest.json
+creator_package_signature_file: plugins/natural-sort/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/natural-sort/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: f8fc4eba78720730a4168c3efb836f183798eb4e164c15b6383682c023dce286
+plugin_file: plugins/natural-sort/versions/1.0.2/plugin.py
+signature_file: plugins/natural-sort/versions/1.0.2/plugin.py.sig
 permissions: []
 plugin_types:
 - processor

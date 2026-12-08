@@ -1,0 +1,6 @@
+{
+  "url": "https://api.openalex.org/works?search=omni-fixture",
+  "parameters": {
+    "query": "omni-fixture"
+  }
+}

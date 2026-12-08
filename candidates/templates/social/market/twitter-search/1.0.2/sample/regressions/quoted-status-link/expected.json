@@ -1,0 +1,19 @@
+[
+  {
+    "content": "Offline lantern trial.",
+    "timestamp": "2025-04-10T10:01:00Z",
+    "likes": "3",
+    "retweets": "1",
+    "replies": "0",
+    "tweet_url": "https://social.example.test/lantern_lab/status/301"
+  },
+  {
+    "author": "Sample River Team",
+    "content": "Second sample: north bank.",
+    "timestamp": "2025-04-11T10:01:00Z",
+    "likes": "0",
+    "retweets": "4",
+    "replies": "2",
+    "tweet_url": "https://social.example.test/river_lab/status/302"
+  }
+]

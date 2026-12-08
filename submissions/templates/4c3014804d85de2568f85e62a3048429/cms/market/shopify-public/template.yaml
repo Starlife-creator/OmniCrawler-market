@@ -4,9 +4,9 @@ template:
   name: Shopify 公开商品与集合
   category: cms/shopify
   description: 读取商店公开 products.json 返回的一批商品，一件商品一条记录。
-  version: 2.0.0
-  min_core_version: 1.3.1
-  compatible_core: ">=1.3.1"
+  version: 2.0.1
+  min_core_version: 1.3.2
+  compatible_core: '>=1.3.2'
   tags:
   - Shopify
   - 电商
@@ -25,6 +25,7 @@ template:
   license: OmniCrawler-MIT; 仅采集公开页面; 商品数据权利归各商店所有者
   url_patterns:
   - '*/products.json*'
+  limitations: '签名样本先验证有商品的正例，再验证 products: [] 的确证空集合。缺少 products 或返回错误对象不能通过空集合复验。'
 project:
   name: shopify_public
   workspace: work/shopify_public

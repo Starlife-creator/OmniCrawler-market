@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "finance/sec",
+    "name": "SEC EDGAR 公司披露",
+    "summary": "使用 SEC EDGAR 公开接口按 CIK 采集公司申报文件清单（10-K/10-Q/8-K 等）"
+  },
+  "package_manifest_sha256": "713f4c369c8c626efbbc54b4dfe408b9c2fbf5c89eaa8ceb484a4e5414700ab8",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

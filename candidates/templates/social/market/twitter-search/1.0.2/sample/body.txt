@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fictional offline fixture</title></head>
+<body><main>
+<article data-testid="tweet">
+  <div data-testid="User-Name"></div>
+  <div data-testid="tweetText">Offline lantern trial.</div>
+  <a href="/lantern_lab/status/301"><time datetime="2025-04-10T10:01:00Z">Sample time</time></a>
+  <button data-testid="like"><span>3</span></button><button data-testid="retweet">1</button><button data-testid="reply">0</button>
+</article>
+<article data-testid="tweet">
+  <div data-testid="UserName">Sample River Team</div>
+  <div data-testid="tweetText">Second sample: north bank.</div>
+  <a href="/river_lab/status/302"><time datetime="2025-04-11T10:01:00Z">Sample time</time></a>
+  <button data-testid="like"><span>0</span></button><button data-testid="retweet">4</button><button data-testid="reply">2</button>
+</article>
+</main></body></html>

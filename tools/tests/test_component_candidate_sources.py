@@ -19,14 +19,15 @@ from component_examples import EXAMPLES
 ROOT = Path(__file__).resolve().parents[2]
 CANDIDATES = ROOT / "candidates/components"
 OCR = {"ocr-doctr", "ocr-easyocr", "ocr-paddle", "ocr-rapidocr"}
-COMPONENTS = sorted(set(EXAMPLES) | OCR)
+MATRIX_REVISIONS = {"ocr-rapidocr", "rapidfuzz", "deepdiff", "export-docx", "dedup-simhash", "parse-datetime"}
+COMPONENTS = sorted(set(EXAMPLES) | OCR | MATRIX_REVISIONS)
 
 
 @pytest.mark.parametrize("cid", COMPONENTS)
 def test_offline_candidate_is_complete_and_does_not_swap_artifacts(cid: str, tmp_path: Path) -> None:
     recipes = list((CANDIDATES / cid).glob("*/recipe.json"))
-    assert len(recipes) == 1, f"expected one source revision for {cid}"
-    path = recipes[0]
+    assert recipes, f"expected a source revision for {cid}"
+    path = max(recipes, key=lambda p: tuple(map(int, p.parent.name.split("."))))
     live_path, = (ROOT / "components").glob(f"*/{cid}/recipe.json")
     candidate = load_recipe(path)
     live = load_recipe(live_path)
@@ -39,8 +40,14 @@ def test_offline_candidate_is_complete_and_does_not_swap_artifacts(cid: str, tmp
     if candidate_version == live_version:
         for filename in ("recipe.json", "deps.lock.json", "listing.md"):
             assert (path.parent / filename).read_bytes() == (live_path.parent / filename).read_bytes()
-    assert set(candidate) == set(live)
     allowed = {"description", "version"}
+    if cid in MATRIX_REVISIONS:
+        allowed.add("platform_architectures")
+        assert candidate["platform_architectures"] == {
+            platform: ["x86_64"] if platform == "windows" else ["x86_64", "aarch64"]
+            for platform in candidate["platforms"]
+        }
+    assert set(candidate) - allowed == set(live) - allowed
     if cid == "dedup-simhash":
         allowed.add("provides")
         assert candidate["provides"] == ["dedupe.minhash"]

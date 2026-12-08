@@ -1,0 +1,7 @@
+{
+  "url": "https://api.worldbank.org/v2/country/TST/indicator/QA.DEMO.TOTAL?format=json&per_page=1000",
+  "parameters": {
+    "country": "TST",
+    "indicator": "QA.DEMO.TOTAL"
+  }
+}

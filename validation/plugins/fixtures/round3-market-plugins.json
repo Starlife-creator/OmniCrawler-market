@@ -1,0 +1,113 @@
+{
+  "source_url": "https://fixtures.invalid/market/phase2",
+  "dates": {
+    "input": "2026-05-16",
+    "valid": {
+      "UTC": "+00:00",
+      "Z": "+00:00",
+      "+00:00": "+00:00",
+      "-0330": "-03:30",
+      "+05:45": "+05:45",
+      "08:00": "+08:00"
+    },
+    "invalid": [
+      "+05:60",
+      "+29:00",
+      "invalid",
+      "+1:00",
+      "+08:00-extra",
+      ""
+    ],
+    "bad_data": "2026-05-16T09:00:00+00:60"
+  },
+  "microdata": {
+    "html": "<article itemscope itemtype=\"https://schema.org/Product\"><span itemprop=\"name\">Visible <template><span itemscope itemtype=\"Prototype\"><meta itemprop=\"bad\" content=\"ghost\"></span><template><i itemprop=\"name\">phantom</i></template></template>item</span><template><div itemprop=\"price\" content=\"0\"></div></article></template><noscript><meta itemprop=\"price\" content=\"1\"></noscript><meta itemprop=\"price\" content=\"19.90\"></article><template><article itemscope itemtype=\"Prototype\"><b itemprop=\"name\">not live</b></article></template><article itemscope itemtype=\"https://schema.org/Offer\"><span itemprop=\"price\">5</span></article>",
+    "expected": [
+      {
+        "_type": "https://schema.org/Product",
+        "name": "Visible item",
+        "price": "19.90"
+      },
+      {
+        "_type": "https://schema.org/Offer",
+        "price": "5"
+      }
+    ]
+  },
+  "schema": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "enum": [
+            1
+          ]
+        },
+        "flags": {
+          "enum": [
+            {
+              "nested": [
+                false,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "flags"
+      ]
+    },
+    "rows": [
+      {
+        "count": 1,
+        "flags": {
+          "nested": [
+            false,
+            1
+          ]
+        }
+      },
+      {
+        "count": true,
+        "flags": {
+          "nested": [
+            0,
+            true
+          ]
+        }
+      },
+      {
+        "count": "1",
+        "flags": {
+          "nested": [
+            false,
+            1
+          ]
+        }
+      }
+    ],
+    "errors": [
+      [],
+      [
+        "/count",
+        "/flags"
+      ],
+      [
+        "/count"
+      ]
+    ]
+  },
+  "markdown": {
+    "size": 80,
+    "overlap": 20,
+    "texts": [
+      "```python\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n```\ntail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph tail paragraph ",
+      "prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix \n```\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n```\n\nend bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "first\n```\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n```\n```\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n```\n",
+      "hi\n```markdown\nno closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence no closing fence ",
+      "no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here no code here "
+    ]
+  }
+}

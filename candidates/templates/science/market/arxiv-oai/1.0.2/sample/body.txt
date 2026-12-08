@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+  <responseDate>2026-01-03T00:00:00Z</responseDate>
+  <request verb="ListRecords" metadataPrefix="arXiv" from="2026-01-01" until="2026-01-02">https://oaipmh.arxiv.org/oai</request>
+  <ListRecords>
+    <record>
+      <header><identifier>oai:arXiv.org:2601.99001</identifier><datestamp>2026-01-01</datestamp><setSpec>cs</setSpec></header>
+      <metadata><arXiv xmlns="http://arxiv.org/OAI/arXiv/">
+        <id>2601.99001</id><created>2026-01-01</created>
+        <authors><author><keyname>Sample</keyname><forenames>Nia</forenames></author></authors>
+        <title>A synthetic coastal index</title><categories>cs.DL cs.IR</categories>
+        <abstract>Invented solely for an offline fixture.</abstract>
+      </arXiv></metadata>
+    </record>
+    <record>
+      <header><identifier>oai:arXiv.org:2601.99002</identifier><datestamp>2026-01-02</datestamp><setSpec>math</setSpec></header>
+      <metadata><arXiv xmlns="http://arxiv.org/OAI/arXiv/">
+        <id>2601.99002</id><created>2026-01-02</created>
+        <authors><author><keyname>Fixture</keyname><forenames>Hua</forenames></author><author><keyname>Example</keyname><forenames>Ari</forenames><suffix>Jr.</suffix></author></authors>
+        <title>Counting &amp; comparing synthetic paths</title><categories>math.CO</categories>
+        <abstract>Invented solely for an offline fixture.</abstract>
+      </arXiv></metadata>
+    </record>
+  </ListRecords>
+</OAI-PMH>

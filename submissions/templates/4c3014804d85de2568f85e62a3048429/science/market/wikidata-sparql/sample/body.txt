@@ -1,0 +1,45 @@
+{
+  "head": {
+    "vars": [
+      "site",
+      "label",
+      "count"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "site": {
+          "type": "uri",
+          "value": "https://example.invalid/site/a"
+        },
+        "label": {
+          "type": "literal",
+          "xml:lang": "zh",
+          "value": "潮汐"
+        },
+        "count": {
+          "type": "literal",
+          "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+          "value": "0"
+        }
+      },
+      {
+        "site": {
+          "type": "uri",
+          "value": "https://example.invalid/site/b"
+        },
+        "label": {
+          "type": "literal",
+          "xml:lang": "en",
+          "value": "Dunes"
+        },
+        "count": {
+          "type": "literal",
+          "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+          "value": "12"
+        }
+      }
+    ]
+  }
+}

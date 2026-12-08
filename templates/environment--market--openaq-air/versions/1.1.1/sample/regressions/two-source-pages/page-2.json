@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "page": 2,
+    "limit": 2,
+    "found": 3
+  },
+  "results": [
+    {
+      "id": 4203,
+      "name": "Fixture lighthouse",
+      "country": {
+        "id": 99,
+        "code": "FI",
+        "name": "Finland"
+      },
+      "isMobile": false,
+      "sensors": []
+    }
+  ]
+}

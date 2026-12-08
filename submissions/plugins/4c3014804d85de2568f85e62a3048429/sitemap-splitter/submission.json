@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "discovery",
+    "name": "sitemap-splitter",
+    "summary": "解析器、处理器只读已取得的 sitemap XML，分别输出页面或子站点地图记录，不跟随链接。"
+  },
+  "package_manifest_sha256": "b33c21087142d3a33900fd75133f14f10e76358fc128a3ecef5ccb7a13dbda24",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

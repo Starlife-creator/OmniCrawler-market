@@ -1,13 +1,13 @@
 id: social/market/twitter-search
 name: Twitter/X 搜索采集
-version: 1.0.1
+version: 1.0.2
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: social/twitter
 summary: 采集 Twitter/X 搜索结果页或话题时间线，自动提取推文内容、作者、互动数据
-description_file: templates/social--market--twitter-search/versions/1.0.1/listing.md
+description_file: templates/social--market--twitter-search/versions/1.0.2/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.11.1'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; 仅公开内容; 须符合 X/Twitter 服务条款
 tags:
 - twitter
@@ -16,11 +16,11 @@ tags:
 - 社交媒体
 - 推特
 updated_at: '2026-12-08'
-creator_signature_file: templates/social--market--twitter-search/versions/1.0.1/creator.sig
-creator_identity_file: templates/social--market--twitter-search/versions/1.0.1/creator.identity
-package_manifest_file: templates/social--market--twitter-search/versions/1.0.1/package.manifest.json
-creator_package_signature_file: templates/social--market--twitter-search/versions/1.0.1/package.manifest.creator.sig
-maintainer_package_signature_file: templates/social--market--twitter-search/versions/1.0.1/package.manifest.maintainer.sig
-package_manifest_sha256: 17cf84b496bd49e58cb27d0cc134b86e141ceb363a6d7687d59804fc1affe853
-template_file: templates/social--market--twitter-search/versions/1.0.1/template.yaml
-signature_file: templates/social--market--twitter-search/versions/1.0.1/template.yaml.sig
+creator_signature_file: templates/social--market--twitter-search/versions/1.0.2/creator.sig
+creator_identity_file: templates/social--market--twitter-search/versions/1.0.2/creator.identity
+package_manifest_file: templates/social--market--twitter-search/versions/1.0.2/package.manifest.json
+creator_package_signature_file: templates/social--market--twitter-search/versions/1.0.2/package.manifest.creator.sig
+maintainer_package_signature_file: templates/social--market--twitter-search/versions/1.0.2/package.manifest.maintainer.sig
+package_manifest_sha256: 5ac3c72d996b7444b1da048de5a038faea1557ad73dcdf51a2b5806e1b5f3998
+template_file: templates/social--market--twitter-search/versions/1.0.2/template.yaml
+signature_file: templates/social--market--twitter-search/versions/1.0.2/template.yaml.sig

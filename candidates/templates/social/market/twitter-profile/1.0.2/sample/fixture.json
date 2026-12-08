@@ -1,0 +1,7 @@
+{
+  "url": "https://social.example.test/lab_observatory",
+  "parameters": {
+    "profile_url": "https://social.example.test/lab_observatory"
+  },
+  "verification_kind": "builtin_processor"
+}

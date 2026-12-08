@@ -1,0 +1,12 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "utility",
+    "name": "field-alias",
+    "summary": "既有非空规范列优先；不同的源值（即使只有一个）保存在冲突证据中，再按 drop_source 合并。"
+  },
+  "package_manifest_sha256": "36694efaf10010362da0ce63cf81e29b4dea780dcf32d8706e476c219c69bcbc",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}

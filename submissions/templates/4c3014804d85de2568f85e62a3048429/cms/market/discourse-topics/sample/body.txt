@@ -1,0 +1,39 @@
+{
+  "users": [
+    {
+      "id": 41,
+      "username": "sample_author"
+    }
+  ],
+  "topic_list": {
+    "can_create_topic": false,
+    "per_page": 30,
+    "topics": [
+      {
+        "id": 7101,
+        "title": "Cedar test bench",
+        "slug": "cedar-test-bench",
+        "posts_count": 1,
+        "reply_count": 0,
+        "views": 12,
+        "closed": false,
+        "posters": [
+          {
+            "user_id": 41,
+            "description": "Original Poster"
+          }
+        ]
+      },
+      {
+        "id": 7102,
+        "title": "Harbor field notes",
+        "slug": "harbor-field-notes",
+        "posts_count": 4,
+        "reply_count": 2,
+        "views": 31,
+        "closed": true,
+        "posters": []
+      }
+    ]
+  }
+}

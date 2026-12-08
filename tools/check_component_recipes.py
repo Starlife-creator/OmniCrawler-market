@@ -239,6 +239,59 @@ def _is_pure_python_wheel(filename: str) -> bool:
     return "-none-any.whl" in filename.lower()
 
 
+def declared_wheel_cells(recipe: dict) -> list[str]:
+    """Every declared platform/architecture must include *each* applicable distribution.
+
+    The platform union and the architecture union alone do not prove their product.
+    This offline file-name check is not a native installation or runtime smoke.
+    """
+    errors = []
+    artifacts = recipe["artifacts"]
+    precise = recipe.get("platform_matrix") or {}
+    arches_by_os = recipe.get("platform_architectures") or {}
+    if not isinstance(precise, dict) or not isinstance(arches_by_os, dict):
+        return ["平台/架构矩阵必须是对象"]
+    for platform in recipe["platforms"]:
+        details = precise.get(platform, {}) if precise else {}
+        if not isinstance(details, dict):
+            errors.append(f"{platform}: 平台矩阵非法")
+            continue
+        cells = list(details) if precise else arches_by_os.get(platform, recipe["architectures"])
+        if not isinstance(cells, list) or not cells:
+            errors.append(f"{platform}: 没有可用的架构")
+            continue
+        for arch in cells:
+            cell = details.get(arch, {}) if precise else {}
+            if not isinstance(cell, dict):
+                errors.append(f"{platform}/{arch}: 构件单元非法")
+                continue
+            indexes = cell.get("artifacts") or list(range(len(artifacts)))
+            if (not isinstance(indexes, list) or
+                    any(type(i) is not int or not 0 <= i < len(artifacts) for i in indexes)):
+                errors.append(f"{platform}/{arch}: 构件下标非法")
+                continue
+            required, available = set(), set()
+            for index in indexes:
+                item = artifacts[index]
+                if platform not in (item.get("platforms") or recipe["platforms"]):
+                    continue
+                name = str(item.get("filename") or urlsplit(str(item.get("url") or "")).path.rsplit("/", 1)[-1]).lower()
+                if not name.endswith(".whl"):
+                    continue
+                dist = normalize_distribution(name.split("-", 1)[0])
+                if dist in {"enum34", "typing"} and all(str(tag).startswith("cp3") for tag in recipe.get("python_abi", [])):
+                    continue
+                required.add(dist)
+                archs = _arch_from_filename(name)
+                wheel_tag = name[:-4].rsplit("-", 1)[-1]
+                platform_ok = wheel_tag == "any" or any(token in wheel_tag for token in _PLATFORM_TOKENS.get(platform, ()))
+                if platform_ok and (not archs or _norm_arch(arch) in archs or str(arch).lower() == "universal2" and "universal2" in name):
+                    available.add(dist)
+            if missing := sorted(required - available):
+                errors.append(f"{platform}/{arch}: 缺少构件包 {', '.join(missing)}")
+    return errors
+
+
 def _check_builtin_recipe(recipe_path: Path, recipe: dict) -> list[str]:
     """内置构件的专用判据。
 
@@ -396,6 +449,8 @@ def check_recipe(recipe_path: Path) -> list[str]:
                     "platforms（该形态的文件名不含平台标记，不能靠反推）"
                 )
         return problems
+
+    problems.extend(declared_wheel_cells(recipe))
 
     # ── 1) platforms：每个声明平台都要有该平台的构件 ──────────────────────
     for platform in recipe["platforms"]:

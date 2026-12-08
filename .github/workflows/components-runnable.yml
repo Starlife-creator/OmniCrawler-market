@@ -106,4 +106,4 @@ jobs:
         with:
           name: components-runnable-report
           path: components-runnable-report.json
-          if-no-files-found: warn
+          if-no-files-found: error

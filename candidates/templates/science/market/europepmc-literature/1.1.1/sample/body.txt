@@ -1,0 +1,28 @@
+{
+  "hitCount": 2,
+  "resultList": {
+    "result": [
+      {
+        "id": "99000001",
+        "source": "MED",
+        "title": "Estuary depth fixture",
+        "authorString": "River F, Coast G",
+        "journalTitle": "Fixture Notes",
+        "pubYear": "2023",
+        "doi": "10.5555/omni-fixture.depth",
+        "pmid": "99000001",
+        "citedByCount": 0,
+        "isOpenAccess": "Y"
+      },
+      {
+        "id": "PPR990002",
+        "source": "PPR",
+        "title": "Dune grain fixture",
+        "authorString": "Ridge H",
+        "pubYear": "2024",
+        "citedByCount": 12,
+        "isOpenAccess": "N"
+      }
+    ]
+  }
+}

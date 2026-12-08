@@ -1,0 +1,2 @@
+Binary input: feed.zip (adjacent). This text is a descriptor, not the HTTP response.
+Serve the exact bytes on loopback as application/zip; verify the stored artifact and its stops.txt member against expected.json. No parsed stop rows are promised by this download-only template.
