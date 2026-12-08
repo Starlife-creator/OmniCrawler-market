@@ -308,6 +308,8 @@ def validate_runtime_config(config: ProjectConfig) -> list[str]:
         raise ValueError("retrieval.top_pages 必须在1到1000之间")
     if not 0 <= neighbors <= 100:
         raise ValueError("retrieval.neighbor_pages 必须在0到100之间")
+    from .record_groups import page_plans
+    page_plans(config)
     max_chars = int(config.extraction.get("max_chars_per_page", 12000))
     if not 100 <= max_chars <= 2_000_000:
         raise ValueError("extraction.max_chars_per_page 必须在100到2000000之间")

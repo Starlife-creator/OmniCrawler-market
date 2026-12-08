@@ -68,6 +68,21 @@ def prepare_config(config_path: str | Path) -> ProjectConfig:
     return config
 
 
+def stage_failure(summary: dict[str, Any]) -> str | None:
+    """Consistent terminal status for CLI, native processor and embedding hosts."""
+    for stage in ("processing", "ingest", "parse", "ocr", "text_export", "extract", "export"):
+        value = summary.get(stage)
+        if isinstance(value, dict) and (value.get("failed") or value.get("stopped") or value.get("auto_unavailable")):
+            return str(value.get("error") or f"{stage}: 部分工作未完成")
+        if stage == "processing" and isinstance(value, dict):
+            nested = stage_failure(value)
+            if nested:
+                return nested
+    if summary.get("stopped") or summary.get("failed") or summary.get("auto_unavailable"):
+        return str(summary.get("error") or "任务未完成")
+    return None
+
+
 def run_processing(
     config_path: str | Path,
     *,
@@ -76,6 +91,7 @@ def run_processing(
     ocr_workers: int | None = None,
     ocr_pages: list[int] | None = None,
     run_ocr: bool = True,
+    defer_text_export: bool = False,
     callback: EventCallback | None = None,
     should_stop: StopCallback | None = None,
 ) -> dict[str, Any]:
@@ -149,6 +165,9 @@ def run_processing(
         if _stopped(should_stop):
             results["stopped"] = True
             return results
+        if defer_text_export:
+            results["status"] = database_status(db)
+            return results
         _emit(callback, "text_export_started", {})
         try:
             result = export_text_stage(config, db, limit)
@@ -180,18 +199,22 @@ def run_extraction(
 ) -> dict[str, Any]:
     """Run extraction independently; missing ingest/parse stages can be prepared automatically."""
     results: dict[str, Any] = {}
+    from .record_groups import page_plans, require_complete_export
+    grouped = page_plans(load_config(config_path)) is not None
     if auto_prepare:
         results["processing"] = run_processing(
             config_path,
             limit=limit,
             workers=workers,
             run_ocr=run_ocr,
+            **({"defer_text_export": True} if grouped else {}),
             ocr_workers=ocr_workers,
             ocr_pages=ocr_pages,
             callback=callback,
             should_stop=should_stop,
         )
-        if results["processing"].get("stopped"):
+        if results["processing"].get("stopped") or (grouped and stage_failure(results["processing"])):
+            results["stopped"] = True
             return results
     if _stopped(should_stop):
         results["stopped"] = True
@@ -216,6 +239,10 @@ def run_extraction(
             return results
         results["extract"] = result
         _emit(callback, "extract", result)
+        if result.get("failed") and grouped:
+            results["stopped"] = True
+            results["export"] = {"published": False, "reason": "页组抽取失败，本次未覆盖旧导出"}
+            return results
         if result.get("dependency_notice"):
             _emit(callback, "warnings", {"items": [result["dependency_notice"]]})
         if _stopped(should_stop):
@@ -223,6 +250,11 @@ def run_extraction(
             return results
         _emit(callback, "export_started", {})
         try:
+            if grouped and auto_prepare:
+                require_complete_export(config, db)
+                _emit(callback, "text_export_started", {})
+                results["processing"]["text_export"] = export_text_stage(config, db, limit)
+                _emit(callback, "text_export", results["processing"]["text_export"])
             result = export_stage(config, db)
         except Exception as exc:  # noqa: BLE001 - export failure keeps extraction results
             LOGGER.exception("PDF 导出阶段失败")

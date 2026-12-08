@@ -76,6 +76,13 @@ CREATE TABLE IF NOT EXISTS records (
     UNIQUE(doc_id, record_index)
 );
 
+CREATE TABLE IF NOT EXISTS record_page_groups (
+    record_id TEXT PRIMARY KEY REFERENCES records(record_id) ON DELETE CASCADE,
+    group_index INTEGER NOT NULL CHECK(group_index > 0),
+    first_page INTEGER NOT NULL CHECK(first_page > 0),
+    last_page INTEGER NOT NULL CHECK(last_page >= first_page)
+);
+
 CREATE TABLE IF NOT EXISTS field_values (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     record_id TEXT NOT NULL REFERENCES records(record_id) ON DELETE CASCADE,

@@ -14,7 +14,7 @@ from .normalization import EntityResolver
 
 def extraction_digest(config: ProjectConfig, resolver: EntityResolver) -> str:
     payload = {
-        "contract": 1,
+        "contract": 2,  # group-aware record scope and legacy ambiguity status
         "fields": [asdict(field) for field in config.fields],
         "retrieval": config.retrieval,
         "extraction": {key: value for key, value in config.extraction.items() if key != "workers"},

@@ -52,7 +52,7 @@ def score_page(text: str, config: ProjectConfig) -> tuple[float, dict[str, Any]]
     return max(0.0, score), hits
 
 
-def select_candidates(config: ProjectConfig, db: Database, doc_id: str) -> list[CandidatePage]:
+def select_candidates(config: ProjectConfig, db: Database, doc_id: str, *, all_pages: bool = False) -> list[CandidatePage]:
     rows = db.fetchall(
         "SELECT page_no, final_text, parse_method, ocr_confidence, ocr_structure_json FROM pages WHERE doc_id=? ORDER BY page_no",
         (doc_id,),
@@ -82,6 +82,9 @@ def select_candidates(config: ProjectConfig, db: Database, doc_id: str) -> list[
         selected_numbers = {int(page) for page in fallback if int(page) in by_number}
     else:
         by_number = {int(item[3]["page_no"]): item for item in scored}
+    if all_pages:
+        # Explicit user groups are defined on physical page numbers, not the top-N retrieval window.
+        selected_numbers = set(by_number)
     now = utcnow()
     with db.transaction() as conn:
         conn.execute(

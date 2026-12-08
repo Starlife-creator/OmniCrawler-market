@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterator
 from functools import lru_cache
 from typing import Any
 
@@ -68,3 +69,17 @@ def findall_count(pattern: str, text: str, timeout_seconds: float = 1.0) -> int:
             raise ValueError("正则匹配超时") from exc
     _warn_degradation_once()
     return len(compiled.findall(bounded))
+
+
+def find_matches(pattern: str, text: str, timeout_seconds: float = 1.0) -> Iterator[Any]:
+    """Stream matches under the same size, complexity, and optional timeout policy as search."""
+    compiled = _compile_pattern(pattern)
+    bounded = text[:MAX_TEXT_LENGTH]
+    if timeout_regex is not None:
+        try:
+            yield from compiled.finditer(bounded, timeout=timeout_seconds)
+        except TimeoutError as exc:
+            raise ValueError("正则匹配超时") from exc
+    else:
+        _warn_degradation_once()
+        yield from compiled.finditer(bounded)
