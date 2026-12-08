@@ -54,7 +54,7 @@ extract:
       selector: a.xst
       attr: href
     author:
-      selector: th + td.by cite a
+      selector: th + td.by cite
     replies:
       selector: td.num a
     views:
