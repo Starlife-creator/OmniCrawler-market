@@ -1,0 +1,19 @@
+id: csv-to-records
+name: CSV 转记录
+license: MIT
+category: processor
+summary: 稳健解析 CSV/TSV（引号内换行、BOM、分隔符嗅探），转成记录并给出逐行问题清单。
+compatible_core: '>=1.2.7'
+tags:
+- processor
+- csv
+- tsv
+- parsing
+- ingestion
+publisher: starlife
+version: 1.0.3
+execution_mode: subprocess
+plugin_types:
+- processor
+permissions: []
+dependencies: []
