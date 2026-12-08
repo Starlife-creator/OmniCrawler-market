@@ -17,7 +17,7 @@ from omnicrawler.plugins.market_client import (
 )
 from omnicrawler.plugins.plugins import MARKET_DIR_NAME
 from omnicrawler.templates.template_catalog import TemplateCatalog
-from test_template_candidates import ROOT, endpoint, run_project  # noqa: F401 -- pytest fixture
+from test_template_candidates import ROOT, endpoint, market, run_project  # noqa: F401 -- pytest fixture
 
 STOPS = 'stop_id,stop_name,stop_lat,stop_lon\r\n0007,"Park, North",1.2,3.4\r\n0008,South,,\r\n'.encode()
 WEATHER = {'latitude':47,'longitude':8,'timezone':'UTC','utc_offset_seconds':0,
@@ -108,3 +108,69 @@ def test_gtfs_signed_download_then_local_strict_parser(endpoint,tmp_path):
             for rows in (sql,jl,cs):
                 assert [(r['stop_id'],r['stop_name'],r['stop_lat'],r['stop_lon']) for r in rows]==[
                     ('0007','Park, North','1.2','3.4'),('0008','South','','')]
+
+
+def test_wordpress_candidate_feed_reads_persisted_records_and_utc(endpoint,market,tmp_path):
+    """Inter-repository acceptance after the data and template lanes are integrated."""
+    from datetime import UTC, datetime
+    import shutil
+    import yaml
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from omnicrawler.plugins.identity import UserIdentity
+    from omnicrawler.plugins.package_manifest import MANIFEST_NAME, MAINTAINER_SIGNATURE_NAME, sign_creator_package
+    from omnicrawler.services.plugin_application import PluginApplicationService
+    from test_template_candidates import install
+
+    origin,routes,_=endpoint
+    tid='cms/market/wordpress-rest'
+    template=install(market,tid,tmp_path)
+    body=(template/'sample/body.txt').read_bytes()
+    routes['/wp-json/wp/v2/posts']=lambda q:(200,'application/json',body)
+    raw=TemplateCatalog(template).render(tid,{'site_url':origin,'end_page':1})
+    staged=Path(os.environ.get('OMNICRAWLER_TEST_CANDIDATES',ROOT/'candidates'))
+    plugin=staged/'plugins/feed-builder/1.0.2'
+    assert (plugin/'plugin.py').is_file(), 'Integrated feed-builder 1.0.2 source required'
+    registry=tmp_path/'test-plugins'
+    rel='plugins/feed-builder/1.0.2'
+    source=registry/rel
+    shutil.copytree(plugin,source,ignore=shutil.ignore_patterns('__pycache__','.pytest_cache'))
+    creator=UserIdentity('fixture',Ed25519PrivateKey.generate(),datetime.now(UTC))
+    maintainer=Ed25519PrivateKey.generate()
+    manifest=yaml.safe_load((source/'plugin.yaml').read_bytes())
+    manifest.update(publisher=creator.username,author_fingerprint=creator.key_fingerprint)
+    (source/'plugin.yaml').write_text(yaml.safe_dump(manifest,allow_unicode=True),encoding='utf8')
+    signed=sign_creator_package(source,package_type='plugin',package_id='feed-builder',version='1.0.2',identity=creator)
+    (source/MAINTAINER_SIGNATURE_NAME).write_bytes(maintainer.sign((source/MANIFEST_NAME).read_bytes()))
+    (source/'plugin.py.sig').write_bytes(maintainer.sign((source/'plugin.py').read_bytes()))
+    entry={**manifest,'signature_algorithm':'ed25519','plugin_file':rel+'/plugin.py',
+           'signature_file':rel+'/plugin.py.sig','package_manifest_file':rel+'/'+MANIFEST_NAME,
+           'creator_package_signature_file':rel+'/package.manifest.creator.sig',
+           'maintainer_package_signature_file':rel+'/'+MAINTAINER_SIGNATURE_NAME,
+           'package_manifest_sha256':signed.manifest_sha256}
+    b=json.dumps({'schema_version':1,'sequence':1,'plugins':[entry],'templates':[]}).encode()
+    (registry/'catalog.json').write_bytes(b)
+    (registry/'catalog.json.sig').write_bytes(maintainer.sign(b))
+    trust=tmp_path/'test-plugin.pub.pem'
+    trust.write_bytes(maintainer.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+    work=tmp_path/'wordpress'
+    dest=work/MARKET_DIR_NAME
+    download_and_verify('feed-builder',str(registry),dest,str(trust))
+    ok,reason=verify_installed(dest,'feed-builder',str(trust))
+    assert ok,reason
+    service=PluginApplicationService(dest,str(trust))
+    approved=service.authorize_activation(service.preview_activation('feed-builder'))
+    raw['plugins']=service.enable_project_plugin({'paths':[MARKET_DIR_NAME+'/'],'signature_policy':'strict',
+                                                'trust_public_key':str(trust)},approved)
+    raw['outputs'].update(plugin_exporters=['feed-builder'],exporter_options={
+        'feed-builder':{'format':'json','channel':{'title':'fixture'},'name':'articles.feed.json'}})
+    result,sql,jl,cs,errors=run_project(work,raw,origin)
+    assert result['status']=='succeeded' and not errors,(result,errors)
+    for rows in (sql,jl,cs):
+        assert [v['title'] for v in rows]==['A','B']
+    (file,)=list((work/'work/output').rglob('articles.feed.json'))
+    feed=json.loads(file.read_bytes())
+    assert [(r['url'],r['content_html']) for r in feed['items']]==[
+        ('https://example.test/a','<p>A</p>'),('https://example.test/b','<p>B</p>')]
+    assert feed['items'][0]['date_published']=='2026-01-01T02:00:00Z'
+    assert 'date_published' not in feed['items'][1]
