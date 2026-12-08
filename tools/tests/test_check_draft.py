@@ -1,6 +1,7 @@
 """Exercise the author's edit/check/fix loop using only locally generated unsigned files."""
 from __future__ import annotations
 
+import ast
 import os
 import subprocess
 import sys
@@ -176,7 +177,7 @@ def test_cli_checks_intersection_of_core_version_constraints(tmp_path: Path, kin
         "--summary", "Offline", "--out", root.name,
     )
     assert created.returncode == 0, (created.stdout, created.stderr)
-    configs = [root / "template.yaml"] if kind == "template" else [root / "plugin.yaml", root / "plugin.py"]
+    configs = [root / ("template.yaml" if kind == "template" else "plugin.yaml")]
     originals = {p: p.read_text(encoding="utf-8") for p in configs}
     for declared, expected_code in (
         (">1.3.0,<=1.3.0", 1), (">=2.0.0,^1.5.0", 1), (">=1.3.0-rc.2,<1.3.0", 0),
@@ -262,3 +263,62 @@ def test_shared_submission_payload_check_keeps_legacy_and_in_process_paths(draft
     ):
         entry.write_text(compatible, encoding="utf-8")
         validate_submission._validate_plugin_payload(draft, "demo-source", "1.0.0")
+
+
+def test_runtime_id_is_not_the_display_name_and_ranges_are_yaml_only(draft: Path) -> None:
+    path = draft / "plugin.py"
+    source = path.read_text("utf-8")
+    runtime = validate_submission._plugin_metadata(ast.parse(source))
+    yaml_meta = yaml.safe_load((draft / "plugin.yaml").read_text("utf-8"))
+    assert runtime["name"] == yaml_meta["id"] == "demo-source"
+    assert yaml_meta["name"] == "名称" and "compatible_core" not in runtime
+    assert yaml_meta["compatible_core"] == ">=" + runtime["min_core_version"]
+    assert check_draft.check_draft(draft) == ("plugin", "demo-source", "1.0.0")
+
+    # Neither renaming a label nor old copied range syntax may substitute a runtime identity.
+    for before, after, message in [
+        ("'demo-source'", "'wrong-id'", "plugin.yaml.id"),
+        ('"min_core_version": "0.11.2"', '"compatible_core": ">=0.11.2"', "不是宿主字段"),
+    ]:
+        assert before in source
+        path.write_text(source.replace(before, after), "utf-8")
+        with pytest.raises(ValueError, match=message):
+            check_draft.check_draft(draft)
+
+
+def test_scaffold_actual_host_static_metadata_when_companion_is_installed(draft: Path) -> None:
+    # The market has no runtime dependency on the host. Its standalone CI still runs all
+    # schema/consumer-shape tests; an integrated checkout also exercises the actual constructor.
+    host = pytest.importorskip("omnicrawler.plugins.plugin_preflight")
+    path = draft / "plugin.py"
+    metadata = host._static_plugin_metadata(path, path.read_text(encoding="utf-8"))
+    assert (metadata.name, metadata.min_core_version, metadata.execution_mode) == ("demo-source", "0.11.2", "subprocess")
+
+
+@pytest.mark.parametrize(("lower", "upper", "advertised", "message"), [
+    ("1.2.0", "", ">=1.2.0,<2.0.0", None),
+    ("1.2.0", "", "^1.4.0", None),                    # narrower market tested range is valid
+    ("1.2.0", "2.0.0", ">1.2.0,<2.0.0", None),       # exclusive endpoints remain market-only
+    ("1.2.0", "1.3.0", ">=1.2.0,<1.3.1-0", None),   # first SemVer after the inclusive maximum
+    ("1.3.0-rc.1", "", ">=1.3.0", "稳定版本号"),
+    ("1.2.0", "", ">=1.1.0", "低于运行时"),
+    ("1.2.0", "", "<2.0.0", "低于运行时"),
+    ("1.2.0", "1.3.0", ">=1.2.0", "高于运行时"),
+    ("1.2.0", "1.3.0", ">=1.2.0,<=1.4.0", "高于运行时"),
+    ("1.3.0", "1.2.0", ">=1.3.0", "不能高于"),
+    (">=1.2.0", "", ">=1.2.0", "min_core_version 非法"),
+])
+def test_market_range_cannot_overpromise_runtime_bounds(lower, upper, advertised, message):
+    py = {"min_core_version": lower, "max_core_version": upper}
+    manifest = {"compatible_core": advertised}
+    if message is None:
+        check_draft._check_plugin_core(py, manifest)
+    else:
+        with pytest.raises(ValueError, match=message):
+            check_draft._check_plugin_core(py, manifest)
+
+
+def test_omitted_runtime_bounds_use_the_host_default():
+    check_draft._check_plugin_core({}, {"compatible_core": ">=0.11.2"})
+    with pytest.raises(ValueError, match="低于运行时"):
+        check_draft._check_plugin_core({}, {"compatible_core": ">=0.0.0"})

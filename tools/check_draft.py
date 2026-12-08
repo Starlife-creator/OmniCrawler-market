@@ -15,9 +15,11 @@ import yaml
 if __package__:
     from . import validate_submission as validator
     from .catalog_lib import common
+    from .core_compatibility import SemVer, parse_compatible_core
 else:  # python tools/check_draft.py
     import validate_submission as validator
     from catalog_lib import common
+    from core_compatibility import SemVer, parse_compatible_core
 
 # Reuse the signed validator's AST/YAML payload checks, never its trust decision.
 _SCAFFOLD_YAML_KEYS = set(common._ENTRY_KEYS) | common._TOP_LEVEL_EXTRA
@@ -54,6 +56,54 @@ class _DraftLoader(yaml.SafeLoader):
         return node
 
 
+def _check_plugin_core(metadata: dict[str, Any], yaml_meta: dict[str, Any]) -> None:
+    """Market ranges may be narrower than the host's inclusive version bounds, never wider."""
+    if "compatible_core" in metadata:
+        raise ValueError(
+            "PLUGIN_METADATA.compatible_core 不是宿主字段；区间只放在 plugin.yaml，"
+            "Python 请使用 min_core_version / max_core_version 单个版本号。"
+        )
+    try:
+        advertised = parse_compatible_core(yaml_meta["compatible_core"])
+    except ValueError as exc:
+        raise ValueError(f"plugin.yaml compatible_core 非法: {exc}") from exc
+
+    def bound(key: str) -> SemVer | None:
+        if key in yaml_meta and yaml_meta[key] != metadata.get(key):
+            raise ValueError(f"plugin.yaml.{key} 与 PLUGIN_METADATA.{key} 不一致")
+        if key not in metadata or (key == "max_core_version" and metadata[key] == ""):
+            return None
+        value = metadata[key]
+        if not isinstance(value, str) or value != value.strip():
+            raise ValueError(f"PLUGIN_METADATA.{key} 必须是单个 semver 版本号")
+        try:
+            version = SemVer.parse(value)
+        except ValueError as exc:
+            raise ValueError(f"PLUGIN_METADATA.{key} 非法: {exc}") from exc
+
+        # The runtime compares numeric tuples, not SemVer prerelease identifiers.
+        # Keep prerelease ranges in the market YAML instead of promising incorrect coverage.
+        if version.pre:
+            raise ValueError(f"PLUGIN_METADATA.{key} 只用稳定版本号；预发布范围请写在 plugin.yaml")
+        return version
+
+    # PluginMetadata defaults min_core_version to 0.0.1 and leaves the maximum open.
+    minimum, maximum = bound("min_core_version") or SemVer(0, 0, 1), bound("max_core_version")
+    if maximum is not None and minimum > maximum:
+        raise ValueError("PLUGIN_METADATA.min_core_version 不能高于 max_core_version")
+    first = advertised.lower or SemVer(0, 0, 0, "0")
+    if advertised.lower_exclusive:
+        first = first.successor()
+    if first < minimum:
+        raise ValueError("plugin.yaml compatible_core 声明了低于运行时 min_core_version 的版本")
+    if maximum is not None:
+        # Do not invent an inclusive maximum for a market range ending in '<'.
+        first_unsupported = maximum.successor()
+        if (advertised.upper is None or advertised.upper > first_unsupported or
+                (advertised.upper == first_unsupported and advertised.upper_inclusive)):
+            raise ValueError("plugin.yaml compatible_core 声明了高于运行时 max_core_version 的版本")
+
+
 def _self_check_plugin(root: Path, package_id: str, yaml_meta: dict[str, Any]) -> None:
     tree = ast.parse((root / "plugin.py").read_text(encoding="utf-8"), filename="plugin.py")
     metadata = validator._plugin_metadata(tree)
@@ -63,8 +113,12 @@ def _self_check_plugin(root: Path, package_id: str, yaml_meta: dict[str, Any]) -
     for field in ("name", "version", "license", "compatible_core"):
         if not isinstance(yaml_meta.get(field), str) or not yaml_meta[field].strip():
             raise ValueError(f"plugin.yaml 缺少非空字符串字段: {field}")
+    if metadata.get("name") != package_id:
+        raise ValueError("plugin.py PLUGIN_METADATA.name 必须与 plugin.yaml.id 一致；plugin.yaml.name 是展示名")
+    for field in ("version", "license"):
         if metadata.get(field) != yaml_meta[field]:
             raise ValueError(f"plugin.py PLUGIN_METADATA.{field} 与 plugin.yaml.{field} 不一致")
+    _check_plugin_core(metadata, yaml_meta)
     # 新建的是 subprocess 草稿，不将此处的入口要求用于已签名的历史包。
     if any(meta.get("execution_mode", "subprocess") != "subprocess" for meta in (yaml_meta, metadata)):
         raise ValueError("此草稿自检只适用于脚手架的 subprocess 插件")

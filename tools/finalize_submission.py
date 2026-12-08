@@ -99,8 +99,13 @@ def _metadata(
         market = {}
     if kind == "plugin":
         plugin_meta, yaml_meta, payload_decl = read_plugin_contract(source)
+        package_id = manifest["package_id"]
+        runtime_name = plugin_meta.get("name")
+        # A publisher's separate display label belongs to this package only when both
+        # payload ids agree. Respect explicit market overrides and preserve older labels.
+        display_name = yaml_meta.get("name") if yaml_meta.get("id") == runtime_name == package_id else None
         metadata: dict[str, Any] = {
-            "name": str(market.get("name") or plugin_meta.get("name") or manifest["package_id"]),
+            "name": str(market.get("name") or display_name or runtime_name or package_id),
             # P2-10：category 是展示分类，不再回退取 plugin_types[0]（扩展点 ≠ 分类）；
             # 未声明时固定归 utility，避免类型名被误读为市场分类。
             "category": str(market.get("category") or "utility"),

@@ -57,7 +57,7 @@ from __future__ import annotations
 from typing import Any
 
 PLUGIN_METADATA = {{
-    "name": {name!r},
+    "name": {package_id!r},
     "version": {version!r},
     "license": {license_id!r},
     "plugin_types": ["source"],
@@ -68,7 +68,7 @@ PLUGIN_METADATA = {{
     "required_capabilities": {{}},
     "execution_mode": "subprocess",
     "state_schema_version": 1,
-    "compatible_core": ">={_MIN_CORE}",
+    "min_core_version": "{_MIN_CORE}",
     "description": {summary!r},
 }}
 

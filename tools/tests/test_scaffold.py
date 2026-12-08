@@ -143,3 +143,24 @@ def test_self_check_template_rejects_missing_required_field(tmp_path: Path) -> N
              "category": "general", "compatible_core": ">=0.11.2"}
     with pytest.raises(ValueError, match="license"):
         check_draft._self_check_template(tmp_path, "social/market/x", block)
+
+
+@pytest.mark.parametrize(("yaml_id", "runtime_name", "override", "expected"), [
+    ("demo-source", "demo-source", "", "用户看见的名称"),
+    ("demo-source", "demo-source", "人工审核名称", "人工审核名称"),
+    ("other-source", "demo-source", "", "demo-source"),
+    ("demo-source", "旧版运行时名称", "", "旧版运行时名称"),
+])
+def test_projected_label_never_overrides_identity(yaml_id, runtime_name, override, expected, monkeypatch, tmp_path):
+    import finalize_submission
+
+    declaration = {key: [] for key in ("permissions", "input_files", "domains", "dependencies")}
+    declaration["required_capabilities"] = {}
+    monkeypatch.setattr(finalize_submission, "read_plugin_contract", lambda _source: (
+        {"name": runtime_name}, {"id": yaml_id, "name": "用户看见的名称"}, declaration,
+    ))
+    manifest = {"package_type": "plugin", "package_id": "demo-source"}
+    overlay = {"market_metadata": {"name": override}}
+    metadata, original = read_market_metadata(tmp_path, manifest, overlay)
+    assert metadata["name"] == expected and original is declaration
+    assert manifest["package_id"] == "demo-source"
