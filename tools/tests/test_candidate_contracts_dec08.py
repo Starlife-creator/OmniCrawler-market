@@ -22,7 +22,7 @@ VERSIONS = {name: "1.0.1" for name in (
     "har-extract", "json-schema-lite", "natural-sort", "retry-budget",
     "sitemap-splitter", "text-chunk", "text-stats", "url-rules",
 )}
-VERSIONS.update({name: "1.1.1" for name in ("field-alias", "csv-io", "diff-report", "text-similarity")})
+VERSIONS.update({name: "1.1.1" for name in ("field-alias", "csv-io", "diff-report", "text-similarity", "notify-webhook")})
 VERSIONS["mask-sensitive"] = "1.2.1"
 URL = "https://fixture.invalid/input"
 
@@ -174,3 +174,14 @@ def test_csv_rejects_ambiguous_headers_and_rows_before_export(monkeypatch):
 @pytest.mark.parametrize("name", sorted(VERSIONS))
 def test_candidates_do_not_treat_unknown_operation_as_success(name):
     assert entry(name).handle("unknown.operation", {}) == {"operation": "unknown.operation"}
+
+
+def test_notification_is_local_preview_never_a_delivery_receipt():
+    event = {"task_id":"demo", "status":"succeeded", "succeeded":2, "url":"https://fixture.invalid/no-send"}
+    rows = run("notify-webhook", event)
+    assert rows[0]["delivery_status"] == "preview_only" and rows[0]["summary"]["succeeded"] == 2
+    assert "no-send" not in json.dumps(rows)
+    assert run("notify-webhook", {**event, "status":"queued"}) == []
+    with pytest.raises(ValueError): run("notify-webhook", {**event,"status":"not-a-state"})
+    mod = entry("notify-webhook")
+    assert mod.PLUGIN_METADATA["permissions"] == [] and mod.PLUGIN_METADATA["plugin_types"] == ["processor"]
