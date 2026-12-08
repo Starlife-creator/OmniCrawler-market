@@ -1,0 +1,14 @@
+{
+  "name": "demo",
+  "dist-tags": {
+    "latest": "1.0.0"
+  },
+  "versions": {
+    "1.0.0": {
+      "dependencies": {
+        "leaf": "1"
+      }
+    }
+  },
+  "license": "MIT"
+}

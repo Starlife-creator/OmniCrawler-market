@@ -1,0 +1,7 @@
+{
+  "url": "https://example.test/wp-json/wp/v2/posts",
+  "parameters": {
+    "site_url": "https://example.test",
+    "end_page": 1
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "type": "node--page",
+    "id": "P01",
+    "attributes": {
+      "title": "First"
+    }
+  },
+  {
+    "type": "node--page",
+    "id": "P02",
+    "attributes": {
+      "title": "Second"
+    }
+  }
+]

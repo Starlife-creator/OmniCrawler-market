@@ -1,0 +1,12 @@
+{
+  "info": {
+    "name": "demo",
+    "version": "1.0.0",
+    "requires_dist": [
+      "leaf"
+    ]
+  },
+  "releases": {
+    "1.0.0": []
+  }
+}

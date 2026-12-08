@@ -1,0 +1,25 @@
+[
+  {
+    "key": "conf/fixture/a",
+    "title": "Paper A",
+    "authors": [
+      {
+        "text": "Author A"
+      },
+      {
+        "text": "Author B"
+      }
+    ],
+    "year": "2023",
+    "venue": "Fixture",
+    "doi": "10.5555/paper-a"
+  },
+  {
+    "key": "conf/fixture/b",
+    "title": "Paper B",
+    "authors": {
+      "text": "Author C"
+    },
+    "year": "2024"
+  }
+]

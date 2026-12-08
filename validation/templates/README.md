@@ -1,0 +1,25 @@
+# 模板候选：复验与发布边界
+
+候选目录为 `candidates/templates/<ID>/<版本>`，不改写正式目录、历史版本、catalog 或已有签名。新模板仅为源码候选。使用和宿主一致的 Python 测试环境，从市场仓根目录运行：
+
+```sh
+PYTHONPATH=/path/to/OmniCrawler/src python -m pytest -q validation/templates/test_template_candidates.py
+```
+
+测试对候选创建临时测试身份，实际经过双签整包安装、安装后复验、内置固定样本复验、篡改拒绝。随后用限定在回环地址的 Pipeline 读取 SQLite、JSONL、CSV；该阶段不访问真实网站，不证明公开市场已发布或已用正式密钥验证。
+
+| 当前目录 ID | 本次候选 | 变更/迁移 |
+|---|---|---|
+| cms/market/shopify-public | 1.0.0 → 2.0.0 | HTML 集合巡览改为指定 JSON 接口的逐商品快照；`collection_url` 应改为明确的 `products_url`。不自动覆盖原任务。 |
+| cms/market/discuz-forum | 1.0.0 → 2.0.0 | `forum_url` 现读单页真实主题行和计数，不用网页摘要冒充帖子、不继续访问详情页；不假设所有皮肤可用。 |
+| cms/market/drupal-jsonapi | 1.1.0 → 2.0.0 | 保留 `site_url`，明确要求 `content_type`；旧说明中的 `bundle` 单独提供会在发请求前报缺参数。 |
+| cms/market/wordpress-rest | 1.1.0 → 1.2.0 | 保留现有列，补实际承诺的字段、Feed 链接和来自 UTC 响应字段的发表时间。 |
+| sites/market/dblp-publications | 1.0.1 → 2.0.0 | 显式偏移窗口（不是自动抓完整结果集）。`first` 缺省为 0，最后一批起始偏移 `last_offset` 为**必填**；清楚区分单批与多批。 |
+| sites/market/npm-registry / sites/market/pypi-packages | 各 1.0.0 → 1.0.1 | 保留原提取逻辑；加入固定样本，并准备从单文件验签入口迁移为有样本的完整包。 |
+
+### npm、PyPI 的授权后迁移核对
+
+1. 在获准发布前，不改旧 1.0.0；它当前通过历史单文件路径安装，不是未签名。旧包清单不包含新样本，不能挪用其签名。
+2. 由维护者通过既有版本化工具从新候选生成完整包。manifest 的 files 要包括 listing.md、template.yaml、creator.identity 及 sample 下三个文件；校对包类型、版本、ID、指纹。
+3. 新目录项指向同一版本目录的 template_file、description_file、signature_file、package_manifest_file 和两种 package_signature_file，且 manifest 摘要一致。用清洁目录安装，验证双签、样本与说明读回，破坏一个样本字节必须拒绝。
+4. 发布许可、发布签名、公网回读和已发布安装包验证另行进行。此处没有签署或发布任何真实包。
