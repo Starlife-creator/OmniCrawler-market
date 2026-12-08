@@ -5,6 +5,7 @@ import importlib.util
 import json
 import shutil
 import sys
+from pathlib import Path
 from typing import Any
 
 from .config import load_config, validate_runtime_config
@@ -51,11 +52,47 @@ def doctor(config) -> dict[str, Any]:
     if backend == "paddle":
         from .dependencies import paddle_cache_status
         checks["ocr_models"] = paddle_cache_status(config.ocr)
-        checks["dependencies"]["paddleocr"] = importlib.util.find_spec("paddleocr") is not None
-        checks["dependencies"]["paddle"] = importlib.util.find_spec("paddle") is not None
+        modules = ("paddleocr", "paddle", "numpy", "PIL")
+        for module in modules:
+            checks["dependencies"][module] = importlib.util.find_spec(module) is not None
+        missing_modules = [module for module in modules if not checks["dependencies"][module]]
+        models = checks["ocr_models"]
+        files_present = bool(models.get("models")) and not models.get("missing")
+        checks["ocr_runtime"] = {
+            "backend": backend, "available": bool(files_present and not missing_modules),
+            "model_files_present": files_present, "missing_modules": missing_modules,
+            "missing_models": models.get("missing", []), "recognition_verified": False,
+            "reason": "模型文件或依赖未齐；不会自动下载" if not files_present or missing_modules
+                      else "所选模型文件与依赖已找到；未运行识别",
+        }
     if backend == "tesseract":
         checks["dependencies"]["pytesseract"] = importlib.util.find_spec("pytesseract") is not None
-        checks["dependencies"]["tesseract_program"] = shutil.which("tesseract") is not None
+        import os
+        command = str(config.ocr.get("command") or os.environ.get("TESSERACT_CMD") or "tesseract")
+        checks["dependencies"]["tesseract_program"] = shutil.which(command) is not None
+        required = [lang.strip() for lang in str(config.ocr.get("lang") or "eng").split("+") if lang.strip()]
+        directory = os.environ.get("TESSDATA_PREFIX")
+        missing: list[str] = []
+        if directory:
+            base = Path(directory)
+            for lang in required:
+                parts = lang.split("/")
+                if any(not part or not all(c.isalnum() or c in "_-" for c in part) for part in parts):
+                    missing.append(lang)
+                    continue
+                model = base / (lang + ".traineddata")
+                try:
+                    present = model.is_file() and model.stat().st_size > 0
+                except OSError:
+                    present = False
+                if not present:
+                    missing.append(lang)
+        checks["ocr_runtime"] = {
+            "backend": backend,
+            "available": all(checks["dependencies"][key] for key in ("pytesseract", "tesseract_program")) and not missing,
+            "language_files_checked": bool(directory), "missing_languages": missing,
+            "recognition_verified": False,
+        }
     return checks
 
 
