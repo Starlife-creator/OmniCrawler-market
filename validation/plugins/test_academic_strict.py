@@ -17,12 +17,13 @@ from reportlab.pdfgen import canvas
 from omnicrawler.core.config import load_config
 from omnicrawler.core.models import CrawlRequest, FetchResult
 from omnicrawler.pipeline.registry import build_registry
-from omnicrawler.plugins import signing
+from omnicrawler.plugins import plugin_subprocess_adapter, signing
 from omnicrawler.plugins.identity import UserIdentity
 from omnicrawler.plugins.package_manifest import MAINTAINER_SIGNATURE_NAME, MANIFEST_NAME, sign_creator_package
 from omnicrawler.plugins.plugin_runtime import PluginNetworkClient
 from omnicrawler.security.egress import EgressBroker
 from omnicrawler.services.plugin_application import PluginApplicationService
+from omnicrawler.state.state_store import StateStore
 
 
 PLUGIN = "academic-paper-downloader"
@@ -83,11 +84,24 @@ def test_strict_source_and_processor_use_bound_files_and_artifacts(monkeypatch, 
         assert url == URL
         return FetchResult(request, url, 200, {"Content-Type": "application/pdf"}, content, 0)
 
+    observed = []
+    drive = plugin_subprocess_adapter.drive_loop
+
+    def observe(session, broker, operation, payload, **kwargs):
+        result = drive(session, broker, operation, payload, **kwargs)
+        if operation == "processor.process":
+            observed.append((result.get("errors"), list(broker.op_counts.items())))
+        return result
+
+    monkeypatch.setattr(plugin_subprocess_adapter, "drive_loop", observe)
     # Only the transport boundary is a fixture. Every worker, grant, scoped
     # file read, temp lease, PDF integrity check and artifact commit is real.
     monkeypatch.setattr(PluginNetworkClient, "fetch", transport)
     reg = build_registry(cfg, egress=EgressBroker(cfg))
+    state = StateStore(work / "fixture.sqlite3")
     try:
+        reg.bind_plugin_runtime(config=cfg, state_store=state)
+        reg.bind_plugin_run(state.start_run("fixture", str(app)))
         assert PLUGIN in reg.sources and PLUGIN in reg.processors, reg.plugin_errors
         seed, = reg.sources[PLUGIN](cfg).seed()
         assert seed.meta["paper"]["doi"] == DOI
@@ -100,10 +114,14 @@ def test_strict_source_and_processor_use_bound_files_and_artifacts(monkeypatch, 
         assert not (pkg / ".apd_locks").exists() and not (work / ".apd_locks").exists()
         if mismatch:
             assert not result.records
+            assert observed[-1][0][0]["error_class"] == "pdf_invalid", observed
             assert not any(p.read_bytes() == content for p in work.rglob("*.pdf"))
         else:
+            assert len(result.records) == 1, observed
             row, = result.records
             assert row.data["doi"] == DOI and row.data["verified"] is True, row.data
             assert row.data["artifact_id"] and row.data["sha256"] == hashlib.sha256(content).hexdigest()
+            assert any(p.read_bytes() == content for p in work.rglob("*.pdf"))
     finally:
         reg.close()
+        state.close()

@@ -1037,13 +1037,13 @@ def _parse_bibtex_text(text: str) -> list[dict[str, str]]:
 _INSPECT_CACHE: dict[tuple, tuple[bool, dict[str, Any]]] = {}
 _INSPECT_CACHE_MAX = 256
 
-def _inspect_pdf(path: Path) -> tuple[bool, dict[str, Any]]:
-    """一次打开完成「校验 + 元数据提取」。返回 (is_valid, meta)。"""
+def _inspect_pdf(path: Path | bytes) -> tuple[bool, dict[str, Any]]:
+    """校验已取得的 PDF 字节或独立模式下的原有文件。"""
     parser_available = False
     try:
         import pdfplumber
         parser_available = True
-        with pdfplumber.open(path) as pdf:
+        with pdfplumber.open(io.BytesIO(path) if isinstance(path, bytes) else path) as pdf:
             if len(pdf.pages) == 0:
                 return False, {}
             first_text = pdf.pages[0].extract_text() or ""
@@ -1065,17 +1065,29 @@ def _inspect_pdf(path: Path) -> tuple[bool, dict[str, Any]]:
     try:
         from pypdf import PdfReader
         parser_available = True
-        reader = PdfReader(str(path))
+        reader = PdfReader(io.BytesIO(path) if isinstance(path, bytes) else str(path))
         if len(reader.pages) == 0 or reader.is_encrypted:
             return False, {}
-        return True, {"validation_level": "structure_parsed"}
+        meta = {"validation_level": "structure_parsed"}
+        if isinstance(path, bytes):
+            try:
+                text = "\n".join(page.extract_text() or "" for page in reader.pages[:2])
+                doi = re.search(r"(10\.\d{4,}/[^\s]+)", text)
+                if doi:
+                    meta["extracted_doi"] = doi.group(1)
+            except Exception:
+                pass
+        return True, meta
     except Exception:
         pass
     # 两个 PDF 解析库均不可用（或文件损坏）时退化为魔数校验，
     # 避免在最小环境里把已成功下载的 PDF 误判删除
     try:
-        with path.open("rb") as stream:
-            header_matches = stream.read(1024).lstrip().startswith(b"%PDF-")
+        if isinstance(path, bytes):
+            header_matches = path[:1024].lstrip().startswith(b"%PDF-")
+        else:
+            with path.open("rb") as stream:
+                header_matches = stream.read(1024).lstrip().startswith(b"%PDF-")
         if parser_available:
             return False, {"validation_level": "structure_invalid"}
         return header_matches, {"validation_level": "header_only" if header_matches else "invalid_format"}
@@ -1775,6 +1787,38 @@ def _download_with_retry(pdf_url: str, paper: dict, config: dict, cookies: dict 
 # ---------------------------------------------------------------------------
 # PDF 下载保存（工作区内）
 # ---------------------------------------------------------------------------
+def _save_managed_pdf(paper: dict, content: bytes, source: str) -> dict | None:
+    valid, meta = _inspect_pdf(content)
+    if not valid:
+        return None
+    level = meta.get("validation_level", "unknown")
+    if level == "header_only" and not _get_download_config().get("allow_weak_pdf_validation", True):
+        return None
+    expected = normalize_doi(paper.get("doi") or "").rstrip(".")
+    observed = normalize_doi(meta.get("extracted_doi") or "").rstrip(".")
+    if expected and observed and observed != expected:
+        _log("pdf_doi_mismatch", doi=expected, extracted=observed)
+        return None
+    verified = level != "header_only" and (not expected or bool(observed))
+    title = str(meta.get("extracted_title") or paper.get("title") or "untitled")
+    stem = re.sub(r"[^\w-]+", "_", title)[:52].strip("_") or "paper"
+    identity = hashlib.sha256(expected.encode() if expected else content).hexdigest()[:16]
+    artifact = _host_save_pdf(f"{stem}-{identity}.pdf", content, maximum_bytes=_MAX_PDF_BYTES)
+    if not artifact:
+        return None
+    record = {
+        "doi": expected, "title": paper.get("title", ""), "publisher": paper.get("publisher", ""),
+        "year": paper.get("year", ""), "first_author": paper.get("first_author", ""),
+        "artifact_id": artifact["artifact_id"], "local_path": "", "download_source": source,
+        "file_size": len(content), "pdf_meta": meta, "verified": verified,
+        "verification": "header_only" if level == "header_only" else
+                        ("doi_matched" if observed else "doi_not_found_in_pdf") if expected else "doi_not_requested",
+        "sha256": artifact["sha256"],
+    }
+    record["download_evidence"] = build_evidence(record)
+    return record
+
+
 def _save_pdf(paper: dict, content: bytes | str, workspace: Path, source: str) -> dict | None:
     # v0.9.0：迁移到宿主 artifact.stream（不再写 workspace 本地文件）。
     # 校验与元数据提取需要在本地临时文件进行，完成后经 artifact.stream.commit 交付宿主，
@@ -1784,6 +1828,8 @@ def _save_pdf(paper: dict, content: bytes | str, workspace: Path, source: str) -
         return None
     if len(content) > _MAX_PDF_BYTES:
         return None
+    if _sdk_active():
+        return _save_managed_pdf(paper, content, source)
     papers_dir = workspace / "papers"
     _safe_mkdir(papers_dir)
 
@@ -2058,17 +2104,13 @@ def _process_download(paper: dict, config: dict, workspace: Path, progress: dict
     # U6：面板进度推送（每篇一次，兼任 drive_loop 会话保活——宿主每读到一行输出
     # 重置会话超时，超过 ~30s 无输出会话会被回收）
     if content:
-        _RUN_STATS["success"] += 1
-    else:
-        _RUN_STATS["failed"] += 1
-    _report_view_progress(done, total, doi, eta, _RUN_STATS["success"], _RUN_STATS["failed"])
-
-    if content:
         record = _save_pdf(paper, content, workspace, layer_used)
         if record:
             record["pdf_url"] = public_source_url(pdf_url or "")
             record["download_evidence"] = build_evidence(record, pdf_url or "", duration_ms)
             _mark_done(config, doi, record)
+            _RUN_STATS["success"] += int(bool(record.get("verified")))
+            _report_view_progress(done, total, doi, eta, _RUN_STATS["success"], _RUN_STATS["failed"])
             return {
                 "records": [record], "errors": [],
                 "progress": {"done": done, "total": total, "current_doi": doi,
@@ -2082,6 +2124,8 @@ def _process_download(paper: dict, config: dict, workspace: Path, progress: dict
 
     _mark_failed(config, doi, layer_used, error_class, title=paper.get("title", ""),
                  first_author=paper.get("first_author", ""), year=str(paper.get("year", "")))
+    _RUN_STATS["failed"] += 1
+    _report_view_progress(done, total, doi, eta, _RUN_STATS["success"], _RUN_STATS["failed"])
     return {
         "records": [],
         "errors": [{"doi": doi, "title": paper.get("title", ""), "reason": "all_layers_failed",
@@ -2097,7 +2141,8 @@ from functools import wraps
 def _serialize_state_lists(function):
     @wraps(function)
     def wrapped(config, *args, **kwargs):
-        lock = _DistributedLock(config, _STATE_DIR)
+        lock_root = _managed_scratch("academic-paper-work") if _sdk_active() else _STATE_DIR
+        lock = _DistributedLock(config, lock_root)
         deadline = time.monotonic() + 5
         while not lock.acquire("__state_index__"):
             if time.monotonic() >= deadline:
@@ -2762,7 +2807,16 @@ def _view_action(payload: dict) -> dict:
 
 def handle(operation: str, payload: dict) -> dict:
     if operation == "source.seed": return _seed(payload)
-    if operation == "processor.process": return _process(payload)
+    if operation == "processor.process":
+        result = _process(payload)
+        if isinstance(payload.get("result"), dict):
+            source_url = str(payload["result"].get("url") or (payload["result"].get("request") or {}).get("url", ""))
+            result["records"] = [
+                {"source_url": source_url, "record_type": "academic-paper", "data": row,
+                 "evidence": {"download": row.get("download_evidence", {})}}
+                for row in result.get("records", [])
+            ]
+        return result
     if operation == "hook.after_run":
         return _after_run(payload)
     if operation == "hook.before_run": return _before_run(payload)
