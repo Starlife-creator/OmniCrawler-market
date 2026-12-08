@@ -2806,10 +2806,22 @@ def _view_action(payload: dict) -> dict:
     return {"view": _view(), "message": f"未知操作: {action}"}
 
 def handle(operation: str, payload: dict) -> dict:
-    if operation == "source.seed": return _seed(payload)
+    if operation == "source.seed":
+        result = _seed(payload)
+        if _sdk_active() and result.get("errors") and not result.get("requests"):
+            raise ValueError("书目入口未完成；请检查输入格式与源配置")
+        return result
     if operation == "processor.process":
         result = _process(payload)
         if isinstance(payload.get("result"), dict):
+            errors = result.get("errors") or []
+            if errors and not result.get("records"):
+                first = errors[0]
+                if first.get("reason") not in {"already_downloading", "用户取消；已完成的增量状态保留"}:
+                    kind = str(first.get("error_class") or "unknown")
+                    if kind not in _FAILURE_REASON_MAP:
+                        kind = "unknown"
+                    raise ValueError(f"学术 PDF 未交付 ({kind}): {_failure_reason(kind)}")
             source_url = str(payload["result"].get("url") or (payload["result"].get("request") or {}).get("url", ""))
             result["records"] = [
                 {"source_url": source_url, "record_type": "academic-paper", "data": row,

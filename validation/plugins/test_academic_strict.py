@@ -107,21 +107,21 @@ def test_strict_source_and_processor_use_bound_files_and_artifacts(monkeypatch, 
         assert seed.meta["paper"]["doi"] == DOI
         assert seed.meta["paper"]["title"] == "Synthetic Paper"
         seed = replace(seed, meta={**seed.meta, "paper": {**seed.meta["paper"], "publisher": "arxiv", "is_oa": True}})
-        result = reg.processors[PLUGIN](cfg, {"level": 1, "incremental": False}).process(
-            FetchResult(seed, seed.url, 200, {"Content-Type": "application/json"}, b"{}", 0)
-        )
-        assert URL in calls
-        assert not (pkg / ".apd_locks").exists() and not (work / ".apd_locks").exists()
+        processor = reg.processors[PLUGIN](cfg, {"level": 1, "incremental": False})
+        response = FetchResult(seed, seed.url, 200, {"Content-Type": "application/json"}, b"{}", 0)
         if mismatch:
-            assert not result.records
-            assert observed[-1][0][0]["error_class"] == "pdf_invalid", observed
+            with pytest.raises(RuntimeError, match="pdf_invalid"):
+                processor.process(response)
             assert not any(p.read_bytes() == content for p in work.rglob("*.pdf"))
         else:
+            result = processor.process(response)
             assert len(result.records) == 1, observed
             row, = result.records
             assert row.data["doi"] == DOI and row.data["verified"] is True, row.data
             assert row.data["artifact_id"] and row.data["sha256"] == hashlib.sha256(content).hexdigest()
             assert any(p.read_bytes() == content for p in work.rglob("*.pdf"))
+        assert URL in calls
+        assert not (pkg / ".apd_locks").exists() and not (work / ".apd_locks").exists()
     finally:
         reg.close()
         state.close()
