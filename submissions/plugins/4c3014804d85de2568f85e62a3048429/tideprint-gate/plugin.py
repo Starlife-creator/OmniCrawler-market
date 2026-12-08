@@ -11,10 +11,11 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 PLUGIN_METADATA = {
     "name": "tideprint-gate",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "api_version": 1,
     "description": "以持久指纹建议条件重验证，并输出当前运行的可解释变化分类",
     "plugin_types": ["processor", "hook"],
+    "hook_events": ["before_run", "before_fetch", "after_fetch", "after_run"],
     "category": "incremental-processing",
     "tags": ["fingerprint", "deduplication", "change-detection", "bounded-state"],
     "permissions": ["state:read", "state:write"],
@@ -28,15 +29,15 @@ PLUGIN_METADATA = {
     "dependencies": [],
     "license": "MIT",
     "execution_mode": "subprocess",
-    "min_core_version": "0.11.2",
+    "min_core_version": "1.3.1",
 }
 
 MAX_ENTRIES = 10_000
 WHITESPACE = re.compile(rb"\s+")
 _state: dict[str, dict[str, Any]] = {}
 _persistent_seen: dict[str, dict[str, Any]] = {}
-_persistent_counts = {"new": 0, "unchanged": 0, "changed": 0, "bypassed": 0, "invalid": 0}
-_counts = {"new": 0, "unchanged": 0, "changed": 0, "bypassed": 0, "invalid": 0}
+_persistent_counts = {"new": 0, "unchanged": 0, "changed": 0, "bypassed": 0, "invalid": 0, "unassessed": 0}
+_counts = {"new": 0, "unchanged": 0, "changed": 0, "bypassed": 0, "invalid": 0, "unassessed": 0}
 
 
 def normalize_url(url: str) -> str:
@@ -234,8 +235,18 @@ def handle(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
             key = normalize_url(url)
             if len(_persistent_seen) >= MAX_ENTRIES and key not in _persistent_seen:
                 del _persistent_seen[next(iter(_persistent_seen))]
-            _persistent_seen[key] = {"status": "unchanged", "revalidated": True}
-            _persistent_counts["unchanged"] += 1
+            prior = omnicrawler_sdk.call("state.get", {"key": _state_key(url)})
+            saved = prior.get("value") if prior.get("found") else {}
+            previous = (saved.get("sha256") if isinstance(saved, dict) else None) or (
+                _persistent_seen.get(key) or {}).get("sha256")
+            if isinstance(previous, str) and re.fullmatch(r"[0-9a-fA-F]{64}", previous):
+                change = {"status": "unchanged", "revalidated": True, "sha256": previous.lower(),
+                          "comparison": "recorded_baseline"}
+            else:
+                change = {"status": "unassessed", "revalidated": False,
+                          "reason": "no_recorded_baseline", "http_status": 304}
+            _persistent_seen[key] = change
+            _persistent_counts[change["status"]] += 1
             return {"persistent_change": dict(_persistent_seen[key])}
         if not url or not re.fullmatch(r"[0-9a-fA-F]{64}", digest) or not 200 <= status_code < 300:
             _persistent_counts["bypassed"] += 1

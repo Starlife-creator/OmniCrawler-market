@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T12:21:26+00:00",
-  "sequence": 1791080382,
+  "generated_at": "2026-12-08T13:58:29+00:00",
+  "sequence": 1791080383,
   "publisher": "starlife",
   "trust_model": "dual-rail-ed25519",
   "official_publishers": [
@@ -1466,8 +1466,8 @@
     },
     {
       "id": "tideprint-gate",
-      "name": "tideprint-gate",
-      "version": "0.4.1",
+      "name": "Tideprint Gate",
+      "version": "0.4.2",
       "publisher": "starlife",
       "category": "utility",
       "plugin_types": [
@@ -1475,15 +1475,15 @@
         "hook"
       ],
       "summary": "以持久指纹建议条件重验证，并输出当前运行的可解释变化分类",
-      "description_file": "plugins/tideprint-gate/versions/0.4.1/listing.md",
-      "plugin_file": "plugins/tideprint-gate/versions/0.4.1/plugin.py",
-      "signature_file": "plugins/tideprint-gate/versions/0.4.1/plugin.py.sig",
+      "description_file": "plugins/tideprint-gate/versions/0.4.2/listing.md",
+      "plugin_file": "plugins/tideprint-gate/versions/0.4.2/plugin.py",
+      "signature_file": "plugins/tideprint-gate/versions/0.4.2/plugin.py.sig",
       "signature_algorithm": "ed25519",
       "permissions": [
         "state:read",
         "state:write"
       ],
-      "compatible_core": ">=0.11.2",
+      "compatible_core": ">=1.3.1",
       "license": "MIT",
       "tags": [
         "fingerprint",
@@ -1491,9 +1491,9 @@
         "change-detection",
         "bounded-state"
       ],
-      "updated_at": "2026-11-04",
-      "creator_signature_file": "plugins/tideprint-gate/versions/0.4.1/creator.sig",
-      "creator_identity_file": "plugins/tideprint-gate/versions/0.4.1/creator.identity",
+      "updated_at": "2026-12-08",
+      "creator_signature_file": "plugins/tideprint-gate/versions/0.4.2/creator.sig",
+      "creator_identity_file": "plugins/tideprint-gate/versions/0.4.2/creator.identity",
       "execution_mode": "subprocess",
       "domains": [],
       "input_files": [],
@@ -1503,14 +1503,14 @@
       },
       "state_schema_version": 1,
       "dependencies": [],
-      "package_manifest_file": "plugins/tideprint-gate/versions/0.4.1/package.manifest.json",
-      "creator_package_signature_file": "plugins/tideprint-gate/versions/0.4.1/package.manifest.creator.sig",
-      "maintainer_package_signature_file": "plugins/tideprint-gate/versions/0.4.1/package.manifest.maintainer.sig",
-      "package_manifest_sha256": "5200dbbc97ec5aaccf97ecc04ec3bda8333c429ee39a45250be0ab177108ad6f",
+      "package_manifest_file": "plugins/tideprint-gate/versions/0.4.2/package.manifest.json",
+      "creator_package_signature_file": "plugins/tideprint-gate/versions/0.4.2/package.manifest.creator.sig",
+      "maintainer_package_signature_file": "plugins/tideprint-gate/versions/0.4.2/package.manifest.maintainer.sig",
+      "package_manifest_sha256": "31214108e45e10773bf5ce102898c0a0acc652e69850c71c0bbfd95109591893",
       "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
       "versions": {
-        "0.4.1": {
-          "sha256": "515d2dde084744c337e258ad45877a9e04f711f5edfa8beadd1f25fadb302244"
+        "0.4.2": {
+          "sha256": "ac68fc89f653f2c165b12bc9ac7606be52016d2525c433bdaf75dbc9776c41a1"
         }
       }
     },

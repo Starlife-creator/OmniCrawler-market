@@ -1,6 +1,10 @@
+## 0.4.2（未签名候选）
+
+宿主 ≥1.3.1：只订阅启停及抓取前后四类事件。遇到 304 且没有本插件可验证的历史指纹时标记 unassessed，不把未知基线报成未变化；已知指纹仍按 unchanged 处理。
+
 # Tideprint Gate（tideprint-gate）
 
-版本：0.4.0 · 一致的语义变化检测 · 2026-10-04。发行包使用现有作者身份签名；修改载荷后必须重新签名。
+版本：0.4.2（未签名候选），发布时须重新签名。
 
 ## 功能
 
@@ -16,4 +20,4 @@ normalize_text: true；json_ignore_fields: ['/time']；json_sort_arrays: ['/tags
 
 ## 兼容与许可
 
-最低核心版本：0.11.2；执行模式：subprocess；许可：MIT。
+最低核心版本：1.3.1；执行模式：subprocess；许可：MIT。
