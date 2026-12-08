@@ -174,7 +174,7 @@ def test_true_pipeline_reports_and_primary_delivery(monkeypatch, tmp_path, scena
 def test_signed_tideprint_scope_and_real_brokered_304(tmp_path):
     name = "tideprint-gate"
     opts = {"project": {"name": "fixture", "workspace": "work"},
-            "source": {"kind":"generic", "seeds":["https://local-fixture.invalid/item"]},
+            "source": {"kind":"url_list", "seeds":["https://local-fixture.invalid/item"]},
             "plugins": _install(tmp_path, name, "0.4.2")}
     app = tmp_path / "task.yaml"
     app.write_text(yaml.safe_dump(opts), encoding="utf-8")
