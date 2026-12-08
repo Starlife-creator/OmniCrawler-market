@@ -636,6 +636,7 @@ def preflight_backend(config: ProjectConfig) -> bool:
     missing = [name for name in ("paddleocr", "paddle", "numpy", "PIL") if importlib.util.find_spec(name) is None]
     if missing:
         raise RuntimeError("缺少PaddleOCR依赖: " + ", ".join(missing))
+    _require_paddle_models(config.ocr)
     device = str(config.ocr.get("device", "cpu"))
     if device.startswith("gpu"):
         import paddle
@@ -839,55 +840,42 @@ def ocr_stage(
     # Never copy a project grant into an unbound Python process-pool worker.
     workers = 1 if config.ocr.get("component") else adaptive_ocr_workers(ocr_workers)
 
+    def unavailable(exc: Exception | None = None) -> dict[str, Any]:
+        auto_reason = auto_unavailable_reason(config)
+        explicitly_off = str(config.ocr.get("backend", "none")).casefold() == "none" and not config.ocr.get("component")
+        failed = exc is not None or bool(auto_reason) or not explicitly_off
+        if failed:
+            summary["failed"] = selected
+            summary["reason"] = str(exc) if exc is not None else (auto_reason or "所选 OCR 后端未提供可用识别器")
+            if auto_reason:
+                summary["auto_unavailable"] = True
+        else:
+            # The operator explicitly selected no OCR; only this is a skip.
+            summary["skipped"] = selected
+        status = "failed" if failed else "skipped"
+        for row in rows:
+            if failed:
+                db.add_error(row["doc_id"], "ocr", exc or RuntimeError(summary["reason"]))
+            db.execute("UPDATE pages SET ocr_status=?, updated_at=? WHERE doc_id=? AND page_no=?",
+                       (status, utcnow(), row["doc_id"], row["page_no"]))
+        return summary
+
+    if not selected:
+        try:
+            preflight_backend(config)
+        except Exception as exc:  # An idle stage has no page that could fail.
+            logger.debug("空 OCR 队列的依赖身份检查失败: %s", exc)
+        return summary
     if workers <= 1:
-        # Resolve identity even when no page is queued; an idle verification run
-        # must use the same backend identity as the run that completed OCR.
-        if not selected:
-            try:
-                preflight_backend(config)
-            except Exception as exc:  # noqa: BLE001 - optional backend must not break idle stages
-                logger.debug("空 OCR 队列的依赖身份检查失败: %s", exc)
-            return summary
-        # 串行路径：父进程创建 backend（失败按 D13 降级跳过，不中断整批）
         try:
             backend = create_backend(config)
             component_version = getattr(backend, "version", None) if backend is not None else None
             config.ocr["_resolved_component_version"] = component_version
-        except Exception as exc:  # noqa: BLE001 - missing optional OCR dependency must degrade
-            logger.error("OCR backend 初始化失败，跳过 OCR 阶段: %s", exc)
-            for row in rows:
-                db.add_error(row["doc_id"], "ocr", exc)
-                db.execute(
-                    "UPDATE pages SET ocr_status='failed', updated_at=? WHERE doc_id=? AND page_no=?",
-                    (utcnow(), row["doc_id"], row["page_no"]),
-                )
-            summary["failed"] = selected
-            summary["reason"] = str(exc)
-            return summary
+        except Exception as exc:
+            logger.error("OCR backend 初始化失败: %s", exc)
+            return unavailable(exc)
         if backend is None:
-            # 条目 2：没有后端时**不再静默 skipped**。
-            # 旧行为把 needs_ocr 页标 skipped 且不写 error、不提示，用户会以为 OCR 跑过了，
-            # 实际导出的文档里没有文字。现在区分两种情形：
-            #   - 配置就是 none（用户主动关闭）→ 保持 skipped，这是预期行为；
-            #   - 自动模式解析失败 → 写明确错误 + 把可操作原因写进 summary。
-            reason = auto_unavailable_reason(config)
-            summary["skipped"] = selected
-            if reason:
-                summary["reason"] = reason
-                summary["auto_unavailable"] = True
-                for row in rows:
-                    db.add_error(row["doc_id"], "ocr", RuntimeError(reason))
-                    db.execute(
-                        "UPDATE pages SET ocr_status='failed', updated_at=? WHERE doc_id=? AND page_no=?",
-                        (utcnow(), row["doc_id"], row["page_no"]),
-                    )
-                return summary
-            for row in rows:
-                db.execute(
-                    "UPDATE pages SET ocr_status='skipped', updated_at=? WHERE doc_id=? AND page_no=?",
-                    (utcnow(), row["doc_id"], row["page_no"]),
-                )
-            return summary
+            return unavailable()
         result = _ocr_serial(
             config, db, rows, backend, dpi, summary, should_stop=should_stop,
         )
@@ -899,30 +887,11 @@ def ocr_stage(
     # Model initialization failures still reach the existing worker failure path.
     try:
         precheck_available = preflight_backend(config)
-    except Exception as exc:  # noqa: BLE001 - missing optional OCR dependency must degrade
-        logger.error("OCR 依赖缺失，跳过 OCR 阶段: %s", exc)
-        for row in rows:
-            db.add_error(row["doc_id"], "ocr", exc)
-            db.execute(
-                "UPDATE pages SET ocr_status='failed', updated_at=? WHERE doc_id=? AND page_no=?",
-                (utcnow(), row["doc_id"], row["page_no"]),
-            )
-        summary["skipped"] = selected
-        return summary
+    except Exception as exc:
+        logger.error("OCR 后端预检失败: %s", exc)
+        return unavailable(exc)
     if not precheck_available:
-        # 条目 2：与串行路径一致——自动模式解析失败必须**可见**，不能静默 skipped。
-        reason = auto_unavailable_reason(config)
-        summary["skipped"] = selected
-        if reason:
-            summary["reason"] = reason
-            summary["auto_unavailable"] = True
-            for row in rows:
-                db.add_error(row["doc_id"], "ocr", RuntimeError(reason))
-                db.execute(
-                    "UPDATE pages SET ocr_status='failed', updated_at=? WHERE doc_id=? AND page_no=?",
-                    (utcnow(), row["doc_id"], row["page_no"]),
-                )
-        return summary
+        return unavailable()
 
     logger.info("OCR 阶段启动 %d 个 worker 进程", workers)
     ocr_config = dict(config.ocr)
@@ -938,7 +907,8 @@ def ocr_stage(
                 "UPDATE pages SET ocr_status='failed', updated_at=? WHERE doc_id=? AND page_no=?",
                 (utcnow(), doc_id, page_no),
             )
-            summary["skipped"] += 1
+            summary["failed"] += 1
+        summary["reason"] = "OCR 多进程池未正常完成；参见 errors 表"
 
     def iter_work_items() -> Iterator[tuple[str, int, str, int]]:
         for index, row in enumerate(rows):
@@ -961,7 +931,7 @@ def ocr_stage(
             initargs=(ocr_config,),
         )
     except Exception as exc:  # Pool construction failed before any row was submitted.
-        logger.error("OCR 多进程池初始化失败，%d 页标记跳过: %s", selected, exc)
+        logger.error("OCR 多进程池初始化失败，%d 页标记失败: %s", selected, exc)
         mark_failed_items(
             ((row["doc_id"], int(row["page_no"])) for row in rows), exc,
         )
@@ -1033,7 +1003,11 @@ def ocr_stage(
             uncertain = set(pending_items)
             if failed_submission is not None:
                 uncertain.add(failed_submission)
-            logger.error("OCR 多进程池崩溃，%d 个在途页面标记跳过: %s", len(uncertain), exc)
+            logger.error("OCR 多进程池崩溃，%d 个在途页面标记失败: %s", len(uncertain), exc)
+            if not uncertain:
+                # No page can safely be attributed to this stage-level failure.
+                # Propagate it instead of presenting failed=0 as success.
+                raise RuntimeError("OCR 多进程池未正常完成，未提交页面保留待处理") from exc
             mark_failed_items(uncertain, exc)
 
     elapsed = time.monotonic() - start_time
