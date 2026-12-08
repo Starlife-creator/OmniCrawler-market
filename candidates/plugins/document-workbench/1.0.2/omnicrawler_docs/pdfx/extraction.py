@@ -8,6 +8,7 @@ import re
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from functools import lru_cache
 from typing import Any
 
@@ -18,7 +19,8 @@ from .dependencies import extraction_digest
 from .llm import build_user_content, create_llm_client
 from .normalization import EntityResolver, normalize_value
 from .retrieval import CandidatePage, select_candidates
-from .safe_regex import search as safe_regex_search
+from .record_groups import checked_ranges, page_plans
+from .safe_regex import MAX_TEXT_LENGTH, find_matches, search as safe_regex_search
 from .utils import utcnow
 from .validation import validate_record
 
@@ -208,6 +210,39 @@ def _merge_rules(
     return records
 
 
+def _conflicting_values(spec: FieldSpec, pages: list[CandidatePage]) -> bool:
+    """Evidence of ambiguity, not a guessed record boundary; compare only actual page-local matches."""
+    first = None
+    for page in pages:
+        # Match the same priority as rule_extract_field: the first working
+        # configured pattern on this physical page, otherwise the first alias.
+        def matches():
+            for pattern in spec.patterns:
+                found = False
+                for m in find_matches(pattern, page.text):
+                    found = True
+                    yield (m.group("value") if m.groupdict().get("value") is not None
+                           else m.group(1) if m.lastindex else m.group(0))
+                if found:
+                    return
+            for term in spec.search_terms:
+                found = False
+                for m in _alias_pattern(term).finditer(page.text[:MAX_TEXT_LENGTH]):
+                    value = m.group("value").strip(" ：:")
+                    if value and _shape_plausible(value, spec.type):
+                        found = True
+                        yield value
+                if found:
+                    return
+
+        for raw in matches():
+            value = _collapse_ws(raw)
+            if first is not None and value != first:
+                return True
+            first = value
+    return False
+
+
 def extract_document(
     config: ProjectConfig,
     db: Database,
@@ -226,28 +261,62 @@ def extract_document(
     )
     if reviewed and reviewed["n"]:
         return 0
-    pages = select_candidates(config, db, doc_id)
-    rules = rule_extract(config, filename, pages)
-    payload: dict[str, Any] = {"document_type": None, "records": []}
-    if llm_client is not None and pages:
-        user_content = build_user_content(
-            config, filename, pages,
-            pdf_path=doc_row["primary_path"] if config.llm.get("include_page_images") else None,
-        )
-        try:
-            payload = llm_client.extract(user_content)
-            records = _normalize_llm_records(payload)
-            method = "hybrid"
-        except Exception as exc:  # noqa: BLE001
-            # D17：LLM 偶发失败不丢弃已抽取的规则结果——降级写规则并标注 rules_fallback
-            LOGGER.warning("LLM 抽取失败，降级为规则结果: %s", exc)
-            records = []
-            payload = {"document_type": None, "records": []}
-            method = "rules_fallback"
-    else:
+    plans = (doc_row["_page_plans"] if isinstance(doc_row, dict) and "_page_plans" in doc_row
+             else page_plans(config))
+    pages = select_candidates(config, db, doc_id, all_pages=True) if plans is not None else select_candidates(config, db, doc_id)
+    bounds: list[list[int]] = []
+    conflicts: list[str] = []
+    if plans is not None:
+        count = db.fetchone("SELECT page_count FROM documents WHERE doc_id=?", (doc_id,))["page_count"]
+        bounds = checked_ranges(plans, doc_id, count)
+        pending = db.fetchone("SELECT page_no FROM pages WHERE doc_id=? AND needs_ocr=1 "
+                              "AND ocr_status!='done' LIMIT 1", (doc_id,))
+        if pending or len(pages) != count or any(page.page_no != i or not page.text.strip()
+                                                for i, page in enumerate(pages, 1)):
+            raise ValueError("页组含缺失、空白或未经识别的页；请检查/OCR 后再运行，未提交部分记录")
+        # A filename names the whole file, not one invoice. Never use it to fill
+        # an individual group. There is no model call and no top-N candidate truncation here.
+        specs = [replace(spec, source="content") for spec in config.fields if spec.source != "filename"]
         records = []
-        method = "rules"
-    records = _merge_rules(records, rules)
+        for first, last in bounds:
+            group = pages[first - 1:last]
+            record = {}
+            for spec in specs:
+                value = rule_extract_field(spec, "", group)
+                if value:
+                    if _conflicting_values(spec, group):
+                        raise ValueError(f"页组 {first}–{last} 的字段 {spec.name} 出现不同值；请复核页组或规则")
+                    record[spec.name] = value
+            if not record:
+                raise ValueError(f"页组 {first}–{last} 未找到任何页内字段值；未提交部分记录")
+            records.append(record)
+        payload = {"document_type": None}
+        method = "page_group_rules"
+    else:
+        rules = rule_extract(config, filename, pages)
+        payload: dict[str, Any] = {"document_type": None, "records": []}
+        if llm_client is not None and pages:
+            user_content = build_user_content(
+                config, filename, pages,
+                pdf_path=doc_row["primary_path"] if config.llm.get("include_page_images") else None,
+            )
+            try:
+                payload = llm_client.extract(user_content)
+                records = _normalize_llm_records(payload)
+                method = "hybrid"
+            except Exception as exc:  # noqa: BLE001
+                # D17：LLM 偶发失败不丢弃已抽取的规则结果——降级写规则并标注 rules_fallback
+                LOGGER.warning("LLM 抽取失败，降级为规则结果: %s", exc)
+                records = []
+                payload = {"document_type": None, "records": []}
+                method = "rules_fallback"
+        else:
+            records = []
+            method = "rules"
+        records = _merge_rules(records, rules)
+        if len(records) == 1 and len(pages) > 1:
+            conflicts = [spec.name for spec in config.fields if spec.source != "filename"
+                         and _conflicting_values(replace(spec, source="content"), pages)]
 
     pages_by_no = {page.page_no: page for page in pages}
     field_map = config.field_map()
@@ -298,7 +367,15 @@ def extract_document(
                     values[name]["ocr_region"] = field_region(str(raw_value or ""), page.ocr_structure)
             record_confidence = sum(confidences) / len(confidences) if confidences else 0.0
             validation = validate_record(config, values, record_confidence)
-            record_id = hashlib.sha256(f"{doc_id}:{index}".encode()).hexdigest()
+            if conflicts:
+                validation.messages.append("文档级规则在不同页匹配到不同值（" + "、".join(conflicts) +
+                                           "）；未自动拆分，请复核或指定 extraction.record_grouping")
+                validation.review_status = "needs_review"
+                if validation.status == "valid":
+                    validation.status = "warning"
+            identity = (f"{doc_id}:page_group:{bounds[index-1][0]}:{bounds[index-1][1]}"
+                        if bounds else f"{doc_id}:{index}")
+            record_id = hashlib.sha256(identity.encode()).hexdigest()
             conn.execute(
                 """
                 INSERT INTO records(
@@ -312,6 +389,9 @@ def extract_document(
                     json.dumps(validation.messages, ensure_ascii=False), now, now,
                 ),
             )
+            if bounds:
+                conn.execute("INSERT INTO record_page_groups(record_id,group_index,first_page,last_page) "
+                             "VALUES(?,?,?,?)", (record_id,index,*bounds[index-1]))
             for name, value in values.items():
                 conn.execute(
                     """
@@ -371,6 +451,7 @@ def extraction_stage(
 ) -> dict[str, Any]:
     if limit is not None and limit < 0:
         raise ValueError("limit 不能为负数")
+    plans = page_plans(config)
     resolver = EntityResolver.from_config(config)
     digest = extraction_digest(config, resolver)
     dependency_clause = """
@@ -431,6 +512,7 @@ def extraction_stage(
             _thread_connections.append(worker_db)  # list.append 在 GIL 下线程安全
         prepared_row = dict(row)
         prepared_row["_dependency_digest"] = digest
+        prepared_row["_page_plans"] = plans
         return extract_document(config, worker_db, prepared_row, client, resolver)
 
     def mark_stopped() -> None:

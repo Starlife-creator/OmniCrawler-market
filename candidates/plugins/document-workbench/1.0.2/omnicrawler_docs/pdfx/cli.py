@@ -16,7 +16,7 @@ from .ocr import ocr_stage
 from .parser import parse_stage
 from .project import validate_project_template
 from .review import apply_review
-from .service import database_status, run_extraction, run_processing
+from .service import database_status, run_extraction, run_processing, stage_failure
 from .template_merge import merge_project_template
 from .templates import DEFAULT_PDF_TEMPLATE
 from .text_export import export_text_stage
@@ -210,7 +210,10 @@ def main() -> None:
                 if result.get("failed") or result.get("auto_unavailable"):
                     raise SystemExit(1)
             elif args.command == "extract":
-                emit("extract", extraction_stage(config, db, args.limit, args.workers))
+                result = extraction_stage(config, db, args.limit, args.workers)
+                emit("extract", result)
+                if stage_failure(result):
+                    raise SystemExit(1)
             elif args.command == "export":
                 emit("export", export_stage(config, db))
             elif args.command == "export-text":
@@ -233,8 +236,7 @@ def main() -> None:
                     callback=emit,
                 )
                 emit("run", result)
-                current = result.get("processing", {})
-                if result.get("stopped") or current.get("stopped") or current.get("ocr", {}).get("failed") or current.get("ocr", {}).get("auto_unavailable"):
+                if stage_failure(result):
                     raise SystemExit(1)
             elif args.command == "process":
                 # S2.3.4：手写阶段链统一走 service（ingest/parse/ocr/text_export）
@@ -247,7 +249,7 @@ def main() -> None:
                     callback=emit,
                 )
                 emit("process", result)
-                if result.get("stopped") or result.get("ocr", {}).get("failed") or result.get("ocr", {}).get("auto_unavailable"):
+                if stage_failure(result):
                     raise SystemExit(1)
     except KeyboardInterrupt:
         print("用户中断；已完成的阶段结果已保存在数据库中。", file=sys.stderr)

@@ -84,7 +84,7 @@ class DocumentWorkbenchProcessor:
 
     def process(self, payload: dict[str, Any]) -> dict[str, Any]:
         """执行 PDF 处理主流程。参数与返回值语义见 `README.md`。"""
-        from omnicrawler_docs.pdfx.service import run_extraction
+        from omnicrawler_docs.pdfx.service import run_extraction, stage_failure
 
         # **完整管线**是 run_extraction(auto_prepare=True)，不是 run_processing。
         #
@@ -96,7 +96,11 @@ class DocumentWorkbenchProcessor:
         #
         # 两个函数都收**配置路径**（内部 prepare_config 再加载），不是对象。
         with _config_path(payload) as config_path:
-            return {"ok": True, "result": run_extraction(config_path)}
+            result = run_extraction(config_path)
+            reason = stage_failure(result)
+            if reason:
+                return {"ok": False, "error": reason, "result": result}
+            return {"ok": True, "result": result}
 
 
 class DocumentWorkbenchExporter:

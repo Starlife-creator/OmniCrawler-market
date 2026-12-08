@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from .config import ProjectConfig
 from .database import Database
+from .record_groups import GROUP_HEADERS, page_plans, require_complete_export
 from .utils import atomic_output_path, atomic_write_json, utcnow
 
 if TYPE_CHECKING:  # 仅为类型检查保留；运行期延迟导入（条目 12）
@@ -36,6 +37,10 @@ def _wide_query(config: ProjectConfig, review_only: bool = False) -> tuple[str, 
         for column in ("normalized_value", "raw_value", "unit", "page_no", "evidence", "confidence"):
             expressions.append(f"MAX(CASE WHEN fv.field_name=? THEN fv.{column} END)")
             params.append(spec.name)
+    group_join = ""
+    if page_plans(config) is not None:
+        group_join = "JOIN record_page_groups g ON g.record_id=r.record_id"
+        expressions.extend(("g.group_index", "g.first_page", "g.last_page"))
     where = "WHERE r.review_status='needs_review'" if review_only else ""
     sql = f"""
         SELECT r.record_id, d.doc_id, d.filename, d.primary_path, r.record_index,
@@ -44,6 +49,7 @@ def _wide_query(config: ProjectConfig, review_only: bool = False) -> tuple[str, 
                {',' if expressions else ''} {','.join(expressions)}
         FROM records r
         JOIN documents d ON d.doc_id=r.doc_id
+        {group_join}
         LEFT JOIN field_values fv ON fv.record_id=r.record_id
         {where}
         GROUP BY r.record_id
@@ -63,6 +69,8 @@ def wide_headers(config: ProjectConfig) -> list[str]:
             f"{spec.label}_原文证据",
             f"{spec.label}_字段置信度",
         ])
+    if page_plans(config) is not None:
+        headers.extend(GROUP_HEADERS)
     return headers
 
 
@@ -150,6 +158,7 @@ def _csv_to_sheet(
 
 
 def export_stage(config: ProjectConfig, db: Database) -> dict[str, Any]:
+    require_complete_export(config, db)
     config.output_dir.mkdir(parents=True, exist_ok=True)
     output = config.output_dir
 
