@@ -100,7 +100,7 @@ ALLOWED_PLUGIN_PERMISSIONS = {
 # 由 check_plugin_schema_policy 类策略断言锁对齐；投稿器保持自包含不 import 市场库）。
 ALLOWED_CAPABILITIES = {
     "system.info",
-    "records.read", "records.page", "records.write",
+    "records.read", "records.page", "records.write", "privacy.redact",
     "responses.page", "responses.payload",
     "state.get", "state.set", "state.delete", "state.migrate",
     "artifacts.read",

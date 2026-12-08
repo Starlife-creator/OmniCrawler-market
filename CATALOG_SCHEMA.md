@@ -61,6 +61,8 @@
 | `updated_at` | string (date) | | 最近更新日期 |
 | `homepage` | string (URL) | | 插件主页（可选） |
 
+使用统一交付脱敏的插件可声明 `privacy.redact: ">=1"`。宿主按用户策略处理插件提交的数据与证据；记录读取沿用已批准的 `records:read` 能力。
+
 声明式资源与界面权限中，`resources:read` 只访问用户明确授予的不透明目录句柄；
 `surfaces:background` 只控制宿主拥有的背景表面；`render:local` 允许断网本地 HTML 快照；
 `render:scripted` 额外允许在隔离 Chromium 中执行本地脚本或最高 5 FPS 的受限帧流，属于高风险

@@ -219,7 +219,7 @@ ALLOWED_PLUGIN_PERMISSIONS = {
 # 跨仓断言锁名集合，任一漂移即红。
 ALLOWED_CAPABILITIES = {
     "system.info",
-    "records.read", "records.page", "records.write",
+    "records.read", "records.page", "records.write", "privacy.redact",
     "responses.page", "responses.payload",
     "state.get", "state.set", "state.delete", "state.migrate",
     "artifacts.read",
