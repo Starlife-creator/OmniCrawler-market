@@ -1,0 +1,16 @@
+id: mask-sensitive
+name: mask-sensitive
+version: 1.2.0
+category: processor
+summary: 复用宿主交付脱敏。支持独立处理 JSON 对象，并保留来源证据。
+plugin_types: [processor, transformer]
+permissions: []
+compatible_core: ">=1.3.1"
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {privacy.redact: ">=1"}
+state_schema_version: 1
+tags: [privacy, pii, processor, transformer]

@@ -1,25 +1,25 @@
 id: cms/market/discourse-topics
 name: Discourse 公开话题列表
-version: 1.1.0
+version: 1.1.1
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: cms/discourse
-summary: 采集 Discourse 公开话题列表及详情 JSON
-description_file: templates/cms--market--discourse-topics/versions/1.1.0/listing.md
+summary: 采集 Discourse 公开的全站最新话题列表
+description_file: templates/cms--market--discourse-topics/versions/1.1.1/listing.md
 signature_algorithm: ed25519
-compatible_core: '>=0.11.1'
+compatible_core: '>=1.3.1'
 license: OmniCrawler-MIT; API 行为依据 Discourse 官方文档
 tags:
 - Discourse
 - 论坛
 - 社区
 - JSON
-updated_at: '2026-12-07'
-creator_signature_file: templates/cms--market--discourse-topics/versions/1.1.0/creator.sig
-creator_identity_file: templates/cms--market--discourse-topics/versions/1.1.0/creator.identity
-package_manifest_file: templates/cms--market--discourse-topics/versions/1.1.0/package.manifest.json
-creator_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.0/package.manifest.creator.sig
-maintainer_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.0/package.manifest.maintainer.sig
-package_manifest_sha256: b14aa7bee90e397f07a6313afa4410796ef21bc6b532077d7051a0c5b03d5fc7
-template_file: templates/cms--market--discourse-topics/versions/1.1.0/template.yaml
-signature_file: templates/cms--market--discourse-topics/versions/1.1.0/template.yaml.sig
+updated_at: '2026-12-08'
+creator_signature_file: templates/cms--market--discourse-topics/versions/1.1.1/creator.sig
+creator_identity_file: templates/cms--market--discourse-topics/versions/1.1.1/creator.identity
+package_manifest_file: templates/cms--market--discourse-topics/versions/1.1.1/package.manifest.json
+creator_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.1/package.manifest.creator.sig
+maintainer_package_signature_file: templates/cms--market--discourse-topics/versions/1.1.1/package.manifest.maintainer.sig
+package_manifest_sha256: aaa1e73862f1bfab4cbd988b1286193b9b848dc770acbd89050fd8641ea7c564
+template_file: templates/cms--market--discourse-topics/versions/1.1.1/template.yaml
+signature_file: templates/cms--market--discourse-topics/versions/1.1.1/template.yaml.sig

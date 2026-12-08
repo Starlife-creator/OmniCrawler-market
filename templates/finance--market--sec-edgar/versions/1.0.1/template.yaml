@@ -1,0 +1,85 @@
+template_version: 1
+template:
+  id: finance/market/sec-edgar
+  name: SEC EDGAR 公司披露
+  category: finance/sec
+  description: 使用 SEC EDGAR 公开接口按 CIK 采集公司申报文件清单（10-K/10-Q/8-K 等）
+  version: 1.0.1
+  tags:
+  - SEC
+  - EDGAR
+  - 财报
+  - 公开数据
+  capabilities:
+  - rest
+  - json
+  - public-data
+  - site-adapter
+  domains:
+  - data.sec.gov
+  placeholders:
+    cik:
+      label: 公司 CIK（10 位数字，可带前导零）
+      required: true
+  source_urls:
+  - https://www.sec.gov/edgar/sec-api-documentation
+  verified_at: '2026-11-30'
+  limitations: '只取申报清单（表格/编号/日期/文档名），**不解析申报正文**。
+
+    SEC 要求 User-Agent 带真实联系方式，缺了会被 403 —— 请在 headers 里改成自己的邮箱。
+
+    CIK 必须是 10 位（不足补前导零），这是 EDGAR 的硬格式要求。'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  min_core_version: 1.3.1
+  license: OmniCrawler-MIT; API 行为依据该服务官方文档; 内容版权归各自作者与平台
+project:
+  name: finance_sec_edgar
+  workspace: work/finance_sec_edgar
+source:
+  kind: rest
+  seeds:
+  - https://data.sec.gov/submissions/CIK{{cik}}.json
+crawl:
+  max_pages: 20
+  concurrency: 1
+http:
+  respect_robots: true
+  delay_seconds: 2.0
+  headers:
+    Accept: application/json
+    User-Agent: 'OmniCrawler/1.2.1 (+contact: change-me@example.com)'
+extract:
+  mode: json
+  item_path: $.filings.recent
+  fields:
+    form:
+      path: form
+      type: jsonpath
+      description: 申报类型（10-K/10-Q/8-K…）
+    accession:
+      path: accessionNumber
+      type: jsonpath
+      description: 申报编号
+    filing_date:
+      path: filingDate
+      type: jsonpath
+      description: 申报日期
+    report_date:
+      path: reportDate
+      type: jsonpath
+      description: 报告期
+    primary_doc:
+      path: primaryDocument
+      type: jsonpath
+      description: 主文档文件名
+  quality_threshold: 0.8
+  review_low_confidence: true
+  json_columnar: true
+outputs:
+  jsonl: true
+  csv: true
+  xlsx: true
+updates:
+  identity_fields:
+  - accession
