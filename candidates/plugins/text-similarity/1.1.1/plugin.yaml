@@ -1,0 +1,17 @@
+id: text-similarity
+name: text-similarity
+version: 1.1.1
+category: utility
+summary: 处理器读取显式 before/after 字符串对，接受单对或 pairs 列表；不跨运行猜配对、不覆盖原记录。
+plugin_types: &id001
+- processor
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001

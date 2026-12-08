@@ -1,0 +1,17 @@
+id: url-rules
+name: url-rules
+version: 1.0.1
+category: normalization
+summary: 只修改单条记录 data 中 options.field 指定的 URL 字段（默认 url）；未匹配时不改变记录，不生成请求。
+plugin_types: &id001
+- transformer
+permissions: []
+compatible_core: '>=0.7.0'
+license: MIT
+execution_mode: subprocess
+domains: []
+input_files: []
+dependencies: []
+required_capabilities: {}
+state_schema_version: 1
+tags: *id001
