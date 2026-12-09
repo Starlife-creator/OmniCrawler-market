@@ -10,6 +10,8 @@ Top-level release metadata, JSON formatting and entry order do not invalidate it
 The exact catalog byte hash is retained separately. A changed entry hash is conservative:
 it includes all declared fields, including history, not only fields used by a given host.
 Use generate_catalog.py --check for the catalog's trust and artifact checks.
+The declared_plugin_roles matrix keeps every (plugin, role) separate. A role
+marked needs_runtime is an acceptance obligation, never a passing runtime test.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ def inventory(path: Path, host_version: str | None) -> dict:
     host = SemVer.parse(host_version) if host_version is not None else None
     rows: list[dict] = []
     counts: dict[str, int] = {}
+    role_rows: list[dict] = []
     for group, kind in GROUPS.items():
         entries = catalog.get(group)
         if not isinstance(entries, list):
@@ -85,6 +88,32 @@ def inventory(path: Path, host_version: str | None) -> dict:
                     if bounds.contains(host)
                     else "excludes"
                 )
+            if kind == "plugin":
+                roles = entry.get("plugin_types", [])
+                if (
+                    not isinstance(roles, list)
+                    or any(
+                        not isinstance(role, str) or not role.strip() for role in roles
+                    )
+                    or len(set(roles)) != len(roles)
+                ):
+                    raise ValueError(
+                        f"{group}/{ident}: invalid or duplicate plugin_types declaration"
+                    )
+                for role in roles:
+                    gate_result = row.get("host_gate")
+                    role_rows.append(
+                        {
+                            "id": ident,
+                            "role": role,
+                            "version": entry["version"],
+                            "entry_sha256": row["entry_sha256"],
+                            "host_gate": gate_result,
+                            "evidence_status": "requires_version_rejection"
+                            if gate_result == "excludes"
+                            else "needs_runtime",
+                        }
+                    )
             rows.append(row)
         counts[group] = len(seen)
     return {
@@ -93,6 +122,9 @@ def inventory(path: Path, host_version: str | None) -> dict:
         "catalog_sequence": catalog.get("sequence"),
         "host_version": host_version,
         "counts": counts,
+        "declared_plugin_roles": sorted(
+            role_rows, key=lambda row: (row["id"], row["role"])
+        ),
         "items": sorted(rows, key=lambda row: (row["kind"], row["id"])),
     }
 

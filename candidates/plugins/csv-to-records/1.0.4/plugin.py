@@ -33,6 +33,7 @@ PLUGIN_METADATA = {
     "version": "1.0.4",
     "description": "稳健解析 CSV/TSV（BOM/引号内换行/分隔符嗅探），并报告逐行问题",
     "plugin_types": ["processor"],
+    "record_batch_v1": ["csv-rows"],
     "permissions": [],
     "license": "MIT",
     "execution_mode": "subprocess",
@@ -139,6 +140,26 @@ def to_records(text, *, delimiter=None, has_header=True):
     }
 
 
+def _record_batch(parsed, options, offer):
+    if (not isinstance(offer, dict) or set(offer) != {"version", "dataset"}
+            or type(offer["version"]) is not int or offer["version"] != 1 or offer["dataset"] != "csv-rows"):
+        raise ValueError("不支持的 CSV 记录批次协议或数据集")
+    field = options.get("batch_key")
+    if not isinstance(field, str) or not field.strip() or field not in parsed["fields"]:
+        raise ValueError("CSV 批次需要显式指定且必须存在的 batch_key 列")
+    if parsed["problems"]:
+        raise ValueError("CSV 批次中的数据行与表头列数不符")
+    rows = []
+    for row in parsed["records"]:
+        key = row[field]
+        if not key.strip() or not key.isprintable() or len(key.encode("utf-8")) > 128:
+            raise ValueError("CSV 批次键为空或超出宿主可接受范围")
+        # Preserve the original key and the complete row. The host owns identity,
+        # duplicate/conflict detection, size limits and trusted lineage.
+        rows.append({"key": key, "data": row})
+    return {"record_batch": {"version": 1, "dataset": "csv-rows", "rows": rows}}
+
+
 def handle(operation, payload):
     if operation == "processor.process":
         from base64 import b64decode
@@ -157,6 +178,8 @@ def handle(operation, payload):
                 raise ValueError("CSV 缺少必需列：" + ", ".join(sorted(missing)))
             if parsed["problems"]:
                 raise ValueError("CSV 数据行的列数与表头不符")
+        if "record_batch_offer" in payload:
+            return _record_batch(parsed, options, payload["record_batch_offer"])
         records = [
             {"source_url": result["final_url"], "record_type": "csv_row", "data": row}
             for row in parsed["records"]

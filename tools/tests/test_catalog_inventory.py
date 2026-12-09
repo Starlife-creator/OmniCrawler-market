@@ -96,3 +96,23 @@ def test_invalid_input_does_not_report_success(tmp_path, capsys, source):
     assert main(["--catalog", str(path)]) == 2
     captured = capsys.readouterr()
     assert not captured.out and captured.err.startswith("catalog inventory:")
+
+
+def test_runtime_obligation_is_independent_for_each_declared_role(tmp_path):
+    path = write(
+        tmp_path / "roles.json",
+        [
+            entry("dual", ">=1.0.0", plugin_types=["processor", "parser"]),
+            entry("future", plugin_types=["parser"]),
+            entry("unspecified", ">=1.0.0"),
+        ],
+    )
+    current = inventory(path, "1.3.1")
+    rows = current["declared_plugin_roles"]
+    assert [(row["id"], row["role"], row["evidence_status"]) for row in rows] == [
+        ("dual", "parser", "needs_runtime"),
+        ("dual", "processor", "needs_runtime"),
+        ("future", "parser", "requires_version_rejection"),
+    ]
+    assert rows[0]["entry_sha256"] == rows[1]["entry_sha256"]
+    assert rows[0]["entry_sha256"] != rows[2]["entry_sha256"]
