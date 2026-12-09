@@ -30,10 +30,11 @@ import io
 
 PLUGIN_METADATA = {
     "name": "csv-to-records",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "description": "稳健解析 CSV/TSV（BOM/引号内换行/分隔符嗅探），并报告逐行问题",
     "plugin_types": ["processor"],
     "record_batch_v1": ["csv-rows"],
+    "required_capabilities": {"processor.record_batch": 1},
     "permissions": [],
     "license": "MIT",
     "execution_mode": "subprocess",

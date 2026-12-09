@@ -111,7 +111,7 @@ ALLOWED_CAPABILITIES = {
     "render.html.snapshot", "render.html.live.start", "render.html.live.stop",
     "surface.background.set", "surface.background.configure",
     "surface.background.clear", "surface.background.capabilities",
-    "secrets.get", "view.richtext", "view.progress",
+    "secrets.get", "view.richtext", "view.progress", "processor.record_batch",
     "component.ocr.recognize",
     # 2026-11-27：运行期切换已注册主题
     "theme.apply",

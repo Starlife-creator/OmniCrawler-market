@@ -1,5 +1,7 @@
 # CSV 转记录
 
+> 兼容性：仅支持具备 `processor.record_batch` v1 能力的 OmniCrawler 源码。版本号相同但尚无此能力的宿主会在安装前拒绝。新协议仍需在任务中明确选择，不改变普通 CSV/TSV 处理流程。
+
 把下载到的 CSV/TSV 内容变成结构化记录。
 
 ## 解决什么
