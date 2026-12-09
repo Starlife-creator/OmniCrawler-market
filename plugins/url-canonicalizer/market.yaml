@@ -1,11 +1,11 @@
 id: url-canonicalizer
 name: URL 规范化
-version: 1.0.2
+version: 1.0.3
 publisher: starlife
 author_fingerprint: 4c3014804d85de2568f85e62a3048429
 category: processor
 summary: URL 确定性归一（去 fragment/排序 query/去默认端口/去跟踪参数）
-description_file: plugins/url-canonicalizer/versions/1.0.2/listing.md
+description_file: plugins/url-canonicalizer/versions/1.0.3/listing.md
 signature_algorithm: ed25519
 compatible_core: '>=1.2.7'
 license: MIT
@@ -14,15 +14,15 @@ tags:
 - url
 - dedup
 - canonicalization
-updated_at: '2026-12-08'
-creator_signature_file: plugins/url-canonicalizer/versions/1.0.2/creator.sig
-creator_identity_file: plugins/url-canonicalizer/versions/1.0.2/creator.identity
-package_manifest_file: plugins/url-canonicalizer/versions/1.0.2/package.manifest.json
-creator_package_signature_file: plugins/url-canonicalizer/versions/1.0.2/package.manifest.creator.sig
-maintainer_package_signature_file: plugins/url-canonicalizer/versions/1.0.2/package.manifest.maintainer.sig
-package_manifest_sha256: c43c82398fa583ffbac13311cdf0f2656522b962810f5fa303c2d0b56d33ed8e
-plugin_file: plugins/url-canonicalizer/versions/1.0.2/plugin.py
-signature_file: plugins/url-canonicalizer/versions/1.0.2/plugin.py.sig
+updated_at: '2026-12-09'
+creator_signature_file: plugins/url-canonicalizer/versions/1.0.3/creator.sig
+creator_identity_file: plugins/url-canonicalizer/versions/1.0.3/creator.identity
+package_manifest_file: plugins/url-canonicalizer/versions/1.0.3/package.manifest.json
+creator_package_signature_file: plugins/url-canonicalizer/versions/1.0.3/package.manifest.creator.sig
+maintainer_package_signature_file: plugins/url-canonicalizer/versions/1.0.3/package.manifest.maintainer.sig
+package_manifest_sha256: 05541565df57d7a8ee8d7d7b3840c5778615fc2379142314717fdd28f3013e63
+plugin_file: plugins/url-canonicalizer/versions/1.0.3/plugin.py
+signature_file: plugins/url-canonicalizer/versions/1.0.3/plugin.py.sig
 permissions: []
 plugin_types:
 - transformer

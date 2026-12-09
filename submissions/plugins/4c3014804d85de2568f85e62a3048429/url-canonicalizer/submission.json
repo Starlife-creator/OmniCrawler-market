@@ -1,0 +1,10 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "processor"
+  },
+  "package_manifest_sha256": "05541565df57d7a8ee8d7d7b3840c5778615fc2379142314717fdd28f3013e63",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}
