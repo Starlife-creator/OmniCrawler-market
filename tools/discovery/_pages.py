@@ -22,7 +22,7 @@ if str(_TOOLS_DIR) not in sys.path:
 
 from catalog_lib.common import ALLOWED_PLUGIN_PERMISSIONS  # noqa: E402
 from catalog_lib.listing import listing_title  # noqa: E402
-from core_compatibility import parse_compatible_core  # noqa: E402
+from core_compatibility import core_version_satisfies, parse_compatible_core  # noqa: E402
 
 # 站内到仓库文件的链接、站点地址回落值（CI 里由 GITHUB_REPOSITORY 覆盖）
 _FALLBACK_REPO = "Starlife-creator/OmniCrawler-market"
@@ -1176,6 +1176,41 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     return install_panel, recipe_panel, trust_rows
 
 
+def _template_dependencies(requirements: list[tuple[str, str, str | None]] | None, rel: str) -> str:
+    if requirements is None:
+        return "无法核验模板的插件依赖，请在客户端核对"
+    if not requirements:
+        return "签名模板未声明外部插件"
+    rows = []
+    for plugin_id, constraint, selected in requirements:
+        label = f"<code>{_esc(' '.join(filter(None, (plugin_id, constraint))))}</code>"
+        if selected is None:
+            rows.append(label + "（当前目录未收录，无法从本目录取得）")
+            continue
+        link = f'<a href="{rel}{_esc(plugin_id)}.html">{label}</a>'
+        if not selected:
+            note = "当前目录未提供版本，无法比对"
+        elif not constraint:
+            note = f"当前目录 v{_esc(selected)}；模板未声明版本范围"
+        else:
+            note = f"当前目录 v{_esc(selected)}，"
+            # Compare unambiguous stable SemVer bounds only; do not reinterpret other plugin
+            # constraint syntaxes as equivalent to the market's compatible_core dialect.
+            stable = r"[0-9]+\.[0-9]+\.[0-9]+"
+            try:
+                if not re.fullmatch(stable, selected) or not all(
+                    re.fullmatch(r"(?:[<>]=?|==)?" + stable, part.strip()) for part in constraint.split(",")
+                ):
+                    raise ValueError
+                satisfies = core_version_satisfies(constraint, selected)
+            except ValueError:
+                note += "无法比对该版本要求，请在客户端核对"
+            else:
+                note += "满足声明" if satisfies else "不满足声明，请勿将此版本作为该模板的依赖"
+        rows.append(f"{link}（{note}）")
+    return "；".join(rows)
+
+
 def _detail_page(
     entry: dict,
     *,
@@ -1187,7 +1222,7 @@ def _detail_page(
     site_root_url: str,
     siblings: list[dict],
     listing_markdown: str | None,
-    template_evidence: tuple[str, list[tuple[str, str, bool]]] | None = None,
+    template_evidence: tuple[str, list[tuple[str, str, str | None]] | None] | None = None,
 ) -> str:
     id_ = str(entry.get("id") or "")
     name = str(entry.get("name") or id_)
@@ -1279,14 +1314,10 @@ def _detail_page(
             install_title = "模板导入指引"
             install_hint = "使用满足版本要求的 OmniCrawler 客户端，在市场中安装模板；验签通过后可从模板库导入项目配置。"
             install_note = "下载模板可能需要联网；导入不会运行采集任务，也不会授予联网权限。"
-            evidence, requirements = template_evidence or ("当前签名包未核验到固定样本", [])
-            dep_links = []
-            for plugin_id, constraint, available in requirements:
-                name = f"<code>{_esc(plugin_id)} {_esc(constraint)}</code>"
-                dep_links.append(f'<a href="{rel}{_esc(plugin_id)}.html">{name}</a>' if available else name)
-            dependencies = "、".join(dep_links) or "未声明外部插件"
+            evidence, requirements = template_evidence or ("当前签名包未核验到固定样本", None)
+            dependencies = _template_dependencies(requirements, rel)
             middle_panel = f"""<section class="panel"><h2>样本与运行依赖</h2>
-<p>固定样本：{_esc(evidence)}。</p><p>需要的插件：{dependencies}。安装模板不会自动安装或启用插件。</p></section>
+<p>固定样本：{_esc(evidence)}。</p><p>需要的插件：{dependencies}。安装模板不会自动安装或启用插件；目录版本不代表本机已安装或启用。</p></section>
 <section class="panel"><h2>运行时网络访问</h2>
 <p>采集任务可能访问外部站点，模板目录不提供运行时域名清单。运行采集任务前，请在项目中核对数据源、目标域名和网络设置。</p>
 </section>"""

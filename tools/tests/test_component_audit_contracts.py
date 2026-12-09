@@ -5,12 +5,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
+import verify_components_runnable as runnable
 from catalog_lib.build import _entry_from_component_recipe
 from check_component_recipes import declared_wheel_cells
 from discovery.build import _template_evidence, build_site
-import verify_components_runnable as runnable
-
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -88,9 +86,9 @@ def test_template_sample_kind_and_plugin_floor_come_from_pinned_bytes(tmp_path):
     assert 'href="../csv-to-records.html"' in page and "&gt;=1.0.2" in page
     assert "已含专用流程样本" in page
     (base / "sample/body.txt").write_bytes(b"different")
-    assert "未核验" in _template_evidence(entry, tmp_path, {"csv-to-records"})[0]
+    assert "未核验" in _template_evidence(entry, tmp_path, {"csv-to-records": "1.0.3"})[0]
     entry["package_manifest_sha256"] = "0" * 64
-    assert _template_evidence(entry, tmp_path, {"csv-to-records"})[1] == []
+    assert _template_evidence(entry, tmp_path, {"csv-to-records": "1.0.3"})[1] is None
 
 
 def test_pages_upload_and_deploy_choose_the_same_attempt_and_require_a_report():

@@ -50,25 +50,37 @@ def verify_registry_catalog(registry: Path = _REGISTRY, trust: str | None = None
     _verify_catalog_signature(registry, trust)
 
 
-def _template_evidence(entry: dict, registry: Path, plugins: set[str]) -> tuple[str, list[tuple[str, str, bool]]]:
-    """Only the selected release's catalog-pinned manifest may attest a bundled sample."""
+def _template_evidence(
+    entry: dict, registry: Path, plugins: dict[str, str],
+) -> tuple[str, list[tuple[str, str, str | None]] | None]:
+    """Separate evidence about the signed template, its fixed sample and catalogued plugin versions.
+
+    None means the dependency declaration could not be verified, not that there are no dependencies.
+    A plugin version of None means absent from this catalog; "" means listed without a known version.
+    """
     absent = "当前签名包未核验到固定样本"
     path = entry.get("package_manifest_file")
     pin = entry.get("package_manifest_sha256")
     if not isinstance(path, str) or not isinstance(pin, str):
-        return absent, []
+        return absent, None
     root = registry.resolve()
     manifest_path = (root / path).resolve()
     if not manifest_path.is_relative_to(root) or not manifest_path.is_file():
-        return absent, []
+        return absent, None
     raw = manifest_path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != pin:
-        return "包清单摘要与目录不符，无法核验样本", []
-    manifest = json.loads(raw)
-    if (manifest.get("package_type"), manifest.get("package_id"), manifest.get("version")) != (
-            "template", entry.get("id"), entry.get("version")):
-        return "包清单身份与条目不符，无法核验样本", []
-    files = manifest.get("files") or {}
+        return "包清单摘要与目录不符，无法核验样本", None
+    try:
+        manifest = json.loads(raw)
+    except ValueError:
+        return "包清单无法解析，无法核验样本", None
+    if not isinstance(manifest, dict) or (
+        manifest.get("package_type"), manifest.get("package_id"), manifest.get("version")
+    ) != ("template", entry.get("id"), entry.get("version")):
+        return "包清单身份与条目不符，无法核验样本", None
+    files = manifest.get("files")
+    if not isinstance(files, dict):
+        return absent, None
 
     def pinned(name: str) -> bytes | None:
         target = (manifest_path.parent / name).resolve()
@@ -79,32 +91,48 @@ def _template_evidence(entry: dict, registry: Path, plugins: set[str]) -> tuple[
 
     template = pinned("template.yaml")
     if template is None:
-        return absent, []
+        return absent, None
     try:
-        doc = yaml.safe_load(template) or {}
-        declared = (doc.get("template") or {}).get("required_plugins", [])
-        mode = str((doc.get("extract") or {}).get("mode") or "")
-        if not declared and mode in plugins:
-            # Older packages identify the processor in extract.mode. A floor is shown only
-            # when the signed template explicitly requires it, never from the current plugin version.
-            note = str((doc.get("template") or {}).get("limitations") or "")
-            floor = re.search(re.escape(mode) + r"\s+(\d+\.\d+\.\d+)\s*(?:或更新版本|或以上)", note)
-            exact = re.search(re.escape(mode) + r"\s+(\d+\.\d+\.\d+)\b", note)
-            declared = [{"id": mode, "version": ">=" + floor[1] if floor else exact[1] if exact else ""}]
-        deps = [(d["id"], str(d.get("version") or ""), d["id"] in plugins)
-                for d in declared if isinstance(d, dict) and isinstance(d.get("id"), str)]
-        descriptor = pinned("sample/fixture.json")
-        if descriptor is None or pinned("sample/expected.json") is None or pinned("sample/body.txt") is None:
-            return absent, deps
+        doc = yaml.safe_load(template)
+        meta = doc.get("template", {})
+        declared = meta.get("required_plugins", [])
+        mode = str(doc.get("extract", {}).get("mode") or "")
+    except (AttributeError, UnicodeDecodeError, yaml.YAMLError):
+        return "模板声明无法解析", None
+    # These are the two modes this site already recognizes for built-in fixed-sample preview.
+    # Other native/optional processor names belong to the host's dynamic registry, not a web allowlist.
+    has_builtin_preview = mode in {"html", "json"}
+    if declared == [] and mode in plugins and not has_builtin_preview:
+        # Legacy packages name the processor in extract.mode, and may give a floor in signed text.
+        note = str(meta.get("limitations") or "")
+        floor = re.search(re.escape(mode) + r"\s+(\d+\.\d+\.\d+)\s*(?:或更新版本|或以上)", note)
+        exact = re.search(re.escape(mode) + r"\s+(\d+\.\d+\.\d+)\b", note)
+        declared = [{"id": mode, "version": ">=" + floor[1] if floor else exact[1] if exact else ""}]
+    deps = None
+    if isinstance(declared, list) and all(
+        isinstance(d, dict) and isinstance(d.get("id"), str) and d["id"].strip()
+        and isinstance(d.get("version", ""), str) for d in declared
+    ):
+        deps = [(d["id"], d.get("version", "").strip(), plugins.get(d["id"])) for d in declared]
+
+    if "required_plugins" not in meta and not has_builtin_preview and mode not in plugins:
+        # An older template may only name a processor. A missing catalog ID proves neither that
+        # the host supplies it nor that no external plugin is required.
+        deps = None
+
+    descriptor = pinned("sample/fixture.json")
+    if descriptor is None or pinned("sample/expected.json") is None or pinned("sample/body.txt") is None:
+        return absent, deps
+    try:
         fixture = json.loads(descriptor)
-    except (AttributeError, TypeError, ValueError, yaml.YAMLError):
-        return "样本或模板声明无法解析", []
+    except ValueError:
+        return "样本描述无法解析", deps
     if not isinstance(fixture, dict) or not isinstance(fixture.get("url"), str):
         return "样本描述无效，无法核验预览类型", deps
     kind = fixture.get("verification_kind", "builtin_processor")
     if kind == "specialized":
         return "已含专用流程样本；不等于宿主内置预览可运行", deps
-    if kind == "builtin_processor" and fixture.get("expectation", "positive") == "positive" and mode in {"html", "json"}:
+    if kind == "builtin_processor" and fixture.get("expectation", "positive") == "positive" and has_builtin_preview:
         return "已含内置处理器固定样本；离线预览不是线上实跑", deps
     return "已含固定样本；当前未确认内置预览通道", deps
 
@@ -133,7 +161,7 @@ def build_site(
     components = sorted(catalog.get("components") or [], key=lambda e: str(e.get("id")))
     registry = registry_root or _REGISTRY
     reader = listing_reader or (lambda path: registry / path)
-    plugin_ids = {str(item["id"]) for item in plugins if item.get("id")}
+    plugin_versions = {str(item["id"]): str(item.get("version") or "") for item in plugins if item.get("id")}
 
     pages: dict[str, str] = {
         _INDEX: _index_page(
@@ -180,7 +208,7 @@ def build_site(
                 site_root_url=site_root_url,
                 siblings=siblings,
                 listing_markdown=listing,
-                template_evidence=_template_evidence(entry, registry, plugin_ids) if kind == "template" else None,
+                template_evidence=_template_evidence(entry, registry, plugin_versions) if kind == "template" else None,
             )
     return pages
 
