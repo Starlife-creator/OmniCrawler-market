@@ -1,0 +1,16 @@
+{
+  "csv_valid": "id,notes\r\n001,\"alpha\r\nbeta\"\r\n002,\"quoth \"\"OK\"\"\"\r\n",
+  "csv_truncated": "id,notes\r\n000,good\r\n001,\"alpha\r\n002,lost\r\n",
+  "xml": "<rows xmlns:a=\"urn:a\" xmlns:b=\"urn:b\"><r a:id=\"A\" b:id=\"B\" id=\"C\">x <b>y <i>inner</i> tail</b> z<c>child</c>!</r><r>pre<b>not parent</b>fix</r><r><b>child only</b></r></rows>",
+  "batches": [
+    {"source": "preferred", "records": [
+      {"left": "A|B", "right": "C", "flag": true, "detail": {"x": [false]}, "quantity": 1},
+      {"left": "A", "right": "B|C", "flag": false}
+    ]},
+    {"source": "secondary", "records": [
+      {"left": "A|B", "right": "C", "flag": 1, "detail": {"x": [0]}, "quantity": 1.0},
+      {"left": "A", "right": "B|C", "flag": 0},
+      {"left": "missing right"}
+    ]}
+  ]
+}
