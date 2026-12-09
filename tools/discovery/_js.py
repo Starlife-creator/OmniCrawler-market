@@ -316,7 +316,14 @@ _JS_DETAIL = r"""
   var box=document.getElementById('core-check');
   if(!box){return;}
   var input=document.getElementById('core-version'),out=document.getElementById('core-check-result');
-  var bounds=JSON.parse(box.dataset.bounds);
+  var bounds=JSON.parse(box.dataset.bounds),remember=document.getElementById('core-remember');
+  var note=document.getElementById('core-memory-status'),storage=null,key='';
+  var unavailable='此浏览器暂不能为本标签页记住版本，仍可手动核对。';
+  function release(raw){
+    if(!raw||raw.length>128){return '';}
+    var v=raw.trim().replace(/^v/i,'');
+    return /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/.test(v)?v:'';
+  }
   function compare(a,b){
     var lhs=a.split('.'),rhs=b.split('.');
     for(var i=0;i<3;i++){
@@ -326,9 +333,10 @@ _JS_DETAIL = r"""
     return 0;
   }
   function refresh(){
-    var v=input.value.trim().replace(/^v/i,'');
+    var v=release(input.value);
+    remember.disabled=!storage||!v;
     if(!input.value.trim()){out.textContent='';return;}
-    if(!/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/.test(v)){
+    if(!v){
       out.textContent='无法判断：请填写三段式正式版本号；预发布版请在客户端核对。';return;
     }
     var lower=bounds[0]===null?1:compare(v,bounds[0]);
@@ -337,9 +345,40 @@ _JS_DETAIL = r"""
     out.textContent='OmniCrawler '+v+(fits?' 满足此条目的宿主版本要求；依赖与验签仍由客户端检查。':
                                          ' 不满足此条目的宿主版本要求，此条目版本不可用。');
   }
+  function restore(){
+    input.value='';note.textContent='';
+    try{
+      // One catalog per deployment; nested IDs share that catalog, not another site on the same origin.
+      if(location.protocol==='http:'||location.protocol==='https:'){
+        key='oc-market:core-version:'+new URL(box.dataset.catalog,location.href).pathname;
+        storage=window.sessionStorage;
+        var saved=storage.getItem(key);
+        if(saved&&release(saved)===saved){
+          input.value=saved;note.textContent='已使用本标签页记住的版本。';
+        }
+      }
+    }catch(_e){storage=null;}
+    if(!storage){note.textContent=unavailable;}
+    refresh();
+  }
+  remember.addEventListener('click',function(){
+    var v=release(input.value);
+    if(!storage||!v){return;}
+    try{storage.setItem(key,v);note.textContent='已为本标签页记住 '+v+'。';}
+    catch(_e){note.textContent=unavailable;}
+  });
+  document.getElementById('core-clear').addEventListener('click',function(){
+    input.value='';refresh();
+    try{
+      if(storage){storage.removeItem(key);note.textContent='已清除本标签页记住的版本。';}
+      else{note.textContent=unavailable;}
+    }catch(_e){note.textContent='输入已清空，但无法清除浏览器中的记录。';}
+  });
+  input.addEventListener('input',function(){if(storage){note.textContent='';}refresh();});
+  // A cached document must not revive a version cleared from another detail page.
+  window.addEventListener('pageshow',function(e){if(e.persisted){restore();}});
   box.hidden=false;
-  input.addEventListener('input',refresh);
-  refresh();
+  restore();
 })();
 (function(){
   var source=document.getElementById('entry-id'),status=document.getElementById('copy-status');

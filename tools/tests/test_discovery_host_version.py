@@ -67,3 +67,90 @@ def test_real_detail_compares_installed_release_without_granting_install(
         assert "无法判断" in show(invalid)
     assert show("") == ""
     assert constraint in js("document.querySelector('main').textContent")
+
+
+@pytest.fixture
+def version_session(native_discovery_catalog):
+    """Distinct locally generated documents with one HTTP origin; no HTTP requests required."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtTest import QSignalSpy
+
+    view, js = native_discovery_catalog
+    pages = build_site({
+        "plugins": [_entry("older", ">=1.3.1")],
+        "templates": [_entry("scoped/newer", ">=1.3.2")],
+    })
+    csp = (
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+        'script-src \'unsafe-inline\'; style-src \'unsafe-inline\'">'
+    )
+
+    def visit(entry: str, *, deployment: str = "market", prelude: str = "") -> str:
+        url = f"http://127.0.0.1:1/{deployment}/{entry}.html"
+        head = "<head>" + csp + ("<script>" + prelude + "</script>" if prelude else "")
+        loaded = QSignalSpy(view.page().loadFinished)
+        view.setHtml(pages[entry + ".html"].replace("<head>", head, 1), QUrl(url))
+        assert (loaded.count() or loaded.wait(10000)) and loaded.at(0)[0]
+        return url
+
+    def type_version(value: str) -> None:
+        js("document.getElementById('core-version').value=" + json.dumps(value)
+           + ";document.getElementById('core-version').dispatchEvent(new Event('input'))")
+
+    return visit, js, type_version
+
+
+def test_remembered_version_is_opt_in_scoped_and_clearable(version_session) -> None:
+    visit, js, type_version = version_session
+    value = "document.getElementById('core-version').value"
+    result = "document.getElementById('core-check-result').textContent"
+    remember = "document.getElementById('core-remember')"
+    url = visit("older")
+    type_version("1.3.1")
+    assert " 满足" in js(result)
+    assert js("sessionStorage.length") == 0
+    visit("scoped/newer")
+    assert js(value) == ""
+    visit("older")
+    type_version(" v1.3.1 ")
+    js(remember + ".click()")
+    assert js("JSON.stringify(Object.values(sessionStorage))") == '["1.3.1"]'
+    assert js("location.href") == url and js("localStorage.length") == 0
+    assert not js("document.cookie")
+    # Another deployment on the same origin must not silently use this catalog's choice.
+    visit("older", deployment="other")
+    assert js(value) == ""
+    visit("scoped/newer")
+    assert js(value) == "1.3.1" and "不可用" in js(result)
+    type_version("not-a-version")
+    assert js(remember + ".disabled") and "无法判断" in js(result)
+    js(remember + ".click()")
+    assert js("JSON.stringify(Object.values(sessionStorage))") == '["1.3.1"]'
+    js("document.getElementById('core-clear').click()")
+    assert js(value) == js(result) == "" and js("sessionStorage.length") == 0
+    visit("older")
+    assert js(value) == js(result) == ""
+
+
+def test_cached_detail_does_not_revive_a_forgotten_version(version_session) -> None:
+    visit, js, type_version = version_session
+    visit("older")
+    type_version("1.3.1")
+    js("document.getElementById('core-remember').click()")
+    # Model a frozen history page restored after the session record was cleared elsewhere.
+    js("sessionStorage.clear();window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
+    assert js("document.getElementById('core-version').value") == ""
+    assert js("document.getElementById('core-check-result').textContent") == ""
+
+
+def test_session_storage_blocked_still_compares_without_upload(version_session) -> None:
+    visit, js, type_version = version_session
+    visit("scoped/newer", prelude=(
+        "Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('blocked','SecurityError')}})"
+    ))
+    type_version("1.3.10")
+    assert " 满足" in js("document.getElementById('core-check-result').textContent")
+    assert js("document.getElementById('core-remember').disabled")
+    assert "仍可手动核对" in js("document.getElementById('core-memory-status').textContent")
+    js("document.getElementById('core-clear').click()")
+    assert js("document.getElementById('core-version').value") == ""

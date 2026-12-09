@@ -633,7 +633,7 @@ def _component_engine_label(entry: dict) -> str:
     return names.pop() if len(names) == 1 else engine
 
 
-def _core_check(core: str) -> str:
+def _core_check(core: str, rel: str) -> str:
     """Only compare the user's stated *release* version against the catalog's core range."""
     try:
         limits = parse_compatible_core(core)
@@ -647,11 +647,15 @@ def _core_check(core: str) -> str:
     ]
     return (
         f'<p>此版本要求 OmniCrawler <code>{_esc(core)}</code>。不满足时仍可浏览，但不能在该宿主版本上安装。</p>'
-        f'<div id="core-check" hidden data-bounds="{_esc(json.dumps(bounds))}">'
+        f'<div id="core-check" hidden data-bounds="{_esc(json.dumps(bounds))}" data-catalog="{rel}{_LIST}">'
         '<label for="core-version">核对我的 OmniCrawler 正式版</label> '
         '<input id="core-version" type="text" maxlength="128" placeholder="例如 1.3.1" '
         'autocomplete="off" spellcheck="false" aria-describedby="core-check-note">'
-        '<p id="core-check-note" class="note">只在本页比较你输入的版本，不读取本机信息。</p>'
+        '<p id="core-check-note" class="note">手动输入即可核对，不读取本机信息，也不发送版本号。'
+        '选择记住后，可在本标签页的其他条目复用。</p>'
+        '<button id="core-remember" type="button" disabled>在本标签页记住版本</button> '
+        '<button id="core-clear" type="button">清除版本</button>'
+        '<span id="core-memory-status" role="status"></span>'
         '<p id="core-check-result" role="status" aria-live="polite"></p></div>'
     )
 
@@ -1306,7 +1310,7 @@ def _detail_page(
 </section>"""
         install_panel = f"""<section class="panel">
 <h2>{install_title}</h2>
-{_core_check(core)}
+{_core_check(core, rel)}
 <p>{install_hint}</p>
 <p class="note">{install_note}本页只作展示，不给出验签结论；最终验签在客户端完成。</p>
 <p class="note">{_repo_link(repo, str(entry.get("plugin_file") or entry.get("template_file") or ""), "该条目的包内文件")}
