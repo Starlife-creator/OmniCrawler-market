@@ -3,8 +3,11 @@ name: xml-to-records
 license: MIT
 category: parsing
 summary: XML 摊平成记录（命名空间剥离、属性 @前缀、重复子节点自动成数组）
-# 旧操作的历史范围，并非 v1 注册资格；本地原型尚不可发布。
-compatible_core: '>=0.7.0'
+# 同版本号的旧源码也须经过能力协商，不能只按版本放行。
+compatible_core: '>=1.3.1'
+required_capabilities:
+  processor.record_batch: 1
+  processor.record_batch.xml: 1
 tags:
 - processor
 - parser

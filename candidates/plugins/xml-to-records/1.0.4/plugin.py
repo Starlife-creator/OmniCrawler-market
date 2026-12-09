@@ -32,6 +32,7 @@ PLUGIN_METADATA = {
     "description": "XML 摊平成记录（命名空间剥离、属性 @前缀、重复子节点自动成数组）",
     "plugin_types": ["processor", "parser"],
     "record_batch_v1": ["xml-rows"],
+    "required_capabilities": {"processor.record_batch": 1, "processor.record_batch.xml": 1},
     "permissions": [],
     "license": "MIT",
     "execution_mode": "subprocess",

@@ -230,7 +230,7 @@ ALLOWED_CAPABILITIES = {
     "render.html.snapshot", "render.html.live.start", "render.html.live.stop",
     "surface.background.set", "surface.background.configure",
     "surface.background.clear", "surface.background.capabilities",
-    "secrets.get", "view.richtext", "view.progress", "processor.record_batch",
+    "secrets.get", "view.richtext", "view.progress", "processor.record_batch", "processor.record_batch.xml",
     # ★ 2026-11-30：与 `validate_submission.py` 对齐（那里早就有）。
     "component.ocr.recognize",
     "theme.apply",
