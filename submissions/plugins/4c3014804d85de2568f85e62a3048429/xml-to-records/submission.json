@@ -1,0 +1,10 @@
+{
+  "creator_fingerprint": "4c3014804d85de2568f85e62a3048429",
+  "market_metadata": {
+    "category": "parsing"
+  },
+  "package_manifest_sha256": "160c9abff279a0ff9d23025e3aa88f278f1b06c80852641f3caeb7e5bf0ad5ba",
+  "requested_username": "starlife",
+  "schema_version": 1,
+  "status": "creator_signed"
+}
