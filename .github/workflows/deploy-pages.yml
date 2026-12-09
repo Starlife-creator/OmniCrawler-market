@@ -23,6 +23,7 @@ on:
       - "components/**"
       - "tools/generate_discovery_page.py"
       - "tools/discovery/**"
+      - "tools/core_compatibility.py"
       - "tools/catalog_lib/__init__.py"
       - "tools/catalog_lib/common.py"
       - "tools/catalog_lib/listing.py"

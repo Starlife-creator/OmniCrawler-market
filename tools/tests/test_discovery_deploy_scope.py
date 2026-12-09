@@ -16,7 +16,7 @@ def test_catalog_site_deploy_tracks_inputs_not_directory_tooling() -> None:
                    "templates/example/listing.md", "components/convert/demo/listing.md",
                    "assets/branding/lockup/example.svg", "tools/discovery/build.py",
                    "tools/generate_discovery_page.py", "tools/catalog_lib/listing.py",
-                   "tools/catalog_lib/signing.py"):
+                   "tools/catalog_lib/signing.py", "tools/core_compatibility.py"):
         assert any(fnmatchcase(needed, pattern) for pattern in paths), needed
     for unrelated in ("tools/catalog_lib/schema.py", "tools/catalog_lib/build.py",
                       "tools/tests/test_catalog_deprecation.py", "CATALOG_SCHEMA.md"):

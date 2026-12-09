@@ -22,6 +22,7 @@ if str(_TOOLS_DIR) not in sys.path:
 
 from catalog_lib.common import ALLOWED_PLUGIN_PERMISSIONS  # noqa: E402
 from catalog_lib.listing import listing_title  # noqa: E402
+from core_compatibility import parse_compatible_core  # noqa: E402
 
 # 站内到仓库文件的链接、站点地址回落值（CI 里由 GITHUB_REPOSITORY 覆盖）
 _FALLBACK_REPO = "Starlife-creator/OmniCrawler-market"
@@ -632,6 +633,29 @@ def _component_engine_label(entry: dict) -> str:
     return names.pop() if len(names) == 1 else engine
 
 
+def _core_check(core: str) -> str:
+    """Only compare the user's stated *release* version against the catalog's core range."""
+    try:
+        limits = parse_compatible_core(core)
+    except ValueError:
+        return '<p class="note">宿主版本要求未知或无法解析，请在客户端核对；仍可浏览本页。</p>'
+    if any(ver and ver.pre for ver in (limits.lower, limits.upper)):
+        return '<p class="note">宿主版本要求含预发布版本，请在客户端核对；仍可浏览本页。</p>'
+    bounds = [
+        str(limits.lower) if limits.lower else None, limits.lower_exclusive,
+        str(limits.upper) if limits.upper else None, limits.upper_inclusive,
+    ]
+    return (
+        f'<p>此版本要求 OmniCrawler <code>{_esc(core)}</code>。不满足时仍可浏览，但不能在该宿主版本上安装。</p>'
+        f'<div id="core-check" hidden data-bounds="{_esc(json.dumps(bounds))}">'
+        '<label for="core-version">核对我的 OmniCrawler 正式版</label> '
+        '<input id="core-version" type="text" maxlength="128" placeholder="例如 1.3.1" '
+        'autocomplete="off" spellcheck="false" aria-describedby="core-check-note">'
+        '<p id="core-check-note" class="note">只在本页比较你输入的版本，不读取本机信息。</p>'
+        '<p id="core-check-result" role="status" aria-live="polite"></p></div>'
+    )
+
+
 def _card(
     entry: dict,
     *,
@@ -701,7 +725,7 @@ def _card(
         perms = _plugin_permissions(entry) if kind == "plugin" else []
         meta_bits = [
             f'<span class="k">{_esc(category or "—")}</span>',
-            f'<span class="k">核心 {_esc(core or "—")}</span>',
+            f'<span class="k">需要 OmniCrawler {_esc(core or "（版本要求未知）")}</span>',
             f'<span class="k">{_esc(license_ or "—")}</span>',
         ]
         if kind == "plugin" and perms:
@@ -1249,7 +1273,7 @@ def _detail_page(
 
         if kind == "template":
             install_title = "模板导入指引"
-            install_hint = "在 OmniCrawler 客户端市场中找到模板并安装；验签通过后可从模板库导入项目配置。"
+            install_hint = "使用满足版本要求的 OmniCrawler 客户端，在市场中安装模板；验签通过后可从模板库导入项目配置。"
             install_note = "下载模板可能需要联网；导入不会运行采集任务，也不会授予联网权限。"
             evidence, requirements = template_evidence or ("当前签名包未核验到固定样本", [])
             dep_links = []
@@ -1264,7 +1288,7 @@ def _detail_page(
 </section>"""
         else:
             install_title = "安装指引"
-            install_hint = "在 OmniCrawler 客户端的「OmniCrawler 市场」面板中按名称或 ID 找到该条目并安装。"
+            install_hint = "使用满足版本要求的 OmniCrawler 客户端，在「OmniCrawler 市场」中按名称或 ID 查找并安装。"
             install_note = "安装仅下载并验签；启用这些权限时仍需在项目插件管理中逐项批准（与客户端一致的须知）。"
             permission_rows = [
                 ("权限", _detail_chips(_plugin_permissions(entry), "chip", "perm")),
@@ -1282,6 +1306,7 @@ def _detail_page(
 </section>"""
         install_panel = f"""<section class="panel">
 <h2>{install_title}</h2>
+{_core_check(core)}
 <p>{install_hint}</p>
 <p class="note">{install_note}本页只作展示，不给出验签结论；最终验签在客户端完成。</p>
 <p class="note">{_repo_link(repo, str(entry.get("plugin_file") or entry.get("template_file") or ""), "该条目的包内文件")}

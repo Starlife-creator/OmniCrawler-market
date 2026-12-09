@@ -311,7 +311,36 @@ _JS_LIST = """
 })();
 """
 
-_JS_DETAIL = """
+_JS_DETAIL = r"""
+(function(){
+  var box=document.getElementById('core-check');
+  if(!box){return;}
+  var input=document.getElementById('core-version'),out=document.getElementById('core-check-result');
+  var bounds=JSON.parse(box.dataset.bounds);
+  function compare(a,b){
+    var lhs=a.split('.'),rhs=b.split('.');
+    for(var i=0;i<3;i++){
+      if(lhs[i].length!==rhs[i].length){return lhs[i].length-rhs[i].length;}
+      if(lhs[i]!==rhs[i]){return lhs[i]<rhs[i]?-1:1;}
+    }
+    return 0;
+  }
+  function refresh(){
+    var v=input.value.trim().replace(/^v/i,'');
+    if(!input.value.trim()){out.textContent='';return;}
+    if(!/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/.test(v)){
+      out.textContent='无法判断：请填写三段式正式版本号；预发布版请在客户端核对。';return;
+    }
+    var lower=bounds[0]===null?1:compare(v,bounds[0]);
+    var upper=bounds[2]===null?-1:compare(v,bounds[2]);
+    var fits=(lower>0||(lower===0&&!bounds[1]))&&(upper<0||(upper===0&&bounds[3]));
+    out.textContent='OmniCrawler '+v+(fits?' 满足此条目的宿主版本要求；依赖与验签仍由客户端检查。':
+                                         ' 不满足此条目的宿主版本要求，此条目版本不可用。');
+  }
+  box.hidden=false;
+  input.addEventListener('input',refresh);
+  refresh();
+})();
 (function(){
   var source=document.getElementById('entry-id'),status=document.getElementById('copy-status');
   if(!source||!status){return;}
