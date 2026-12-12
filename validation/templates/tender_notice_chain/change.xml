@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic excerpt. Not an issued TED notice or an XSD-conformance fixture. -->
+<ContractNotice xmlns="urn:oasis:names:specification:ubl:schema:xsd:ContractNotice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+  xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
+  xmlns:efext="http://data.europa.eu/p27/eforms-ubl-extensions/1"
+  xmlns:efac="http://data.europa.eu/p27/eforms-ubl-extension-aggregate-components/1"
+  xmlns:efbc="http://data.europa.eu/p27/eforms-ubl-extension-basic-components/1">
+  <ext:UBLExtensions>
+    <ext:UBLExtension>
+      <ext:ExtensionContent>
+        <efext:EformsExtension>
+          <efac:Changes>
+            <efbc:ChangedNoticeIdentifier schemeName="notice-id-ref">11111111-1111-4111-8111-111111111111-01</efbc:ChangedNoticeIdentifier>
+            <efac:Change>
+              <efac:ChangedSection>
+                <efbc:ChangedSectionIdentifier>LOT-0002</efbc:ChangedSectionIdentifier>
+              </efac:ChangedSection>
+            </efac:Change>
+          </efac:Changes>
+        </efext:EformsExtension>
+      </ext:ExtensionContent>
+    </ext:UBLExtension>
+  </ext:UBLExtensions>
+  <cbc:UBLVersionID>2.3</cbc:UBLVersionID>
+  <cbc:CustomizationID>eforms-sdk-1.16</cbc:CustomizationID>
+  <cbc:ID schemeName="notice-id">22222222-2222-4222-8222-222222222222</cbc:ID>
+  <cbc:ContractFolderID>33333333-3333-4333-8333-333333333333</cbc:ContractFolderID>
+  <cbc:VersionID>01</cbc:VersionID>
+  <cac:ProcurementProjectLot>
+    <cbc:ID schemeName="Lot">LOT-0002</cbc:ID>
+    <cac:TenderingProcess>
+      <cac:TenderSubmissionDeadlinePeriod>
+        <cbc:EndDate>2026-07-06+02:00</cbc:EndDate>
+        <cbc:EndTime>14:00:00+02:00</cbc:EndTime>
+      </cac:TenderSubmissionDeadlinePeriod>
+      <cac:AdditionalInformationRequestPeriod>
+        <cbc:EndDate>2026-06-10+02:00</cbc:EndDate>
+        <cbc:EndTime>16:00:00+02:00</cbc:EndTime>
+      </cac:AdditionalInformationRequestPeriod>
+      <cac:OpenTenderEvent>
+        <cbc:OccurrenceDate>2026-07-08+02:00</cbc:OccurrenceDate>
+        <cbc:OccurrenceTime>15:30:00+02:00</cbc:OccurrenceTime>
+      </cac:OpenTenderEvent>
+    </cac:TenderingProcess>
+  </cac:ProcurementProjectLot>
+  <cac:ProcurementProjectLot>
+    <cbc:ID schemeName="Lot">LOT-0001</cbc:ID>
+    <cac:TenderingProcess>
+      <cac:TenderSubmissionDeadlinePeriod>
+        <cbc:EndDate>2026-07-02+02:00</cbc:EndDate>
+        <cbc:EndTime>11:00:00+02:00</cbc:EndTime>
+      </cac:TenderSubmissionDeadlinePeriod>
+    </cac:TenderingProcess>
+  </cac:ProcurementProjectLot>
+</ContractNotice>
