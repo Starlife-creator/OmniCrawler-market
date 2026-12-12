@@ -13,13 +13,18 @@ import wordpress_replay as wp
 
 @pytest.fixture(scope="module")
 def observation():
+    return wp.observe(os.getenv("OMNI_EVIDENCE_HOST_COMMIT"))
+
+
+@pytest.fixture(scope="module", autouse=True)
+def no_network():
     def fail_network(*_args, **_kwargs):
         pytest.fail("no DNS or network access during fixture replay")
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(socket, "getaddrinfo", fail_network)
         patch.setattr(socket.socket, "connect", fail_network)
-        return wp.observe(os.getenv("OMNI_EVIDENCE_HOST_COMMIT"))
+        yield
 
 
 def test_signed_json_fixture_never_upgrades_to_install_or_live(observation):
@@ -148,3 +153,110 @@ def test_pinned_archive_rejects_one_changed_host_byte(monkeypatch):
     monkeypatch.setattr(Path, "read_bytes", changed)
     with pytest.raises(ValueError, match="archive_bytes_differ"):
         wp._verify_archive(wp.SOURCE, os.environ["OMNI_EVIDENCE_HOST_COMMIT"])
+
+
+SHOPIFY = "cms/market/shopify-public"
+
+
+@pytest.fixture
+def fixed_environment(monkeypatch, observation):
+    # The same host was checked in the real replay above. Avoid two Git archives per negative case.
+    env = observation["observation"]["environment"]
+    monkeypatch.setattr(wp, "_environment", lambda _commit: env)
+
+
+def test_cli_selects_signed_positive_and_confirmed_empty(fixed_environment, monkeypatch, capsys, observation):
+    monkeypatch.setattr(wp.sys, "argv", ["wordpress_replay.py", "--template-id", SHOPIFY])
+    assert wp.main() == 0
+    replay = json.loads(capsys.readouterr().out)
+    facts = replay["observation"]
+    assert facts["subject"]["id"] == SHOPIFY
+    assert facts["subject"]["version"] == "2.0.1"
+    pins = facts["subject"]["inputs_sha256"]
+    assert set(pins) == {*wp.FILES, *wp.EMPTY_FILES}
+    assert facts["rows"]["expected"] == facts["rows"]["actual"] == 2
+    assert facts["checks"]["fixture_replay"] == facts["checks"]["positive_case"] == "passed"
+    assert facts["checks"]["confirmed_empty_case"] == "passed"
+    empty = facts["rows"]["confirmed_empty_case"]
+    assert empty["expected"] == empty["actual"] == 0
+    assert empty["actual_sha256"] == empty["expected_sha256"] == wp.digest([])
+    assert replay["trusted_badge"] is False
+    assert wp._compare(replay, wp.observe(template_id=SHOPIFY))["local_fixture_reproduced"]
+    with pytest.raises(ValueError, match="not_reproduced"):
+        wp._compare(replay, observation)
+    del facts["rows"]["confirmed_empty_case"]
+    replay["sha256"] = wp._sha(wp._canonical(facts))
+    with pytest.raises(ValueError, match="not_reproduced"):
+        wp._compare(replay, wp.observe(template_id=SHOPIFY))
+
+
+def test_builtin_html_is_not_labelled_json(fixed_environment):
+    facts = wp.observe(template_id="cms/market/discuz-forum")["observation"]
+    assert facts["scenario"]["provider"] == "builtin.HTMLProcessor"
+    assert facts["checks"]["fixture_replay"] == "passed"
+    assert "confirmed_empty_case" not in facts["checks"]
+
+
+@pytest.mark.parametrize("identity", [
+    "environment/market/openmeteo-weather", "science/market/arxiv-oai",
+    "transport/market/gtfs-static", "transport/market/gtfs-stops",
+])
+def test_verified_specialized_input_never_uses_the_builtin_processor(
+    identity, fixed_environment, monkeypatch, capsys,
+):
+    monkeypatch.setattr(wp, "preview_sample", lambda *_: pytest.fail("must not run the wrong provider"))
+    monkeypatch.setattr(wp.sys, "argv", ["wordpress_replay.py", "--template-id", identity])
+    assert wp.main() != 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "specialized_required"
+    assert result["trusted_badge"] is False
+
+
+def test_case_requires_signed_material_and_missing_is_not_a_rejection(fixed_environment, monkeypatch, capsys):
+    _, _, folder, pins = wp._package(SHOPIFY)
+    name = "sample/cases/confirmed_empty/body.txt"
+    with pytest.raises(ValueError, match="changed_input"):
+        wp._inputs(folder, {**pins, name: "sha256:" + "0" * 64})
+    exists = Path.is_file
+    monkeypatch.setattr(Path, "is_file", lambda path: path != folder / name and exists(path))
+    for identity, status in [(SHOPIFY, "missing_sample"), ("tender_notice_chain", "rejected")]:
+        monkeypatch.setattr(wp.sys, "argv", ["wordpress_replay.py", "--template-id", identity])
+        assert wp.main() != 0
+        result = json.loads(capsys.readouterr().out)
+        assert result["status"] == status
+        assert result["trusted_badge"] is False
+
+
+@pytest.mark.parametrize(("when", "failure", "outcome"), [
+    ("empty", "unconfirmed", "failed"),
+    ("empty", "timeout", "error"),
+    ("positive", "timeout", "not_run"),
+])
+def test_an_exception_or_unconfirmed_zero_is_not_an_empty_success(
+    when, failure, outcome, fixed_environment, monkeypatch,
+):
+    from omnicrawler.core.models import ProcessResult
+    from omnicrawler.extraction.extractors import JSONProcessor
+
+    _, _, folder, pins = wp._package(SHOPIFY)
+    material = wp._inputs(folder, pins)
+    target = material["sample/cases/confirmed_empty/body.txt" if when == "empty" else "sample/body.txt"]
+    real = JSONProcessor.process
+
+    def simulate(self, fetch):
+        if fetch.body != target:
+            return real(self, fetch)
+        if failure == "timeout":
+            raise TimeoutError("simulated private detail")
+        return ProcessResult()
+
+    monkeypatch.setattr(JSONProcessor, "process", simulate)
+    claim = wp.observe(template_id=SHOPIFY)
+    assert "simulated private detail" not in json.dumps(claim)
+    checks = claim["observation"]["checks"]
+    assert checks["fixture_replay"] in {"failed", "error"}
+    assert checks["confirmed_empty_case"] == outcome
+    assert checks["positive_case"] == ("error" if when == "positive" else "passed")
+    assert checks["network_accessed"] is False
+    with pytest.raises(ValueError, match="not_reproduced"):
+        wp._compare(claim, claim)

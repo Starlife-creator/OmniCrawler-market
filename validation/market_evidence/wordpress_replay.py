@@ -1,4 +1,4 @@
-"""Read-only replay of one signed WordPress fixture. The observation itself is unsigned."""
+"""Read-only replay of a signed market template (default: WordPress REST). The observation itself is unsigned."""
 
 from __future__ import annotations
 
@@ -16,13 +16,14 @@ from zipfile import ZipFile
 
 import omnicrawler
 from omnicrawler.services.delivery_views import load_unique_json
-from omnicrawler.services.template_verification import verify_fixture
-from omnicrawler.templates.template_catalog import TemplateCatalog
-from omnicrawler.templates.verification import VerificationStore, digest
+from omnicrawler.services.market_template_trial import SAMPLE_FILES, preview_sample
+from omnicrawler.templates.evidence import template_binding
+from omnicrawler.templates.verification import digest, parameters_for
 
 MARKET = Path(__file__).resolve().parents[2]
 HOST = MARKET.parent / "OmniCrawler"
 sys.path.insert(0, str(MARKET / "tools"))
+from catalog_lib.common import _require_contained
 from catalog_lib.signing import _verify_package_manifest_entry, verify_against_roots
 from component_runtime_evidence import _git, provenance
 
@@ -30,8 +31,18 @@ ENTRY = "cms/market/wordpress-rest"
 CATALOG = MARKET / "catalog.json"
 SOURCE = Path(omnicrawler.__file__).resolve().parents[2]
 PUBLIC_KEY = SOURCE / "configs/plugin_trust.pub.pem"
-FILES = ("template.yaml", "sample/fixture.json", "sample/body.txt", "sample/expected.json")
+FILES = ("template.yaml", *SAMPLE_FILES)
+EMPTY_DIR = "sample/cases/confirmed_empty"
+EMPTY_FILES = tuple(f"{EMPTY_DIR}/{Path(name).name}" for name in SAMPLE_FILES)
 MAX_BYTES = 2 * 1024 * 1024
+
+
+class MissingSample(ValueError):
+    """A fixed sample is absent. No result can be inferred."""
+
+
+class SpecializedRequired(ValueError):
+    """A verified package requires a different runner."""
 
 
 def _sha(data):
@@ -61,24 +72,42 @@ def _package(template_id):
     if len(matches) != 1 or not matches[0].get("package_manifest_file"):
         raise ValueError("no_unique_signed_template")
     entry = matches[0]
-    _verify_package_manifest_entry(MARKET, entry, str(PUBLIC_KEY), kind="template", require_maintainer=True)
-    manifest = MARKET / entry["package_manifest_file"]
+    manifest = _require_contained(MARKET, MARKET, entry["package_manifest_file"], "package manifest")
     data = _read(manifest)
     if _sha(data) != entry["package_manifest_sha256"] or (MARKET / entry["template_file"]) != manifest.parent / "template.yaml":
         raise ValueError("wrong_package")
-    return _sha(raw), entry, manifest.parent, load_unique_json(data)["files"]
+    pins = load_unique_json(data)["files"]
+    # The signed catalogue pins the manifest. Distinguish missing material from bad signatures,
+    # but never run or label a package until both package signatures have passed.
+    for name in (*SAMPLE_FILES, *EMPTY_FILES):
+        if (name in SAMPLE_FILES or name in pins) and not _require_contained(
+            manifest.parent, manifest.parent, name, "sample"
+        ).is_file():
+            raise MissingSample("missing_signed_input")
+    _verify_package_manifest_entry(MARKET, entry, str(PUBLIC_KEY), kind="template", require_maintainer=True)
+    return _sha(raw), entry, manifest.parent, pins
 
 
 def _inputs(folder, pins):
     material = {}
-    for name in FILES:
-        path = (folder / name).resolve()
-        if not path.is_relative_to(folder.resolve()) or not path.is_file():
-            raise ValueError("missing_signed_input")
+
+    def read_input(name):
+        path = _require_contained(folder, folder, name, "sample")
+        if not path.is_file():
+            raise MissingSample("missing_signed_input")
         data = _read(path)
         if pins.get(name) != "sha256:" + _sha(data):
             raise ValueError("unsigned_or_changed_input")
         material[name] = data
+
+    for name in FILES:
+        read_input(name)
+    descriptor = load_unique_json(material["sample/fixture.json"])
+    if not isinstance(descriptor, dict) or type(descriptor.get("confirmed_empty_case", False)) is not bool:
+        raise ValueError("invalid_sample_descriptor")
+    if descriptor.get("confirmed_empty_case") is True:
+        for name in EMPTY_FILES:
+            read_input(name)
     return material
 
 
@@ -134,42 +163,71 @@ def _environment(commit):
     }
 
 
-def observe(commit=None):
+def _case_rows(report, binding, material, *, empty=False):
+    prefix = EMPTY_DIR if empty else "sample"
+    expectation = "confirmed_empty" if empty else "positive"
+    truth = load_unique_json(material[f"{prefix}/expected.json"])
+    if not isinstance(truth, list) or (len(truth) == 0) != empty:
+        raise ValueError("wrong_expectation")
+    if (report["status"] not in {"passed", "failed", "error"}
+            or report["ok"] is not (report["status"] == "passed")
+            or report["network_accessed"] is not False or report["boundary"] != "builtin_processor_output"
+            or report["input_sha256"] != _sha(material[f"{prefix}/body.txt"]) or report["expected_sha256"] != digest(truth)
+            or any(report[key] != value for key, value in binding.items())
+            or (report["status"] != "error" and report["expectation"] != expectation)):
+        raise ValueError("fixture_binding_mismatch")
+    # The host only attempts a secondary case once the positive one succeeds. Its aggregate
+    # status can still turn to failed if the secondary case subsequently fails.
+    positive_or_confirmed = report["ok"] or "confirmed_empty_case" in report
+    if positive_or_confirmed and (type(report["actual_records"]) is not int or report["actual_records"] != len(truth)
+                                  or report["actual_sha256"] != digest(truth)):
+        raise ValueError("fixture_result_mismatch")
+    return {"expected": len(truth), "actual": report.get("actual_records"),
+            "expected_sha256": report["expected_sha256"], "actual_sha256": report.get("actual_sha256")}
+
+
+def observe(commit=None, *, template_id=ENTRY):
     environment = _environment(commit)
-    catalog_hash, entry, folder, pins = _package(ENTRY)
+    catalog_hash, entry, folder, pins = _package(template_id)
     material = _inputs(folder, pins)
     fixture = load_unique_json(material["sample/fixture.json"])
-    truth = load_unique_json(material["sample/expected.json"])
-    templates = TemplateCatalog(folder)
-    params = fixture["parameters"]
-    if templates.render(ENTRY, params)["extract"]["mode"] != "json":
-        raise ValueError("wrong_processor")
+    if fixture.get("verification_kind") == "specialized":
+        raise SpecializedRequired("specialized_required")
+    # The host verifies the pinned package again, enforces compatibility and runs the paired
+    # empty case (same URL/parameters) only after a positive. It does not persist history.
     start = perf_counter_ns()
-    report = verify_fixture(
-        templates, ENTRY, fixture["url"], folder / "sample/body.txt", folder / "sample/expected.json",
-        values=params, store=VerificationStore(Path(":memory:")),
-    )
+    templates, record, report = preview_sample(folder, entry, PUBLIC_KEY.read_text(encoding="utf-8"))
     elapsed = perf_counter_ns() - start
     if _inputs(folder, pins) != material or _environment(commit) != environment or catalog_hash != environment["catalog_sha256"]:
         raise ValueError("inputs_changed_during_replay")
-    if (report["network_accessed"] is not False or report["boundary"] != "builtin_processor_output"
-            or report["template_id"] != ENTRY or report["template_version"] != entry["version"]
-            or report["input_sha256"] != _sha(material["sample/body.txt"]) or report["expected_sha256"] != digest(truth)):
-        raise ValueError("fixture_binding_mismatch")
-    if report["ok"] and (not truth or report["actual_records"] != len(truth) or report["actual_sha256"] != digest(truth)):
-        raise ValueError("fixture_result_mismatch")
+    params = parameters_for(record, fixture["url"], fixture.get("parameters"))
+    binding = template_binding(record, params)
+    binding["url_sha256"] = _sha(fixture["url"].encode())
+    mode = templates.render(record, params).get("extract", {}).get("mode", "html")
+    provider = {"json": "builtin.JSONProcessor", "html": "builtin.HTMLProcessor"}[mode]
+    scenario = "wordpress-rest-fixed-json-v1" if template_id == ENTRY and mode == "json" else f"{template_id}-fixed-{mode}-v1"
+    rows = _case_rows(report, binding, material)
+    checks = {"fixture_replay": report["status"], "network_accessed": False,
+              "installation": "not_run", "worker_smoke": "not_run", "business": "not_run", "live": "not_run"}
+    secondary = report.get("confirmed_empty_case")
+    if fixture.get("confirmed_empty_case"):
+        checks["positive_case"] = report["status"] if secondary is None else "passed"
+        checks["confirmed_empty_case"] = "not_run" if secondary is None else secondary["status"]
+        if secondary is not None:
+            rows["confirmed_empty_case"] = _case_rows(secondary, binding, material, empty=True)
+        if report["ok"] is not (secondary is not None and secondary["ok"] is True):
+            raise ValueError("inconsistent_empty_case")
+    elif secondary is not None:
+        raise ValueError("unexpected_empty_case")
     facts = {
         "schema_version": 1, "environment": environment,
-        "subject": {"kind": "template", "id": ENTRY, "version": entry["version"],
+        "subject": {"kind": "template", "id": template_id, "version": entry["version"],
                     "package_manifest_sha256": entry["package_manifest_sha256"],
                     "inputs_sha256": {name: _sha(data) for name, data in material.items()}},
-        "scenario": {"id": "wordpress-rest-fixed-json-v1", "provider": "builtin.JSONProcessor",
+        "scenario": {"id": scenario, "provider": provider,
                      "parameters_sha256": report["parameters_sha256"], "boundary": report["boundary"]},
         "checked_at": report["checked_at"], "fixture_elapsed_ns": elapsed, "valid_for_days": 90,
-        "checks": {"fixture_replay": report["status"], "network_accessed": False,
-                   "installation": "not_run", "worker_smoke": "not_run", "business": "not_run", "live": "not_run"},
-        "rows": {"expected": len(truth), "actual": report.get("actual_records"),
-                 "expected_sha256": report["expected_sha256"], "actual_sha256": report.get("actual_sha256")},
+        "checks": checks, "rows": rows,
     }
     return {"observation": facts, "sha256": _sha(_canonical(facts)),
             "receipt_signature": "unsigned", "trusted_badge": False}
@@ -198,16 +256,18 @@ def _compare(claim, replay):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--template-id", default=ENTRY, help="Exact signed catalogue template ID (default: %(default)s)")
     parser.add_argument("--check", type=Path, help="Re-run locally and compare one observation")
     parser.add_argument("--host-commit", help="Compare imported snapshot against the full host Git commit")
     args = parser.parse_args()
     try:
         claim = load_unique_json(_read(args.check, 64 * 1024)) if args.check else None
-        replay = observe(args.host_commit)
+        replay = observe(args.host_commit, template_id=args.template_id)
         output = _compare(claim, replay) if args.check else replay
         ok = replay["observation"]["checks"]["fixture_replay"] == "passed"
     except (ValueError, KeyError, OSError, TypeError, RecursionError, OverflowError, subprocess.SubprocessError) as exc:
-        output = {"error": type(exc).__name__, "trusted_badge": False}
+        status = {MissingSample: "missing_sample", SpecializedRequired: "specialized_required"}.get(type(exc), "rejected")
+        output = {"status": status, "error": type(exc).__name__, "receipt_signature": "unsigned", "trusted_badge": False}
         ok = False
     print(json.dumps(output, sort_keys=True))
     return 0 if ok else 1
