@@ -26,8 +26,11 @@ python tools/component_deps_lock.py --recipe "/path/to/my-component/recipe.json"
 ## 判据（--check 模式）
 
 1. 快照里列出的**每个包**，配方里都必须有对应 wheel 文件名；
-2. 快照必须声明它对应的 `recipe_digest` —— 配方变了而快照没重算，**判红**
-   （否则「快照过期」会被静默当成「通过」）。
+2. 快照必须声明它对应的 `recipe_digest` —— 配方变了而快照没重算，**判红**；
+3. 已声明的直接必需包（`requires`）不得从快照中消失；同一 wheel 文件名的镜像
+   必须声明相同 SHA-256。不同版本/构建/平台文件名不视为同一构件。
+
+这里只校验声明，不检查未选 extras、版本约束、实际下载内容、平台安装或宿主权限。
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ import re
 import sys
 import urllib.request
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 if __package__:
     from . import check_component_recipes as recipe_checks
@@ -155,6 +159,63 @@ def compute_closure(seed_packages: list[str]) -> dict[str, list[str]]:
     return edges
 
 
+def _required_distributions(recipe: dict) -> set[str]:
+    """Read only the host's direct required declarations; this is not an extras resolver."""
+    value = recipe.get("requires")
+    if value is None:
+        return set()
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, dict)) or not value or (
+        isinstance(value, dict) and not all(isinstance(c, str) for c in value.values())
+    ):
+        raise ValueError("requires 必须是非空的包名列表或包名到版本约束字符串的映射")
+    if not all(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name.strip())
+               for name in value):
+        raise ValueError("requires 含非法发行包名")
+    normalized = {_normalize(name.strip()) for name in value}
+    if len(normalized) != len(value):
+        raise ValueError("requires 含重复发行包名")
+    return normalized
+
+
+def _wheel_identity_problems(recipe: dict, lock_path: Path) -> list[str]:
+    """Extend the author's check without changing signed data or the legacy recipe gate."""
+    try:
+        requirements = _required_distributions(recipe)
+    except ValueError as error:
+        return [str(error)]
+    try:
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+        packages = lock.get("packages") if isinstance(lock, dict) else None
+        if (not isinstance(packages, list) or not packages
+                or not all(isinstance(name, str) for name in packages)
+                or lock.get("recipe_digest") != recipe_checks._recipe_digest(recipe)):
+            raise ValueError("快照结构或配方摘要不符")
+    except (OSError, ValueError) as error:
+        return [f"{lock_path.name} 无法复核：{error}"]
+    missing = sorted(requirements - {_normalize(name) for name in packages})
+    problems = [f"{lock_path.name} 缺少 requires 直接必需包 {missing}"] if missing else []
+    digests: dict[str, set[str]] = {}
+    for artifact in recipe["artifacts"]:
+        if artifact.get("format") not in (None, "whl"):
+            continue
+        try:
+            basename = unquote(urlsplit(str(artifact.get("url") or "")).path.rsplit("/", 1)[-1])
+        except ValueError:
+            continue  # The existing wheel-name check treats invalid URL syntax as no evidence.
+        if recipe_checks._WHEEL_BASENAME.fullmatch(basename):
+            digest = artifact.get("sha256")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+                problems.append(f"配方 wheel 的 sha256 声明无效：{basename}")
+                continue
+            digests.setdefault(basename.lower(), set()).add(digest.lower())
+    for name, variants in sorted(digests.items()):
+        if len(variants) > 1:
+            problems.append(f"配方同名 wheel 的 sha256 声明不一致：{name}")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="组件依赖闭包快照")
     parser.add_argument("--recipe", required=True, type=Path)
@@ -176,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"缺少依赖闭包快照：{out_path}", file=sys.stderr)
             return 1
         count, problems = recipe_checks.check_wheel_lock(recipe, out_path)
+        if not problems:
+            problems = _wheel_identity_problems(recipe, out_path)
         if problems:
             for problem in problems:
                 print(problem, file=sys.stderr)
