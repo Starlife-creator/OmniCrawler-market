@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -116,3 +117,73 @@ def test_runtime_obligation_is_independent_for_each_declared_role(tmp_path):
     ]
     assert rows[0]["entry_sha256"] == rows[1]["entry_sha256"]
     assert rows[0]["entry_sha256"] != rows[2]["entry_sha256"]
+
+
+def _public_release():
+    root = Path(__file__).resolve().parents[2]
+    return root / "catalog.json", root / "keys" / "plugin_trust.pub.pem"
+
+
+def test_signed_catalog_uses_real_material_and_does_not_upgrade_runtime():
+    catalog, trust = _public_release()
+    inputs = (catalog, catalog.with_name("catalog.json.sig"), trust)
+    before = [path.read_bytes() for path in inputs]
+    legacy = inventory(catalog, "1.3.2")
+    signed = inventory(catalog, "1.3.2", trust_key=trust)
+    evidence = signed.pop("signed_evidence")
+    assert legacy == signed
+    assert evidence["catalog_signature_status"] == "verified_with_explicit_public_key"
+    counts = evidence["sample_channels"]
+    assert all(counts[name] > 0 for name in ("standard_fixed_sample", "specialized_fixed_sample"))
+    assert sum(counts.values()) == legacy["counts"]["templates"]
+    rows = evidence["items"]
+    assert len(rows) == sum(legacy["counts"][key] for key in ("templates", "components"))
+    assert len({(row["kind"], row["id"]) for row in rows}) == len(rows)
+    assert {row["host_execution_status"] for row in rows} == {"not_run"}
+    hashes = {(row["kind"], row["id"]): row["entry_sha256"] for row in legacy["items"]}
+    assert all(row["entry_sha256"] == hashes[row["kind"], row["id"]] for row in rows)
+    verified = [r for r in rows if r.get("sample_originals_status") == "verified"]
+    assert all(r["package_manifest_status"] == "verified_with_package_signatures" for r in verified)
+    assert len(verified) >= counts["standard_fixed_sample"] + counts["specialized_fixed_sample"]
+    actual = verified[0]
+    entry = next(row for row in json.loads(before[0])["templates"] if row["id"] == actual["id"])
+    folder = (catalog.parent / entry["package_manifest_file"]).parent / "sample"
+    assert actual["sample_original_sha256"] == {
+        name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
+        for name in ("body.txt", "expected.json", "fixture.json")
+    }
+    for row in (r for r in rows if r["kind"] == "component"):
+        assert row["catalog_recipe_sha256"]
+        assert row["package_manifest_status"] == (
+            "pin_declared_not_verified" if row["catalog_package_manifest_sha256"] else "not_pinned"
+        )
+    assert [path.read_bytes() for path in inputs] == before
+
+
+def test_signed_flag_refuses_a_valid_unsigned_inventory_with_an_unrelated_signature(tmp_path, capsys):
+    old, trusted = _public_release()
+    source = write(tmp_path / "own-catalog.json", components=[entry("toy")])
+    source.with_name("own-catalog.json.sig").write_bytes(old.with_name("catalog.json.sig").read_bytes())
+    assert main(["--catalog", str(source)]) == 0
+    assert "signed_evidence" not in json.loads(capsys.readouterr().out)
+    assert main(["--catalog", str(source), "--trust-key", str(trusted)]) == 2
+    rejected = capsys.readouterr()
+    assert not rejected.out and "catalog signature" in rejected.err
+
+
+def test_signed_catalog_does_not_report_samples_if_package_files_are_absent(tmp_path, capsys):
+    original, trusted = _public_release()
+    source = tmp_path / original.name
+    source.write_bytes(original.read_bytes())
+    source.with_name("catalog.json.sig").write_bytes(original.with_name("catalog.json.sig").read_bytes())
+    assert main(["--catalog", str(source), "--trust-key", str(trusted)]) == 2
+    rejected = capsys.readouterr()
+    assert not rejected.out and "manifest" in rejected.err
+
+
+def test_explicit_untrusted_key_never_falls_back_to_market_root(tmp_path, capsys):
+    original, _ = _public_release()
+    invalid = tmp_path / "not-a-public-key.pem"
+    invalid.write_text("not a trusted public key", encoding="ascii")
+    assert main(["--catalog", str(original), "--trust-key", str(invalid)]) == 2
+    assert not capsys.readouterr().out
