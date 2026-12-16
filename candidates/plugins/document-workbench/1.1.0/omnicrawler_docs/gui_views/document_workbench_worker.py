@@ -6,6 +6,8 @@ document_progress / unified_progress / warnings_received / all_done / failed）�
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QThread, Signal
@@ -16,6 +18,29 @@ from omnicrawler.gui.i18n import _
 if TYPE_CHECKING:
     # 仅类型检查期导入：services.progress 属重依赖，运行期仍在函数内懒加载。
     from omnicrawler.services.progress import TaskProgressEvent
+
+
+def _verify_export(root: Path, export: dict, sources: list[dict]) -> str:
+    import csv
+    from collections import Counter
+
+    from ..pdfx.utils import sha256_file
+
+    summary = root / "output" / "summary.json"
+    if json.loads(summary.read_text(encoding="utf-8")) != export:
+        raise ValueError("本批导出摘要不符")
+    files = export["files"]
+    if Path(files["summary"]) != summary or set(export["sha256"]) != set(files) - {"summary"}:
+        raise ValueError("导出清单与本批不符")
+    for name, expected in export["sha256"].items():
+        path = Path(files[name])
+        if not path.resolve().is_relative_to(root.resolve()) or sha256_file(path) != expected:
+            raise ValueError(f"导出文件校验失败: {name}")
+    with Path(files["sources_csv"]).open(encoding="utf-8-sig", newline="") as stream:
+        actual = Counter((r["原始路径"], r["文档ID"]) for r in csv.DictReader(stream))
+    if actual != Counter((s["file_path"], s["sha256"]) for s in sources):
+        raise ValueError("交付来源与扫描清单不符")
+    return sha256_file(summary)
 
 
 # ── 工作线程 ──────────────────────────────────────────────────────
@@ -40,11 +65,13 @@ class _DocumentPipelineWorker(QThread):
         config_path: str,
         *,
         run_ocr: bool = True,
+        selected_sources: list[dict] | None = None,
         ocr_pages: list[int] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._config_path = config_path
+        self._selected_sources = selected_sources
         self._run_ocr = run_ocr
         self._ocr_pages = list(ocr_pages) if ocr_pages is not None else None
         self._cancelled = False
@@ -56,14 +83,25 @@ class _DocumentPipelineWorker(QThread):
         # FINAL-W1：tracker 在 try 内的 import 之后才创建；若 import 失败，
         # except 块直接引用会抛 NameError 掩盖原始异常，故先置 None 再守卫。
         tracker = None
+        root = Path(self._config_path).parent
+        receipt: dict[str, Any] = {"sources": self._selected_sources, "batch": root.name}
+
+        def record(status: str, **extra: Any) -> None:
+            from ..pdfx.utils import atomic_write_json
+
+            if self._selected_sources is not None:
+                atomic_write_json(root / "batch.json", {**receipt, "status": status, **extra})
+
         try:
-            from ..pdfx.service import run_extraction
             from omnicrawler.services.progress import (
                 ProgressTracker,
                 StageSpec,
                 event_to_percent,
                 event_to_stage_label,
             )
+
+            from ..pdfx.service import run_extraction, stage_failure
+            from ..pdfx.utils import sha256_file
 
             stage_names: dict[str, str] = {
                 "ingest_started": _("扫描 PDF 文件"),
@@ -141,9 +179,12 @@ class _DocumentPipelineWorker(QThread):
                 self.document_progress.emit(processed, total)
                 tracker.set_item_progress(processed, total)
 
+            receipt["config_sha256"] = sha256_file(Path(self._config_path))
+            record("running")
             result = run_extraction(
                 self._config_path,
                 auto_prepare=True,
+                selected_sources=self._selected_sources,
                 run_ocr=self._run_ocr,
                 ocr_pages=self._ocr_pages,
                 callback=_callback,
@@ -151,7 +192,8 @@ class _DocumentPipelineWorker(QThread):
                 on_document=_doc_callback,
             )
 
-            if self._cancelled:
+            if result.get("cancelled") or (self._cancelled and not result.get("export")):
+                record("cancelled")
                 # S3.1.6：取消路径统一发 all_done（带 stopped 标志），UI 恢复可操作
                 tracker.cancel()
                 self.all_done.emit({
@@ -161,11 +203,23 @@ class _DocumentPipelineWorker(QThread):
                 })
                 return
 
+            if error := stage_failure(result):
+                raise ValueError(error)
+            if self._selected_sources is not None:
+                digest = _verify_export(root, result["export"], self._selected_sources)
+                if sha256_file(Path(self._config_path)) != receipt["config_sha256"]:
+                    raise ValueError("执行期间项目配置已改变")
+                record("completed", summary_sha256=digest)
             tracker.finish()
             self.all_done.emit(result)
 
         except Exception as exc:
             import traceback
+            try:
+                record("failed", error=str(exc))
+            except Exception as write_error:
+                self.failed.emit(f"{exc}\n无法记录本批失败: {write_error}")
+                return
             if tracker is not None:
                 try:
                     tracker.fail(str(exc))

@@ -16,6 +16,184 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_review_blank_clear_missing_columns_and_rule_drift(project, tmp_path):
+    facade, config, source = project
+    a, b = source / "A.pdf", source / "B.pdf"
+    _pdf(a, 41)
+    _pdf(b, 42)
+    hashes = [_digest(a), _digest(b)]
+    processing = facade.run_pdf_processing(config, run_ocr=False)
+    assert processing["ingest"]["found"] == 2 and "extract" not in processing
+    export = facade.run_pdf_extraction(config, auto_prepare=False)["export"]
+    rows = _rows(export["files"]["review_csv"])
+    assert len(rows) == 2
+    partial = dict(rows[0])
+    del partial["Invoice"]
+    with pytest.raises(ValueError, match="列名"):
+        _apply(facade, config, _review(tmp_path / "missing.csv", [partial]))
+    with pytest.raises(ValueError, match="页码"):
+        _apply(facade, config, _review(tmp_path / "page.csv", [{**rows[0], "Invoice_页码": "1.9"}]))
+    sheet = _review(tmp_path / "decisions.csv", [
+        {**rows[0], "Invoice": ""}, {**rows[1], "Invoice": "[清空]"},
+    ])
+    original = config.read_bytes()
+    config.write_bytes(original.replace(b"QA-2026", b"ZZ-2026"))
+    with pytest.raises(ValueError):
+        _apply(facade, config, sheet)
+    config.write_bytes(original)
+    assert _apply(facade, config, sheet)["accepted"] == 2
+    assert _apply(facade, config, sheet)["unchanged"] == 2
+    conf = facade.load_pdf_config(config)
+    with facade.require_document().open_pdf_database(conf.database) as db:
+        assert db.fetchone("SELECT COUNT(*) FROM review_receipts")[0] == 2
+        values = [r[0] for r in db.iter_rows(
+            "SELECT normalized_value FROM field_values WHERE field_name='number'"
+        )]
+        assert len(values) == 2 and None in values and rows[0]["Invoice"] in values
+    assert [_digest(a), _digest(b)] == hashes
+
+
+
+def test_window_batch_ownership(project, monkeypatch, tmp_path):
+    import time
+
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
+    from PySide6.QtWidgets import QApplication
+
+    from omnicrawler.core import runtime_paths
+
+    facade, template, source = project
+    monkeypatch.setattr(runtime_paths, "portable_data_root", lambda: tmp_path / "portable")
+    monkeypatch.setenv("PDFX_LLM_PROVIDER", "disabled")
+    app = QApplication.instance() or QApplication([])
+    view = facade.pdf_views().DocumentWorkbenchView
+    monkeypatch.setattr(view, "_confirm_pdf_ai_egress", lambda self: False)
+    monkeypatch.setattr(view, "_inject_pdf_llm_env", lambda self: None)
+    left, right = view(), view()
+
+    def wait(predicate):
+        deadline = time.monotonic() + 30
+        while not predicate():
+            app.processEvents()
+            time.sleep(0.01)
+            assert time.monotonic() < deadline
+        app.processEvents()
+
+    def drop(window, *paths):
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+        event = QDropEvent(QPointF(), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+        window.dropEvent(event)
+        assert event.isAccepted()
+        wait(lambda: window._scan_worker is None)
+        assert window._state == "ready", window._scan_status.text()
+
+    def execute(window, *, cancel=False):
+        window._ocr_checkbox.setChecked(False)
+        window._template_combo.addItem("QA", str(template))
+        window._template_combo.setCurrentIndex(window._template_combo.count() - 1)
+        window._execute()
+        assert window._state == "running"
+        if cancel:
+            window._cancel()
+        wait(lambda: not window._worker.isRunning() and window._state != "running")
+        return Path(window._temp_dir)
+
+    a, b, c = (source / name for name in ("A.pdf", "B.pdf", "C.pdf"))
+    for i, path in enumerate((a, b, c), 1):
+        _pdf(path, i)
+    drop(left, a)
+    first = execute(left)
+    old = {p: _digest(p) for p in (first / "output").rglob("*") if p.is_file()}
+    assert old, left._stage_label.text()
+    drop(left, b)
+    digest = _digest(b)
+    drop(right, c)
+    _pdf(b, 4)
+    second, third = execute(left), execute(right)
+    for folder, number in [(first, 1), (second, 2), (third, 3)]:
+        receipt = json.loads((folder / "batch.json").read_text(encoding="utf-8"))
+        assert receipt["status"] == "completed"
+        assert receipt["summary_sha256"] == _digest(folder / "output" / "summary.json")
+        assert receipt["config_sha256"] == _digest(folder / "project.yaml")
+        content = [p.read_text(encoding="utf-8-sig") for p in (folder / "output").rglob("*.csv")]
+        assert {n for n in range(1, 5) if any(f"QA-2026-{n:04}" in t for t in content)} == {number}
+    assert len({first, second, third}) == 3
+    assert _digest(left._pdf_files[0]) == digest != _digest(b)
+    assert all(_digest(path) == value for path, value in old.items())
+    drop(left, source)
+    left._dir_input.setText(str(tmp_path))
+    left._execute()
+    assert left._state != "running"
+    left._dir_input.setText(str(source))
+    _pdf(a, 5)
+    failed = execute(left)
+    assert left._state != "done"
+    assert json.loads((failed / "batch.json").read_text(encoding="utf-8"))["status"] == "failed"
+    assert not list((failed / "output").rglob("*.csv"))
+    drop(left, source)
+    cancelled = execute(left, cancel=True)
+    assert json.loads((cancelled / "batch.json").read_text(encoding="utf-8"))["status"] == "cancelled"
+    assert not list((cancelled / "output").rglob("*.csv"))
+    assert left._cancel_btn.isEnabled()
+    assert "已取消" in left._result_text.toPlainText()
+    assert "处理失败" not in left._result_text.toPlainText()
+    retry = execute(left)
+    assert retry != cancelled
+    assert json.loads((retry / "batch.json").read_text(encoding="utf-8"))["status"] == "completed"
+    assert not list((cancelled / "output").rglob("*.csv"))
+    drop(left, c)
+    left._template_combo.addItem("missing", str(tmp_path / "missing.yaml"))
+    left._template_combo.setCurrentIndex(left._template_combo.count() - 1)
+    left._execute()
+    assert left._state == "idle"
+    rejected = Path(left._temp_dir)
+    assert json.loads((rejected / "batch.json").read_text(encoding="utf-8"))["stage"] == "configuration"
+    assert execute(left) != rejected and left._state == "done"
+    other = tmp_path / "A.pdf"
+    _pdf(other, 6)
+    drop(left, a, other)
+    assert len(left._pdf_files) == 2
+    both = execute(left)
+    receipt = json.loads((both / "batch.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "completed"
+    assert {s["sha256"] for s in receipt["sources"]} == {_digest(a), _digest(other)}
+    assert all(_digest(path) == value for path, value in old.items())
+    left.close()
+    right.close()
+
+
+def test_explicit_stage_rejection_stops_before_export(project, monkeypatch):
+    facade, config, source = project
+    _pdf(source / "valid.pdf", 17)
+    _run(facade, config)
+    import sys
+
+    service = sys.modules["omnicrawler_docs.pdfx.service"]
+    old = config.parent / "out" / "summary.json"
+    before = _digest(old)
+    stages = []
+    cancelled = facade.run_pdf_extraction(
+        config, run_ocr=False, callback=lambda stage, info: stages.append(stage),
+        should_stop=lambda: "export_started" in stages,
+    )
+    assert cancelled["cancelled"] and "export" not in stages
+    assert _digest(old) == before
+    with monkeypatch.context() as scoped:
+        scoped.setattr(service, "export_text_stage", lambda *args: {"ok": False, "error": "text QA"})
+        result = facade.run_pdf_extraction(config, run_ocr=False)
+        assert result["stopped"] and "export" not in result
+        assert service.stage_failure(result) == "text QA"
+        assert _digest(old) == before
+    monkeypatch.setattr(service, "extraction_stage", lambda *args, **kwargs: {"ok": False, "error": "QA"})
+    result = facade.run_pdf_extraction(config, run_ocr=False)
+    assert service.stage_failure(result) == "QA"
+    assert result["stopped"] and not result["export"]["published"]
+    assert _digest(old) == before
+
+
+
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     """Explicitly opt into host integration with OMNI_TEST_HOST_ROOT=<host checkout>."""
@@ -35,6 +213,7 @@ def project(tmp_path, monkeypatch):
         plugin = next((tmp_path / "plugins_installed").rglob("plugin.py"))
         monkeypatch.setenv("OMNICRAWL_PDF_PLUGIN_DIR", str(plugin.parent))
         import yaml
+
         from omnicrawler.services import document_facade
 
         source = tmp_path / "input"

@@ -21,6 +21,8 @@ def _collect_failures(result: object) -> list[str]:
                 failures.append(str(value.get("error") or _(f"{key} 阶段失败")))
             else:
                 failures.extend(_collect_failures(value))
+    if result.get("ok") is False:
+        failures.append(str(result.get("error") or _("阶段未成功")))
     if result.get("stopped"):
         failures.append(_("管线已停止（用户取消或前序阶段失败）"))
     return failures

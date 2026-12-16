@@ -19,6 +19,7 @@ from PySide6.QtGui import QCloseEvent, QDesktopServices
 
 from omnicrawler.gui.i18n import _
 from omnicrawler.gui.widgets.toast import ToastManager
+
 from .document_workbench_logic import _collect_failures
 
 if TYPE_CHECKING:
@@ -128,6 +129,9 @@ class DocumentResultMixin(_Base):
             QTimer.singleShot(0, self.close)
 
     def _on_done(self, result: object) -> None:
+        if isinstance(result, dict) and result.get("cancelled"):
+            self._finish_without_delivery(_("已取消，未确认本批交付"), cancelled=True)
+            return
         self._clear_injected_env()
         self._directory_group.setEnabled(True)
         self._state = "done"
@@ -139,6 +143,7 @@ class DocumentResultMixin(_Base):
         else:
             self._stage_label.setText(_("✓ 全部完成！"))
         self._cancel_btn.setVisible(False)
+        self._cancel_btn.setEnabled(True)
         self._execute_btn.setVisible(True)
         self._execute_btn.setText(_("重新执行"))
         self._execute_btn.setEnabled(True)
@@ -203,12 +208,16 @@ class DocumentResultMixin(_Base):
 
     @Slot(str)
     def _on_failed(self, msg: str) -> None:
+        self._finish_without_delivery(msg, cancelled=False)
+
+    def _finish_without_delivery(self, msg: str, *, cancelled: bool) -> None:
         self._clear_injected_env()
         self._directory_group.setEnabled(True)
         self._state = "idle"
         self._progress_bar.setVisible(False)
         self._stage_label.setVisible(False)
         self._cancel_btn.setVisible(False)
+        self._cancel_btn.setEnabled(True)
         self._execute_btn.setVisible(True)
         self._execute_btn.setText(_("▶ 开始处理"))
         self._execute_btn.setEnabled(True)
@@ -216,11 +225,14 @@ class DocumentResultMixin(_Base):
         self._template_combo.setEnabled(True)
         self._ocr_checkbox.setEnabled(True)
 
-        self._result_text.setText(_(f"处理失败:\n{msg}"))
+        self._result_text.setText(msg if cancelled else _(f"处理失败:\n{msg}"))
         self._result_group.setVisible(True)
 
         toast = ToastManager.instance()
-        toast.error(_(f"PDF 处理失败: {msg.split(chr(10))[0]}"))
+        if cancelled:
+            toast.warning(msg)
+        else:
+            toast.error(_(f"PDF 处理失败: {msg.split(chr(10))[0]}"))
 
     @Slot()
     def _cancel(self) -> None:
@@ -233,21 +245,7 @@ class DocumentResultMixin(_Base):
             self._worker.cancel()
             self._stage_label.setText(_("正在取消..."))
             self._cancel_btn.setEnabled(False)
-            # FINAL W-2：Qt 官方明确"UI 线程不应 wait()，应监听 finished 信号"——
-            # 原 wait(5000) 最长冻结事件循环 5 秒。改为信号驱动异步收尾；
-            # closeEvent 路径保留有界 wait（析构顺序需要确定性，属文档允许的例外）。
-            def _on_cancel_finished() -> None:
-                self._clear_injected_env()
-                self._directory_group.setEnabled(True)
-                self._stage_label.setText(_("已取消"))
-                self._cancel_btn.setEnabled(True)
-                self._cancel_btn.setVisible(False)
-
-            try:
-                self._worker.finished.disconnect(_on_cancel_finished)
-            except (RuntimeError, TypeError):
-                pass  # 尚未连接/已销毁
-            self._worker.finished.connect(_on_cancel_finished)
+            # 仅由终态信号恢复控件，避免旧线程 finished 改动下一批界面。
 
     @Slot()
     def _open_output_dir(self) -> None:
@@ -280,7 +278,7 @@ class DocumentResultMixin(_Base):
     def _reset(self) -> None:
         if self._scan_worker is not None or (self._worker is not None and self._worker.isRunning()):
             return
-        self._state = "idle"
+        self._state = "ready" if self._pdf_files else "idle"
         self._directory_group.setEnabled(True)
         self._result_group.setVisible(False)
         self._progress_bar.setVisible(False)

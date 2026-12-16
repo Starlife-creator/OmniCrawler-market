@@ -99,7 +99,10 @@ def stage_failure(summary: dict[str, Any]) -> str | None:
     """Consistent terminal status for CLI, native processor and embedding hosts."""
     for stage in ("processing", "ingest", "parse", "ocr", "text_export", "extract", "export"):
         value = summary.get(stage)
-        if isinstance(value, dict) and (value.get("failed") or value.get("stopped") or value.get("auto_unavailable")):
+        if isinstance(value, dict) and (
+            value.get("failed") or value.get("stopped") or value.get("auto_unavailable")
+            or value.get("ok") is False
+        ):
             return str(value.get("error") or f"{stage}: 部分工作未完成")
         if stage == "processing" and isinstance(value, dict):
             nested = stage_failure(value)
@@ -167,7 +170,7 @@ def _run_processing(
                 return results
             results[stage] = result
             _emit(callback, stage, result)
-            if result.get("stopped"):
+            if result.get("stopped") or result.get("ok") is False:
                 results["stopped"] = True
                 results["cancelled"] = bool(result.get("cancelled") or _stopped(should_stop))
                 return results
@@ -193,7 +196,7 @@ def _run_processing(
                 return results
             results["ocr"] = result
             _emit(callback, "ocr", result)
-            if result.get("stopped"):
+            if result.get("stopped") or result.get("ok") is False:
                 results["stopped"] = True
                 return results
         if _stopped(should_stop):
@@ -284,9 +287,9 @@ def run_extraction(
             return results
         results["extract"] = result
         _emit(callback, "extract", result)
-        if result.get("failed") and grouped:
+        if result.get("ok") is False or (result.get("failed") and grouped):
             results["stopped"] = True
-            results["export"] = {"published": False, "reason": "页组抽取失败，本次未覆盖旧导出"}
+            results["export"] = {"published": False, "reason": "抽取失败，本次未覆盖旧导出"}
             return results
         if result.get("dependency_notice"):
             _emit(callback, "warnings", {"items": [result["dependency_notice"]]})
@@ -294,12 +297,21 @@ def run_extraction(
             results.update(stopped=True, cancelled=True)
             return results
         _emit(callback, "export_started", {})
+        if _stopped(should_stop):
+            results.update(stopped=True, cancelled=True)
+            return results
         try:
             if auto_prepare:
                 require_complete_export(config, db)
                 _emit(callback, "text_export_started", {})
                 results["processing"]["text_export"] = export_text_stage(config, db, limit)
                 _emit(callback, "text_export", results["processing"]["text_export"])
+                if results["processing"]["text_export"].get("ok") is False:
+                    results["stopped"] = True
+                    return results
+                if _stopped(should_stop):
+                    results.update(stopped=True, cancelled=True)
+                    return results
             result = export_stage(config, db, text_export=results.get("processing", {}).get("text_export"))
         except Exception as exc:  # noqa: BLE001 - export failure keeps extraction results
             LOGGER.exception("PDF 导出阶段失败")

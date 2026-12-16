@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from omnicrawler.gui.design_system import FONT_FAMILY_MONO, RADIUS, ThemeManager, scaled_font_px
 from omnicrawler.gui.i18n import _
+
 from .document_workbench_logic import _PDF_TEMPLATES
 from .document_workbench_logic import (
     _collect_failures as _collect_failures,
@@ -350,7 +351,9 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
     def _execute(self) -> None:
         if self._scan_worker is not None or self._close_requested:
             return
-        if self._state != "ready" or not self._pdf_files:
+        if self._state not in {"ready", "done", "idle"} or not self._pdf_files:
+            return
+        if self._worker is not None and self._worker.isRunning():
             return
 
         template_id = self._template_combo.currentData()
@@ -367,7 +370,11 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
             except ValueError:
                 QMessageBox.warning(self, _("OCR 页码无效"), _("请输入以逗号分隔的正整数页码；最多2000项。"))
                 return
+        batch = self._batch
         input_dir = self._dir_input.text().strip()
+        if batch is None or input_dir != str(batch.root):
+            self._scan_status.setText(_("目录已更改，请重新扫描后再执行"))
+            return
 
         if run_ocr:
             # 条目 3.2：按**实际可用后端**判定，不再写死 paddleocr。
@@ -413,20 +420,17 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
             # 用户拒绝外发 → 本次强制关闭 LLM，仅规则抽取
             os.environ["PDFX_LLM_PROVIDER"] = "disabled"
 
-        # D18：持久工作目录——不再用临时目录（重跑复用 sqlite 增量续跑，结果不随系统清理丢失）
-        import hashlib
-
+        # 每次执行独占项目，旧批次和其他窗口的复核、产物始终保留。
         from omnicrawler.core.runtime_paths import portable_data_root
 
         persistent_root = portable_data_root() / ".omnicrawler" / "document-workbench"
+        self._temp_dir = None
         try:
             persistent_root.mkdir(parents=True, exist_ok=True)
-            task_key = hashlib.sha1(input_dir.encode("utf-8")).hexdigest()[:10]
-            self._temp_dir = str(persistent_root / f"task-{task_key}")
-            os.makedirs(self._temp_dir, exist_ok=True)
-        except OSError:
-            # 持久目录不可写时回退临时目录（功能不中断）
-            self._temp_dir = tempfile.mkdtemp(prefix="omnicrawler_pdf_")
+            self._temp_dir = tempfile.mkdtemp(prefix="task-", dir=persistent_root)
+        except OSError as exc:
+            self._on_failed(str(exc))
+            return
         work_dir = os.path.join(self._temp_dir, "work")
         output_dir = os.path.join(self._temp_dir, "output")
         config_path = os.path.join(self._temp_dir, "project.yaml")
@@ -447,11 +451,22 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
                 ocr_component=ocr_component if run_ocr else "",
             )
         except Exception as exc:
+            try:
+                from ..pdfx.utils import atomic_write_json
+
+                root = Path(self._temp_dir)
+                atomic_write_json(root / "batch.json", {
+                    "batch": root.name, "sources": list(batch.sources), "status": "failed",
+                    "stage": "configuration", "error": str(exc),
+                })
+            except Exception as write_error:
+                self._on_failed(_(f"创建项目配置失败: {exc}，回执写入失败: {write_error}"))
+                return
             self._on_failed(_(f"创建项目配置失败: {exc}"))
             return
 
         self._worker = _DocumentPipelineWorker(
-            config_path, run_ocr=run_ocr, ocr_pages=ocr_pages, parent=self
+            config_path, selected_sources=list(batch.sources), run_ocr=run_ocr, ocr_pages=ocr_pages, parent=self
         )
         self._worker.stage_started.connect(self._on_stage_started)
         self._worker.stage_finished.connect(self._on_stage_finished)

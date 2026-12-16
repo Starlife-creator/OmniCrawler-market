@@ -12,7 +12,11 @@
 
 from __future__ import annotations
 
-import os
+import hashlib
+import shutil
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -40,25 +44,96 @@ else:
     _Base = object
 
 
-class _DocumentScanWorker(BackgroundWorker):
-    def __init__(self, root: Path, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._root = root
+@dataclass(frozen=True)
+class ScanBatch:
+    root: Path
+    sources: tuple[dict, ...]
 
-    def work(self) -> list[Path]:
-        files = []
-        for path in self._root.rglob("*"):
+
+def _read_pdf(path: Path, stop: Callable[[], bool], target: Path | None = None) -> str:
+    from contextlib import nullcontext
+
+    if path.is_symlink() or path.is_junction() or not path.is_file():
+        raise ValueError(f"无法读取普通 PDF 文件: {path}")
+    before = path.stat()
+    digest = hashlib.sha256()
+    with path.open("rb") as src, (target.open("xb") if target else nullcontext()) as dst:
+        while block := src.read(1024 * 1024):
+            if stop():
+                raise InterruptedError
+            digest.update(block)
+            if dst is not None:
+                dst.write(block)
+    after = path.stat()
+    if (before.st_ino, before.st_size, before.st_mtime_ns) != (
+        after.st_ino, after.st_size, after.st_mtime_ns
+    ):
+        raise ValueError(f"扫描期间文件已变更: {path}")
+    return digest.hexdigest()
+
+
+def _stage(files: list[Path], stop: Callable[[], bool]) -> ScanBatch:
+    from omnicrawler.core.runtime_paths import portable_data_root
+
+    store = portable_data_root() / ".omnicrawler" / "document-workbench"
+    store.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix="drop-", dir=store)).resolve()
+    sources = []
+    try:
+        for path in files:
+            if stop():
+                raise InterruptedError
+            target = root / path.name
+            index = 0
+            while target.exists():
+                index += 1
+                target = root / f"{path.stem} ({index}){path.suffix}"
+            digest = _read_pdf(path, stop, target)
+            sources.append({"file_path": str(target), "sha256": digest, "original_path": str(path)})
+        return ScanBatch(root, tuple(sources))
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+
+
+class _DocumentScanWorker(BackgroundWorker):
+    def __init__(self, selection: Path | list[Path], parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._selection = selection
+
+    def work(self) -> ScanBatch:
+        from ..pdfx.ingest import load_source_manifest
+
+        if isinstance(self._selection, list):
+            return _stage(self._selection, self.isInterruptionRequested)
+        root = self._selection.resolve(strict=True)
+        manifest = load_source_manifest(root)
+        sources = []
+
+        def fail(error: OSError) -> None:
+            raise error
+
+        for directory, children, files in root.walk(on_error=fail):
             if self.isInterruptionRequested():
-                return []
-            if path.suffix.lower() == ".pdf" and path.is_file():
-                files.append(path)
-        return sorted(files)
+                raise InterruptedError
+            children[:] = sorted(name for name in children if not (directory / name).is_junction())
+            for name in sorted(files):
+                if not name.lower().endswith(".pdf"):
+                    continue
+                path = directory / name
+                digest = _read_pdf(path, self.isInterruptionRequested)
+                for meta in manifest.get(path, [{}]):
+                    if meta.get("sha256") and meta["sha256"] != digest:
+                        raise ValueError(f"来源清单摘要不符: {path}")
+                    sources.append({**meta, "file_path": str(path), "sha256": digest})
+        return ScanBatch(root, tuple(sources))
 
 
 class DocumentScanMixin(_Base):
     """拖放与扫描域：文件入口、拖放暂存与后台扫描。"""
 
     # ---- 宿主契约：实例属性 ----
+    _batch: ScanBatch | None = None
     _state: str
     _pdf_files: list[Path]
     _root: QVBoxLayout
@@ -71,6 +146,7 @@ class DocumentScanMixin(_Base):
     _scan_worker: _DocumentScanWorker | None
     _close_requested: bool
     _directory_group: QWidget
+    _result_group: QWidget
     _cancel_btn: QPushButton
     if TYPE_CHECKING:
         def _finish_close_if_idle(self) -> None: ...
@@ -92,56 +168,15 @@ class DocumentScanMixin(_Base):
         )
         if not paths:
             return
-        staging = self._stage_dropped_files([Path(p) for p in paths])
-        if staging is None:
-            return
-        self._dir_input.setText(str(staging))
-        toast = ToastManager.instance()
-        toast.success(_(f"已暂存 {len(paths)} 个 PDF 文件，开始扫描"))
-        self._scan_directory()
+        self._begin_scan([Path(p) for p in paths])
 
     def _stage_dropped_files(self, files: list[Path]) -> Path | None:
-        """将拖入/添加的 PDF 归集到持久化暂存目录，返回该目录路径。
-
-        - 优先硬链接（同盘零成本，不复制大文件内容）
-        - 跨盘或权限不足时回退 shutil.copy2
-        - 每次调用前清空旧内容，避免上次拖入残留干扰本次扫描
-        - 同名冲突自动加序号后缀
-        """
-        import shutil
-
-        from omnicrawler.core.runtime_paths import portable_data_root
-
-        staging = portable_data_root() / ".omnicrawler" / "document-workbench" / "dropped"
+        """兼容直接调用。窗口实际入口在扫描线程复制文件。"""
         try:
-            if staging.exists():
-                shutil.rmtree(staging, ignore_errors=True)
-            staging.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            toast = ToastManager.instance()
-            toast.error(_(f"无法创建暂存目录: {exc}"))
+            return _stage(files, lambda: False).root
+        except (OSError, ValueError) as exc:
+            ToastManager.instance().error(_(f"无法暂存本批文件: {exc}"))
             return None
-
-        for src in files:
-            dst = staging / src.name
-            if dst.exists():
-                # 同名冲突：加序号 (1)、(2)...
-                stem, suffix = dst.stem, dst.suffix
-                idx = 1
-                while dst.exists():
-                    dst = staging / f"{stem} ({idx}){suffix}"
-                    idx += 1
-            try:
-                os.link(src, dst)  # 优先硬链接
-            except OSError:
-                try:
-                    shutil.copy2(src, dst)
-                except OSError as exc:
-                    # 单个文件失败不阻断整体，仅提示
-                    toast = ToastManager.instance()
-                    toast.warning(_(f"无法暂存 {src.name}: {exc}"))
-                    continue
-        return staging
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 — Qt 命名
         """接受含 PDF 文件或目录的拖放。"""
@@ -188,12 +223,7 @@ class DocumentScanMixin(_Base):
             return
 
         if pdf_files:
-            staging = self._stage_dropped_files(pdf_files)
-            if staging is not None:
-                self._dir_input.setText(str(staging))
-                toast = ToastManager.instance()
-                toast.success(_(f"已暂存 {len(pdf_files)} 个 PDF 文件，开始扫描"))
-                self._scan_directory()
+            self._begin_scan(pdf_files)
             event.acceptProposedAction()
             return
 
@@ -213,6 +243,13 @@ class DocumentScanMixin(_Base):
             self._scan_status.setText(_(f"目录不存在: {dir_path}"))
             return
 
+        self._begin_scan(p)
+
+    def _begin_scan(self, selection: Path | list[Path]) -> None:
+        if self._scan_worker is not None or self._state == "running" or self._close_requested:
+            return
+        self._batch = None
+        self._result_group.setVisible(False)
         self._state = "scanning"
         self._pdf_files = []
         self._file_list.clear()
@@ -224,7 +261,7 @@ class DocumentScanMixin(_Base):
         self._scan_status.setText(_("正在扫描..."))
 
         # S3.1.1：目录扫描移入后台线程（大目录 rglob 不冻结界面）
-        worker = _DocumentScanWorker(p, parent=self)
+        worker = _DocumentScanWorker(selection, parent=self)
         self._scan_worker = worker
         worker.succeeded.connect(self._apply_scan_result, Qt.ConnectionType.QueuedConnection)
         worker.failed.connect(self._apply_scan_error, Qt.ConnectionType.QueuedConnection)
@@ -234,9 +271,12 @@ class DocumentScanMixin(_Base):
         worker.start()
 
     @Slot(object)
-    def _apply_scan_result(self, pdfs: list[Path]) -> None:
+    def _apply_scan_result(self, batch: ScanBatch) -> None:
         if self._close_requested:
             return
+        self._batch = batch
+        self._dir_input.setText(str(batch.root))
+        pdfs = list(dict.fromkeys(Path(item["file_path"]) for item in batch.sources))
         self._pdf_files = pdfs
         self._file_list.clear()
 
