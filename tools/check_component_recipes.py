@@ -239,10 +239,42 @@ def _is_pure_python_wheel(filename: str) -> bool:
     return "-none-any.whl" in filename.lower()
 
 
-def declared_wheel_cells(recipe: dict) -> list[str]:
-    """Every declared platform/architecture must include *each* applicable distribution.
+def _supports_cpython_wheel_abi(filename: str, target: str) -> bool:
+    # Same narrow tag semantics as host component_recipe._supports_wheel_abi.
+    # No newer CPython or ABI3 build can prove support for an earlier interpreter.
+    if not re.fullmatch(r"cp\d{2,}", target):
+        return True
+    parts = filename[:-4].rsplit("-", 3)
+    if len(parts) != 4 or filename == "langdetect-1.0.9-py2-none-any.whl":
+        return True  # The host explicitly accepts this known shipped backport.
+    _, python_tags, wheel_abis, _ = parts
+    native_tags = {target, f"py{target[2]}", f"py{target[2:]}"}
+    compatible_abis = set(wheel_abis.split(".")) & {target, "abi3", "none"}
+    for tag in python_tags.split("."):
+        if tag in native_tags and compatible_abis:
+            return True
+        if (
+            wheel_abis == "abi3" and re.fullmatch(r"cp\d{2,}", tag)
+            and tag[2] == target[2] and int(tag[3:]) <= int(target[3:])
+        ):
+            return True
+    return False
 
-    The platform union and the architecture union alone do not prove their product.
+
+def _global_python_abis(recipe: dict) -> list[str] | None:
+    # The host supports both a legacy singleton and the current list.
+    value = recipe.get("python_abi") or []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list) and all(isinstance(tag, str) and tag for tag in value):
+        return value
+    return None
+
+
+def declared_wheel_cells(recipe: dict) -> list[str]:
+    """Check each applicable distribution for every declared platform/architecture/ABI.
+
+    A platform/architecture union cannot prove assembly for all advertised interpreters.
     This offline file-name check is not a native installation or runtime smoke.
     """
     errors = []
@@ -251,6 +283,9 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
     arches_by_os = recipe.get("platform_architectures") or {}
     if not isinstance(precise, dict) or not isinstance(arches_by_os, dict):
         return ["平台/架构矩阵必须是对象"]
+    global_abis = _global_python_abis(recipe)
+    if global_abis is None:
+        return ["python_abi 声明非法"]
     for platform in recipe["platforms"]:
         details = precise.get(platform, {}) if precise else {}
         if not isinstance(details, dict):
@@ -270,7 +305,21 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                     any(type(i) is not int or not 0 <= i < len(artifacts) for i in indexes)):
                 errors.append(f"{platform}/{arch}: 构件下标非法")
                 continue
-            required, available = set(), set()
+            cell_abis = cell.get("abi")
+            if cell_abis is None:
+                cell_abis = []
+            if not isinstance(cell_abis, list) or not all(isinstance(tag, str) and tag for tag in cell_abis):
+                errors.append(f"{platform}/{arch}: platform_matrix.abi 声明非法")
+                continue
+            if cell_abis and global_abis:
+                declared_abis = [tag for tag in cell_abis if tag in global_abis]
+                if not declared_abis:
+                    errors.append(f"{platform}/{arch}: python_abi 与 platform_matrix.abi 没有共同 ABI")
+                    continue
+            else:
+                declared_abis = cell_abis or global_abis or [""]
+            required: set[str] = set()
+            available: dict[str, list[str]] = {}
             for index in indexes:
                 item = artifacts[index]
                 if platform not in (item.get("platforms") or recipe["platforms"]):
@@ -279,16 +328,22 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                 if not name.endswith(".whl"):
                     continue
                 dist = normalize_distribution(name.split("-", 1)[0])
-                if dist in {"enum34", "typing"} and all(str(tag).startswith("cp3") for tag in recipe.get("python_abi", [])):
-                    continue
                 required.add(dist)
                 archs = _arch_from_filename(name)
                 wheel_tag = name[:-4].rsplit("-", 1)[-1]
                 platform_ok = wheel_tag == "any" or any(token in wheel_tag for token in _PLATFORM_TOKENS.get(platform, ()))
                 if platform_ok and (not archs or _norm_arch(arch) in archs or str(arch).lower() == "universal2" and "universal2" in name):
-                    available.add(dist)
-            if missing := sorted(required - available):
-                errors.append(f"{platform}/{arch}: 缺少构件包 {', '.join(missing)}")
+                    available.setdefault(dist, []).append(name)
+            for abi in dict.fromkeys(declared_abis):
+                # Preserve the old no-ABI behavior. These modules ship with Python 3.
+                obsolete = {"enum34", "typing"} if not abi or abi.startswith("cp3") else set()
+                missing = sorted(
+                    dist for dist in required - obsolete
+                    if not any(_supports_cpython_wheel_abi(name, abi) for name in available.get(dist, ()))
+                )
+                if missing:
+                    coordinate = f"{platform}/{arch}/{abi}" if abi else f"{platform}/{arch}"
+                    errors.append(f"{coordinate}: 缺少构件包 {', '.join(missing)}")
     return errors
 
 
@@ -497,7 +552,7 @@ def check_recipe(recipe_path: Path) -> list[str]:
         )
 
     # ── 3) python_abi：声明的 ABI 必须与构件兼容，且不得有不可用轮子 ─────
-    declared_abi = [str(a) for a in (recipe.get("python_abi") or [])]
+    declared_abi = _global_python_abis(recipe) or []
     for w in wheels:
         abi = _abi_from_filename(w)
         if "cp313t" in w:
