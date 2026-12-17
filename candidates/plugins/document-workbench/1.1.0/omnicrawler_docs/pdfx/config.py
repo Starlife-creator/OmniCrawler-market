@@ -170,6 +170,8 @@ class ProjectConfig:
     normalization: dict[str, Any]
     validation: dict[str, Any]
     fields: list[FieldSpec]
+    # Set only by the literal, read-only confirmed loader (never from a YAML key).
+    confirmed_rules_only: bool = False
 
     def field_map(self) -> dict[str, FieldSpec]:
         return {item.name: item for item in self.fields}
@@ -196,6 +198,73 @@ def load_config(config_path: str | Path) -> ProjectConfig:
     # 使 CLI/headless 路径与 GUI 文档工作台行为一致（显式配置优先，不覆盖）。
     bridge_pdfx_llm_env(_pdf_project_root(path))
     raw = _expand_env(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+    return _build_config(path, raw)
+
+
+_LITERAL_TAGS = frozenset(
+    "tag:yaml.org,2002:" + kind
+    for kind in ("map", "seq", "str", "int", "float", "null", "bool")
+)
+
+
+class _LiteralProjectLoader(yaml.SafeLoader):
+    """Literal YAML only: no aliases, duplicate choices or deferred settings."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            raise ValueError("确认模式不支持 YAML 别名")
+        node = super().compose_node(parent, index)
+        if node.tag not in _LITERAL_TAGS:
+            raise ValueError("确认项目只支持普通 YAML 数据")
+        if isinstance(node, yaml.ScalarNode) and (
+            "${" in node.value or "secret://" in node.value.casefold()
+        ):
+            raise ValueError("确认模式不支持环境变量或凭据引用")
+        return node
+
+    def construct_mapping(self, node, deep=False):
+        values = super().construct_mapping(node, deep=deep)
+        if len(values) != len(node.value) or not all(isinstance(key, str) for key in values):
+            raise ValueError("确认配置必须使用唯一的字符串键")
+        return values
+
+
+def parse_confirmed_config(path: Path, snapshot: bytes) -> ProjectConfig:
+    """Use only the bounded bytes that were hashed. No AI bridge or env expansion."""
+    try:
+        loader = _LiteralProjectLoader(snapshot.decode("utf-8"))
+        try:
+            raw = loader.get_single_data()
+        finally:
+            loader.dispose()
+    except (yaml.YAMLError, UnicodeError, ValueError, RecursionError, OverflowError):
+        # YAML diagnostics can include a source line. Do not echo project contents.
+        raise ValueError("确认项目必须是无别名、无插值、无凭据引用的有效 YAML") from None
+    if not isinstance(raw, dict):
+        raise TypeError("确认项目配置必须为对象")
+    llm, ocr = raw.get("llm", {}), raw.get("ocr", {})
+    if (
+        not isinstance(llm, dict)
+        or set(llm) - {"provider"}
+        or str(llm.get("provider", "disabled")).lower() != "disabled"
+        or not isinstance(ocr, dict)
+        or set(ocr) - {"backend"}
+        or not isinstance(ocr.get("backend", "none"), str)
+        or ocr.get("backend", "none").lower() != "none"
+    ):
+        raise ValueError("确认模式只支持本地文本规则；请移除 OCR 和 AI 设置")
+    normalization = raw.get("normalization", {})
+    if not isinstance(normalization, dict):
+        raise TypeError("确认项目的 normalization 必须为对象")
+    entities = normalization.get("entity_master_csv")
+    if entities and (not isinstance(entities, str) or Path(entities).suffix.lower() != ".csv"):
+        raise ValueError("确认模式的实体对照表必须为 CSV")
+    return _build_config(path, raw, confirmed_rules_only=True)
+
+
+def _build_config(
+    path: Path, raw: dict[str, Any], *, confirmed_rules_only: bool = False,
+) -> ProjectConfig:
     fields = [FieldSpec.from_dict(item) for item in raw.get("fields", [])]
     if not fields:
         raise ValueError("配置中至少需要一个 fields 字段")
@@ -237,6 +306,7 @@ def load_config(config_path: str | Path) -> ProjectConfig:
         normalization=raw.get("normalization", {}),
         validation=raw.get("validation", {}),
         fields=fields,
+        confirmed_rules_only=confirmed_rules_only,
     )
 
 

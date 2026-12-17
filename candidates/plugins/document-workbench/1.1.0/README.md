@@ -90,6 +90,9 @@ extraction:
 
 ### 确认代（v3，默认不启用）
 
+- 主任务、预检和独立 PDF CLI 需要同时支持 v3 与 `DOCUMENT_CONFIRMED_CONFIG_VERSION = 1` 的宿主、插件。宿主预检调用 `pdf.load_config` 时传入 `config_path` 和布尔值 `confirmed: true`；省略开关时仍用普通配置。确认 CLI 要写完整的 `--confirmed`，不接受缩写。
+- 使用独立且实际存在的 .yaml / .yml 普通文件，直接写本地路径和规则；找不到文件不会回退到内置模板。移除 `llm`、`ocr` 两段，或仅保留 `llm: {provider: disabled}` 和 `ocr: {backend: none}`。不使用 YAML 别名、重复键、环境变量占位（含默认值）或凭据引用。实体对照表如有须为 CSV。确认模式不桥接 AI 环境、不加载凭据、不启动模型；不合格的项目不会回退到普通模式。
+
 - 原 pdf.extract 不变。confirm_generation=True 需要显式已核 SHA 的来源、完整 prepare、本地数字文本规则、关闭 OCR/AI。所有所选原件和每个物理页须已完成原生文本解析，且既有解析器没有标为需 OCR、正文不为空；TXT 页眉或空报表不能代替正文。缺表格/Excel、原件快照或读回校验失败，也不切代。
 - 独立项目 work_dir/confirmed-v1/current.json 是唯一确认记录。generations/<generation>/manifest.json 绑定来源、配置摘要、独立 SQLite 快照及完整文件清单；host_run_id 为宿主传入的一次运行标识（或 null）。只有切成功才返回 confirmed_generation，不认尝试目录。
 - 人工复核可显式使用 pdf.apply_review 的 confirm_generation=True、expected_generation、config_path、review_path；在确定当前代和规则后才写下一份私有库，成功后确认下一代。已确认库和原件不原地改写。该合同不替换旧的 Tk/Qt、旧 CLI 读者，不等同正式签名准入、OCR/组件验收或断电恢复承诺。试验失败的未确认目录可留给诊断，不能作为结果打开。

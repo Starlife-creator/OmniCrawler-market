@@ -16,13 +16,16 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from .config import check_project_output, load_config, validate_runtime_config
+from .config import (
+    check_project_output,
+    parse_confirmed_config,
+    validate_runtime_config,
+)
 from .database import Database
 from .exporter import export_stage
 from .ingest import _checked_path
 from .review import apply_review
 from .service import _run_extraction, stage_failure
-from .templates import resolve_pdf_project_config
 from .text_export import export_text_stage
 from .utils import atomic_output_path, sha256_file
 
@@ -302,22 +305,40 @@ def confirmed_status(config_path):
     }
 
 
+def load_confirmed_config(config_path):
+    """Host facade and Qt/CLI readers share the identical eligibility gate."""
+    return _project(config_path)[0]
+
+
 def _project(config_path):
-    config_file = resolve_pdf_project_config(config_path)
-    digest = hashlib.sha256(_metadata(config_file)).hexdigest()
-    config = load_config(config_file)
+    name = str(config_path).strip()
+    if (
+        not name
+        or name.casefold().startswith("builtin:")
+        or "${" in name
+        or "secret://" in name.casefold()
+        or Path(name).suffix.lower() not in {".yml", ".yaml"}
+    ):
+        raise ValueError("确认模式需要明确指定独立项目 YAML")
+    supplied = Path(name).expanduser()
+    status = supplied.lstat()
+    if (
+        not stat.S_ISREG(status.st_mode)
+        or getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise ValueError("确认模式需要普通的独立项目 YAML 文件")
+    # Do not run the legacy resolver: a missing historical filename must not
+    # open a bundled template (even before strict config eligibility is checked).
+    config_file = supplied.resolve(strict=True)
+    if config_file.suffix.lower() not in {".yml", ".yaml"}:
+        raise ValueError("确认模式需要独立项目 YAML")
+    snapshot = _metadata(config_file)
+    digest = hashlib.sha256(snapshot).hexdigest()
+    config = parse_confirmed_config(config_file, snapshot)
     if hashlib.sha256(_metadata(config.path)).hexdigest() != digest:
         raise ValueError("项目配置在读取期间改变")
     check_project_output(config)
     validate_runtime_config(config)
-    # The first opt-in is intentionally limited to native text and local rules.
-    # A requested component/provider must not turn into a fallback success.
-    if (
-        config.ocr.get("component")
-        or str(config.ocr.get("backend", "none")).lower() != "none"
-        or str(config.llm.get("provider", "disabled")).lower() != "disabled"
-    ):
-        raise ValueError("此候选确认方式只支持本地文本规则；未运行请求的 OCR 或 AI")
     root = config.work_dir / "confirmed-v1"
     if root.is_relative_to(config.input_dir) or root.is_relative_to(config.output_dir):
         raise ValueError("确认目录必须与输入及旧版输出隔离")

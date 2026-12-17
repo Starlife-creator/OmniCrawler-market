@@ -221,6 +221,8 @@ class EntityResolver:
                         base = candidate.parent
                         break
             path = (base / path).resolve()
+        if config.confirmed_rules_only and path.resolve().suffix.lower() != ".csv":
+            raise ValueError("确认模式的实体对照表必须为 CSV")
         aliases = _load_entities(path)
         direct = {re.sub(r"\s+", "", key): value for key, value in aliases.items()}
         return cls(aliases, direct)

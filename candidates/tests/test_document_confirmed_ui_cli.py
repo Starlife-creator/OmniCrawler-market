@@ -25,7 +25,7 @@ def _cli(call, config, capsys, *command):
 
 
 def test_real_workbench_qt_and_cli_share_confirmed_pointer(
-    workbench, monkeypatch, capsys
+    workbench, monkeypatch, capsys, settings_calls
 ):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from omnicrawler.core import runtime_paths
@@ -35,6 +35,12 @@ def test_real_workbench_qt_and_cli_share_confirmed_pointer(
     from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 
     call, config, pdf, stock = workbench
+    for name in ("_inject_pdf_llm_env", "_confirm_pdf_ai_egress"):
+        monkeypatch.setattr(
+            gui.DocumentWorkbenchView,
+            name,
+            lambda self, entry=name: settings_calls.append(entry),
+        )
     app = QApplication.instance() or QApplication([])
     assert app.platformName() == "offscreen"
     assert "1.1.0" in Path(gui.__file__).parts
@@ -255,9 +261,12 @@ def test_real_workbench_qt_and_cli_share_confirmed_pointer(
         assert open_buttons(c) == [c_final, c_final / "extraction_results.xlsx"]
         independent_read(c_final.parent, "1403", reviewed=True)
 
+        assert settings_calls == []
         # Legacy is explicit, although the project has an already valid pointer.
         assert _cli(call, config, capsys, "status")["records"]["total"] == 0
         assert stock.is_file()
+        assert settings_calls == ["bridge_pdfx_llm_env", "_expand_env"]
+        settings_calls.clear()
         a._leave_confirmed_btn.click()
         a._result_group.show()
         assert a._confirmed_project is None and not open_buttons(a)
@@ -278,3 +287,4 @@ def test_real_workbench_qt_and_cli_share_confirmed_pointer(
         for view in views:
             view.close()
         app.processEvents()
+    assert settings_calls == []

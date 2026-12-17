@@ -136,6 +136,7 @@ def _hoist_parent_options(argv: list[str]) -> list[str]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pdf-core",
+        allow_abbrev=False,
         description="十万级PDF结构化数据抽取流水线",
     )
     parser.add_argument("--config", default=DEFAULT_PDF_TEMPLATE, help="PDF 项目配置或内置模板引用")
@@ -160,17 +161,17 @@ def build_parser() -> argparse.ArgumentParser:
     extract_parser = sub.add_parser("extract", help="候选页召回、结构化抽取和校验")
     extract_parser.add_argument("--limit", type=int)
     extract_parser.add_argument("--workers", type=int)
-    export_parser = sub.add_parser("export", help="导出Excel和CSV")
+    export_parser = sub.add_parser("export", allow_abbrev=False, help="导出Excel和CSV")
     export_parser.add_argument("--confirmed", action="store_true", help="只读列出当前已确认产物，不重新导出")
     export_text_parser = sub.add_parser(
         "export-text", help="导出通用TXT、逐页JSONL和来源清单"
     )
     export_text_parser.add_argument("--limit", type=int)
-    status_parser = sub.add_parser("status", help="查看各阶段进度")
+    status_parser = sub.add_parser("status", allow_abbrev=False, help="查看各阶段进度")
     status_parser.add_argument("--confirmed", action="store_true", help="只读查看项目的当前确认代")
     reset_parser = sub.add_parser("reset", help="重置某一阶段及其下游结果")
     reset_parser.add_argument("stage", choices=["parse", "ocr", "extract"])
-    review_parser = sub.add_parser("apply-review", help="导入人工复核后的Excel或CSV")
+    review_parser = sub.add_parser("apply-review", allow_abbrev=False, help="导入人工复核后的Excel或CSV")
     review_parser.add_argument("--file", required=True, help="复核后的extraction_results.xlsx或review_queue.csv")
     review_parser.add_argument("--confirmed", action="store_true", help="复核指定且仍为当前的确认代")
     review_parser.add_argument("--generation", help="由 status --confirmed 返回的确认代标识")

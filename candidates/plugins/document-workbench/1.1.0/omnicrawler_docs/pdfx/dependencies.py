@@ -210,6 +210,9 @@ OCR_DIGEST_CONTRACT = 2
 
 def ocr_digest(config: ProjectConfig, component_version: str | None = None) -> str:
     ocr = {key: value for key, value in config.ocr.items() if not key.startswith("_")}
+    if config.confirmed_rules_only:
+        # A native-only generation has no ambient executable or model dependency.
+        return _digest({"contract": OCR_DIGEST_CONTRACT, "ocr": ocr, "runtime": "confirmed-native"})
     component_version = component_version or config.ocr.get("_resolved_component_version")
     command = ocr.get("command") or os.environ.get("TESSERACT_CMD", "")
     config_path = getattr(config, "path", None)

@@ -495,7 +495,7 @@ def extraction_stage(
         return summary
     # S2.3.2：LLM 客户端构造失败（Key 空/参数非法/依赖缺失）降级为纯规则模式，不中断抽取
     try:
-        client = create_llm_client(config)
+        client = None if config.confirmed_rules_only else create_llm_client(config)
     except Exception as exc:  # noqa: BLE001 - missing/empty LLM config must not break extraction
         LOGGER.warning("LLM 客户端构造失败，降级为纯规则抽取: %s", exc)
         client = None

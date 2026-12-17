@@ -76,6 +76,8 @@ PLUGIN_METADATA = {
 
 # v2 separates processing from extraction and keeps the caller's review transaction.
 DOCUMENT_OPERATIONS_VERSION = 3
+# A v3 host must verify this independent marker before confirmed preflight.
+DOCUMENT_CONFIRMED_CONFIG_VERSION = 1
 
 
 class DocumentWorkbenchProcessor:
@@ -253,6 +255,13 @@ def register(registry: Any, context: Any = None) -> None:
 PDF_WORKBENCH_SELFCHECK = selfcheck
 
 
+def _explicit_flag(values: dict[str, Any], key: str) -> bool:
+    flag = values.get(key, False)
+    if not isinstance(flag, bool):
+        raise TypeError("确认模式开关必须为布尔值")
+    return flag
+
+
 def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     """非注册类的辅助操作入口（自检 / 校验 / 状态 / 复核）。
 
@@ -264,6 +273,21 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     应该让用户看到原因继续操作，而不是让宿主当成崩溃。
     """
     try:
+        if operation.startswith("pdf."):
+            # Never reinterpret a misplaced opt-in as an ordinary request.
+            nested = payload.get("kwargs")
+            if (
+                ("confirmed" in payload and operation != "pdf.load_config")
+                or ("confirm_generation" in payload and operation != "pdf.apply_review")
+                or (
+                    isinstance(nested, dict)
+                    and (
+                        "confirmed" in nested
+                        or ("confirm_generation" in nested and operation != "pdf.extract")
+                    )
+                )
+            ):
+                raise ValueError("确认开关与操作不匹配")
         if operation == "pdf.selfcheck":
             return selfcheck()
 
@@ -286,7 +310,7 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
             from omnicrawler_docs.pdfx.database import Database
             from omnicrawler_docs.pdfx.review import apply_review
 
-            if payload.get("confirm_generation") is True:
+            if _explicit_flag(payload, "confirm_generation"):
                 from omnicrawler_docs.pdfx.confirmed_generation import review_confirmed
 
                 return review_confirmed(
@@ -323,6 +347,12 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
         # 插件必须能应答，否则宿主一调就失败。
 
         if operation == "pdf.load_config":
+            if _explicit_flag(payload, "confirmed"):
+                from omnicrawler_docs.pdfx.confirmed_generation import (
+                    load_confirmed_config,
+                )
+
+                return load_confirmed_config(payload["config_path"])
             from omnicrawler_docs.pdfx.config import load_config
 
             return load_config(payload["config_path"])
@@ -336,7 +366,9 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
             from omnicrawler_docs.pdfx.service import run_extraction
 
             options = dict(payload.get("kwargs", {}))
-            if options.pop("confirm_generation", False) is True:
+            confirmed = _explicit_flag(options, "confirm_generation")
+            options.pop("confirm_generation", None)
+            if confirmed:
                 from omnicrawler_docs.pdfx.confirmed_generation import extract_confirmed
 
                 return extract_confirmed(*payload.get("args", []), **options)

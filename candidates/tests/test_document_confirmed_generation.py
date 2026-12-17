@@ -86,6 +86,38 @@ def workbench(tmp_path, monkeypatch):
         sys.modules.update(saved)
 
 
+@pytest.fixture
+def settings_calls(workbench, monkeypatch):
+    """Use inert counters, never look up local settings, even on a regression."""
+    from omnicrawler_docs.compat import ai_env
+    from omnicrawler_docs.pdfx import config, dependencies, extraction
+
+    calls = []
+
+    def record(name):
+        def count(*args, **kwargs):
+            calls.append(name)
+            return {}
+
+        return count
+
+    for target, names in (
+        (config, ("bridge_pdfx_llm_env",)),
+        (ai_env, ("bridge_pdfx_llm_env", "load_ai_env", "parse_env_file", "_resolve_env_secret")),
+        (dependencies, ("_file_identity", "_tessdata_identities", "_paddle_model_identities")),
+        (extraction, ("create_llm_client",)),
+    ):
+        for name in names:
+            monkeypatch.setattr(target, name, record(name))
+
+    def expansion(value):
+        calls.append("_expand_env")
+        return value
+
+    monkeypatch.setattr(config, "_expand_env", expansion)
+    return calls
+
+
 def pdf_bytes(pdf, code):
     from reportlab.pdfgen.canvas import Canvas
 
