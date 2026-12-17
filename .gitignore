@@ -13,8 +13,19 @@ id_rsa.pub
 !.env.example
 credentials.json
 secrets.yaml
+secrets.yml
 key_store.yaml
 *.secret
+.netrc
+id_ecdsa
+id_ed25519
+
+# Keep local task overrides and private artifacts out of the public repository.
+/.local/
+*.local.yaml
+*.local.yml
+*.local.json
+*.local.toml
 
 # --- Python 缓存与构建产物 ---
 __pycache__/
@@ -37,7 +48,24 @@ plugins_installed/
 .DS_Store
 Thumbs.db
 
-# 说明：私钥/凭据文件用 glob 模式拦截，无论命名如何变化都不会入库。
+# --- Local runtime, logs and QA artifacts ---
+.omnicrawler/
+.config_history/
+**/.autosave_*.yaml
+/.scratch/
+/work/
+/output/
+/logs/
+/*.log
+.pytest_cache/
+.test-tmp/
+.audit-tmp/
+pytest-of-*/
+/test-results/
+/e2e-artifacts/
+/user-test-runs/
+
+# 忽略规则只覆盖常用文件名和目录，不替代逐项审核；已跟踪的文件不会被自动移除。
 # keys/*.pub.pem（作者/信任根公钥，公开可分发，用于签名校验）通过下面的反向规则保留：
 !keys/
 !keys/*.pub.pem
