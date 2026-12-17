@@ -275,3 +275,81 @@ def test_host_architecture_hint_can_only_veto_a_direct_pin(tmp_path: Path) -> No
     dropped_by_host = _run(tmp_path / "wrong-host-hint", "cp313-abi3", top_abi="cp313", adjust=adjust)
     assert dropped_by_host.returncode == 1 and not dropped_by_host.stdout
     assert "linux/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in dropped_by_host.stderr
+
+
+
+def _direct_release_fixture(
+    tmp_path: Path, *, alternative: str = "2.0", suffix: str = "py3-none-any",
+    digest: str = "b" * 64, target: str = "site-packages",
+    declared_abi: list[str] | None = None, explicit: bool = True, infer_abi: bool = False,
+    projection: dict | None = None, only_alternative: bool = False,
+):
+    abis = ["cp313"] if declared_abi is None else declared_abi
+    base_tag = f"{abis[0]}-{abis[0]}"
+
+    def adjust(recipe: dict) -> None:
+        if explicit:
+            recipe["requires"] = ["owned-processor"]
+        artifacts = recipe["artifacts"]
+        artifacts[0]["extract_to"] = "site-packages/"
+        artifacts.append({
+            **artifacts[0], "extract_to": target, "sha256": digest,
+            "url": f"https://example.invalid/wheels/owned_processor-{alternative}-{suffix}.whl",
+            **(projection or {}),
+        })
+        if only_alternative:
+            artifacts.pop(0)
+
+    return _run(tmp_path, base_tag, top_abi=abis, declared=not infer_abi, adjust=adjust)
+
+
+def test_direct_release_conflict_rejects_two_different_pins_in_one_selected_target(tmp_path: Path) -> None:
+    conflict = _direct_release_fixture(tmp_path / "same-target", target="SITE-PACKAGES")
+    assert conflict.returncode == 1 and not conflict.stdout, (conflict.stdout, conflict.stderr)
+    assert ("windows/x86_64/cp313: 直接依赖 owned-processor 在 site-packages "
+            "有不同版本和不同 SHA256 的固定 wheel: 1, 2") in conflict.stderr
+
+
+def test_direct_release_keeps_same_version_fallback_and_identical_bytes(tmp_path: Path) -> None:
+    scenarios = (
+        ("generic-native-same-release", {"alternative": "1.0"}),
+        ("equivalent-decimal-release", {"alternative": "v01.0.0"}),
+        ("same-byte-mirror", {"digest": "a" * 64}),
+        ("unsupported-version-not-resolved", {"alternative": "2.0rc1"}),
+    )
+    for label, options in scenarios:
+        accepted = _direct_release_fixture(tmp_path / label, **options)
+        assert accepted.returncode == 0 and not accepted.stderr, (accepted.stdout, accepted.stderr)
+
+
+def test_direct_release_keeps_distinct_targets_abis_and_legacy_choices(tmp_path: Path) -> None:
+    scenarios = (
+        ("separate-target", {"target": "other-packages"}),
+        ("separate-abi", {"declared_abi": ["cp312", "cp313"], "suffix": "cp313-cp313-win_amd64"}),
+        ("no-explicit-abi", {"infer_abi": True, "suffix": "cp312-cp312-win_amd64"}),
+        ("legacy-without-requires", {"explicit": False}),
+    )
+    for label, options in scenarios:
+        accepted = _direct_release_fixture(tmp_path / label, **options)
+        assert accepted.returncode == 0 and not accepted.stderr, (accepted.stdout, accepted.stderr)
+
+
+
+def test_direct_release_filtered_or_stripped_wheel_is_not_an_overlap_witness(tmp_path: Path) -> None:
+    for label, projection in (
+        ("unrelated-member", {"include": ["some_other_path.txt"]}),
+        ("empty-include", {"include": []}),
+        ("strip-components", {"strip_components": 1}),
+    ):
+        accepted = _direct_release_fixture(tmp_path / label, projection=projection)
+        assert accepted.returncode == 0 and not accepted.stderr, (accepted.stdout, accepted.stderr)
+
+    full = _direct_release_fixture(tmp_path / "explicit-unfiltered", projection={
+        "include": None, "strip_components": 0,
+    })
+    assert full.returncode == 1 and "有不同版本和不同 SHA256" in full.stderr
+
+    projected_only = _direct_release_fixture(
+        tmp_path / "legacy-availability", projection={"include": ["some_other_path.txt"]}, only_alternative=True,
+    )
+    assert projected_only.returncode == 0 and not projected_only.stderr, (projected_only.stdout, projected_only.stderr)

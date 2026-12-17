@@ -30,7 +30,8 @@ import hashlib
 import json
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 
 #: 市场仓**不依赖主仓的 `omnicrawler` 包**：本工作流用的是独立 checkout。
@@ -173,10 +174,10 @@ def required_distributions(recipe: dict) -> set[str]:
     return normalized
 
 
-# Read only the distribution field of a wheel basename. No downloads, imports or
+# Read wheel distribution and literal version fields. No downloads, imports or
 # version resolution: a similar project name or a tag is not evidence for a package.
 _WHEEL_BASENAME = re.compile(
-    r"([a-z0-9](?:[a-z0-9._]*[a-z0-9])?)-v?[0-9][a-z0-9.!+_]*-"
+    r"([a-z0-9](?:[a-z0-9._]*[a-z0-9])?)-(?P<version>v?[0-9][a-z0-9.!+_]*)-"
     r"(?:[0-9][^/\\-]*-)?[a-z0-9_.]+-[a-z0-9_.]+-[a-z0-9_.]+\.whl",
     re.IGNORECASE | re.ASCII,
 )
@@ -342,13 +343,59 @@ def _direct_wheel_matches_cell(name: str, url: str, platform: str, arch: str) ->
     return suffix is not None and all(re.fullmatch(macos_tag + suffix, tag) for tag in tags)
 
 
+class _DirectWheelPin(NamedTuple):
+    filename: str
+    version: str
+    digest: str
+    destination: object
+    whole_archive: bool
+
+
+def _plain_release(version: str) -> tuple[str, ...] | None:
+    """Only decimal releases can establish a difference here; not full PEP 440."""
+    match = re.fullmatch(r"v?([0-9]+(?:[.][0-9]+)*)", version, re.IGNORECASE | re.ASCII)
+    if not match:
+        return None
+    parts = [part.lstrip("0") or "0" for part in match[1].split(".")]
+    while len(parts) > 1 and parts[-1] == "0":
+        parts.pop()
+    return tuple(parts)
+
+
+def _mixed_direct_releases(pins: list[_DirectWheelPin], platform: str) -> list[tuple[str, str]]:
+    path_type = PureWindowsPath if platform == "windows" else PurePosixPath
+    by_destination: dict[PurePath, set[tuple[tuple[str, ...], str]]] = {}
+    for pin in pins:
+        if not pin.whole_archive:
+            continue  # A projected wheel can contribute only disjoint members.
+        release = _plain_release(pin.version)
+        if release is None or (pin.destination is not None and not isinstance(pin.destination, str)):
+            continue
+        target = path_type(pin.destination or "")
+        if target.anchor or ".." in target.parts:
+            continue  # This does not validate or authorize a target path.
+        by_destination.setdefault(target, set()).add((release, pin.digest))
+    conflicts = []
+    for target, fingerprints in by_destination.items():
+        releases = {version for version, _ in fingerprints}
+        hashes = {digest for _, digest in fingerprints}
+        # Same-version platform fallbacks and identical bytes remain valid.
+        if len(releases) > 1 and len(hashes) > 1:
+            versions = ", ".join(sorted(".".join(version) for version in releases))
+            conflicts.append((target.as_posix(), versions))
+    return sorted(conflicts)
+
+
 def declared_wheel_cells(recipe: dict) -> list[str]:
     """Check each applicable distribution for every declared platform/architecture/ABI.
 
     A platform/architecture union cannot prove assembly for all advertised interpreters.
     Explicit wheel-pack dependencies must appear in each applicable cell, independently
-    of the advisory lock. Names only: no versions, markers, or transitive resolution.
-    This offline file-name check is not a native installation or runtime smoke.
+    of the advisory lock. Two unlike decimal releases with different pinned bytes
+    cannot be extracted whole for the same direct role into one target in one
+    declared ABI cell. Filtered or stripped member sets are not overlap evidence.
+    This does not resolve bounds, suffix/epoch versions, markers or transitive deps,
+    and is not a native installation or runtime smoke.
     """
     errors = []
     direct: set[str] = set()
@@ -404,7 +451,7 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                 declared_abis = cell_abis or global_abis or [""]
             required: set[str] = set()
             available: dict[str, list[str]] = {}
-            direct_wheels: dict[str, list[str]] = {}
+            direct_wheels: dict[str, list[_DirectWheelPin]] = {}
             for index in indexes:
                 item = artifacts[index]
                 if platform not in (item.get("platforms") or recipe["platforms"]):
@@ -431,7 +478,13 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                     if match and literal.endswith(".whl"):
                         wheel_dist = normalize_distribution(match[1])
                         if wheel_dist in direct and _direct_wheel_matches_cell(literal, url, platform, arch):
-                            direct_wheels.setdefault(wheel_dist, []).append(literal)
+                            strip = item.get("strip_components")
+                            whole_archive = item.get("include") is None and (
+                                strip is None or (type(strip) is int and strip == 0)
+                            )
+                            direct_wheels.setdefault(wheel_dist, []).append(_DirectWheelPin(
+                                literal, match["version"], digest.lower(), item.get("extract_to"), whole_archive,
+                            ))
             for abi in dict.fromkeys(declared_abis):
                 # Preserve the old no-ABI behavior. These modules ship with Python 3.
                 obsolete = {"enum34", "typing"} if not abi or abi.startswith("cp3") else set()
@@ -442,15 +495,27 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                 coordinate = f"{platform}/{arch}/{abi}" if abi else f"{platform}/{arch}"
                 if missing:
                     errors.append(f"{coordinate}: 缺少构件包 {', '.join(missing)}")
+                exact_abi = re.fullmatch(r"cp[23][0-9]+", abi)
+                selected_direct = {
+                    dist: [pin for pin in pins if not abi or (
+                        exact_abi and _supports_cpython_wheel_abi(pin.filename, abi)
+                    )]
+                    for dist, pins in direct_wheels.items()
+                    if dist not in obsolete
+                }
                 missing_direct = sorted(
-                    dist for dist in direct - obsolete - set(missing)
-                    if not any(
-                        not abi or (re.fullmatch(r"cp[23][0-9]+", abi) and _supports_cpython_wheel_abi(name, abi))
-                        for name in direct_wheels.get(dist, ())
-                    )
+                    dist for dist in direct - obsolete - set(missing) if not selected_direct.get(dist)
                 )
                 if missing_direct:
                     errors.append(f"{coordinate}: 缺少直接依赖的固定 wheel {', '.join(missing_direct)}")
+                if exact_abi:
+                    # Without a declared interpreter, two candidate wheels may
+                    # be selected by different interpreters rather than coexist.
+                    for dist, pins in sorted(selected_direct.items()):
+                        for target, versions in _mixed_direct_releases(pins, platform):
+                            errors.append(
+                                f"{coordinate}: 直接依赖 {dist} 在 {target} 有不同版本和不同 SHA256 的固定 wheel: {versions}"
+                            )
     return errors
 
 
