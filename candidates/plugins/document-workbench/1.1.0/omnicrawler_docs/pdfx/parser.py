@@ -6,7 +6,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypedDict
 
-import pypdfium2 as pdfium
 from pdfminer.layout import LAParams
 
 from .concurrency import iter_bounded_futures
@@ -54,6 +53,13 @@ def _image_coverage_ratio(page) -> float:
         return 0.0
 
 
+def _open_pdfium_document(path: str):
+    # PDFium is only needed for rendering, not for text processing or review.
+    from pypdfium2 import PdfDocument
+
+    return PdfDocument(path)
+
+
 def open_document(path: str):
     """Phase 0（M0a）：打开 PDF 文档句柄（供渲染句柄复用，D35 语义保留）。
 
@@ -65,7 +71,7 @@ def open_document(path: str):
 
     if PdfReader(path).is_encrypted:
         raise PermissionError("PDF需要密码")
-    return pdfium.PdfDocument(path)
+    return _open_pdfium_document(path)
 
 
 def _iter_parsed_pages(path: str, min_chars: int, max_garbled_ratio: float, *, include_structure: bool = False):
@@ -354,6 +360,6 @@ def render_page(path: str, page_no: int, dpi: int = 220, document: Any | None = 
     if document is not None:
         page = document[page_no - 1]
         return _render_to_png(page, dpi)
-    with pdfium.PdfDocument(path) as document:
+    with _open_pdfium_document(path) as document:
         page = document[page_no - 1]
         return _render_to_png(page, dpi)
