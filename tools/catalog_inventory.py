@@ -11,6 +11,7 @@ The exact catalog byte hash is retained separately. A changed entry hash is cons
 it includes all declared fields, including history, not only fields used by a given host.
 Use generate_catalog.py --check for release validation. --trust-key adds an
 offline, signed catalog/sample binding report, not installation or runtime proof.
+Add --verify-plugin-packages to check plugin package manifests in the current tree.
 The declared_plugin_roles matrix keeps every (plugin, role) separate. A role
 marked needs_runtime is an acceptance obligation, never a passing runtime test.
 """
@@ -111,7 +112,29 @@ def _signed_template_samples(registry: Path, entry: dict, trust_source: str) -> 
     return sample
 
 
-def _signed_evidence(path: Path, catalog: dict, rows: list[dict], trust_key: Path, signature: bytes) -> dict:
+def _signed_plugin_package(registry: Path, entry: dict, trust_source: str) -> dict:
+    from catalog_lib.signing import _verify_package_manifest_entry
+
+    pin = _declared_sha(entry, "package_manifest_sha256")
+    status = "not_pinned"
+    if pin is not None:
+        reference = entry.get("package_manifest_file")
+        if not isinstance(reference, str) or not reference.strip():
+            raise ValueError(f"{entry['id']}: missing catalog package manifest reference")
+        _verify_package_manifest_entry(
+            registry, entry, trust_source, kind="plugin", require_maintainer=True
+        )
+        status = "verified_with_package_signatures"
+    return {
+        "catalog_package_manifest_sha256": pin,
+        "package_manifest_status": status,
+    }
+
+
+def _signed_evidence(
+    path: Path, catalog: dict, rows: list[dict], trust_key: Path, signature: bytes,
+    *, verify_plugin_packages: bool = False,
+) -> dict:
     registry = path.parent.resolve()
     subject_hashes = {(r["kind"], r["id"]): r["entry_sha256"] for r in rows}
     subjects = []
@@ -132,15 +155,31 @@ def _signed_evidence(path: Path, catalog: dict, rows: list[dict], trust_key: Pat
                     "pin_declared_not_verified" if row["catalog_package_manifest_sha256"] else "not_pinned"
                 )
             subjects.append(row)
-    return {
+    evidence = {
         "catalog_signature_status": "verified_with_explicit_public_key",
         "catalog_signature_sha256": hashlib.sha256(signature).hexdigest(),
         "sample_channels": counts,
         "items": sorted(subjects, key=lambda row: (row["kind"], row["id"])),
     }
+    if verify_plugin_packages:
+        evidence["plugin_packages"] = [
+            {
+                "kind": "plugin", "id": entry["id"], "version": entry["version"],
+                "entry_sha256": subject_hashes["plugin", entry["id"]],
+                "host_execution_status": "not_run",
+                **_signed_plugin_package(registry, entry, str(trust_key)),
+            }
+            for entry in sorted(catalog["plugins"], key=lambda entry: entry["id"])
+        ]
+    return evidence
 
 
-def inventory(path: Path, host_version: str | None, *, trust_key: Path | None = None) -> dict:
+def inventory(
+    path: Path, host_version: str | None, *, trust_key: Path | None = None,
+    verify_plugin_packages: bool = False,
+) -> dict:
+    if verify_plugin_packages and trust_key is None:
+        raise ValueError("plugin package verification requires an explicit trust key")
     data = path.read_bytes()
     signature = None
     if trust_key is not None:
@@ -241,7 +280,10 @@ def inventory(path: Path, host_version: str | None, *, trust_key: Path | None = 
     }
     if signature is not None:
         assert trust_key is not None
-        report["signed_evidence"] = _signed_evidence(path, catalog, rows, trust_key, signature)
+        report["signed_evidence"] = _signed_evidence(
+            path, catalog, rows, trust_key, signature,
+            verify_plugin_packages=verify_plugin_packages,
+        )
     return report
 
 
@@ -284,9 +326,18 @@ def main(argv: list[str] | None = None) -> int:
         "--trust-key", type=Path,
         help="explicit Ed25519 public key; verify catalog.json.sig and report offline signed sample bindings",
     )
+    parser.add_argument(
+        "--verify-plugin-packages", action="store_true",
+        help="with --trust-key, verify whole plugin packages for the current catalog only",
+    )
     args = parser.parse_args(argv)
+    if args.verify_plugin_packages and args.trust_key is None:
+        parser.error("--verify-plugin-packages requires --trust-key")
     try:
-        report = inventory(args.catalog, args.host_version, trust_key=args.trust_key)
+        report = inventory(
+            args.catalog, args.host_version, trust_key=args.trust_key,
+            verify_plugin_packages=args.verify_plugin_packages,
+        )
         if args.baseline is not None:
             baseline = inventory(args.baseline, args.host_version, trust_key=args.trust_key)
             report["baseline_catalog_sha256"] = baseline["catalog_sha256"]

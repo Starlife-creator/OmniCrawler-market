@@ -187,3 +187,107 @@ def test_explicit_untrusted_key_never_falls_back_to_market_root(tmp_path, capsys
     invalid.write_text("not a trusted public key", encoding="ascii")
     assert main(["--catalog", str(original), "--trust-key", str(invalid)]) == 2
     assert not capsys.readouterr().out
+
+def test_plugin_package_inventory_is_explicit_and_fail_closed(
+    tmp_path, monkeypatch, capsys,
+):
+    import sys
+    from types import ModuleType
+
+    trust = tmp_path / "explicit-public-root"
+    published = bytes(range(64))
+    pin = "a" * 64
+    exact_entry = entry(
+        "parser-demo", ">=1.0.0", package_manifest_sha256=pin,
+        package_manifest_file="plugins/parser-demo/package.manifest.json",
+        plugin_types=["parser"],
+    )
+    current = tmp_path / "catalog.json"
+    baseline = tmp_path / "old.json"
+    accepted_catalog_bytes = set()
+    catalog_seen = []
+    package_seen = []
+
+    def approved_catalog(path, entries):
+        data = write(path, entries).read_bytes()
+        path.with_suffix(".json.sig").write_bytes(published)
+        accepted_catalog_bytes.add(data)
+        return data
+
+    def verify_catalog(registry, data, received, *, trust_source):
+        assert registry == tmp_path and trust_source == str(trust)
+        catalog_seen.append(data)
+        return data in accepted_catalog_bytes and received == published, None
+
+    def verify_package(registry, received, trust_source, *, kind, require_maintainer):
+        assert registry == tmp_path.resolve() and trust_source == str(trust)
+        assert kind == "plugin" and require_maintainer is True
+        package_seen.append(received)
+        if received != exact_entry:
+            raise ValueError("exact package proof failed")
+
+    package_module = ModuleType("catalog_lib")
+    fake_signing = ModuleType("catalog_lib.signing")
+    fake_signing.verify_against_roots = verify_catalog
+    fake_signing._verify_package_manifest_entry = verify_package
+    monkeypatch.setitem(sys.modules, "catalog_lib", package_module)
+    monkeypatch.setitem(sys.modules, "catalog_lib.signing", fake_signing)
+
+    legacy = entry("legacy", ">=1.0.0", plugin_types=["exporter"])
+    wrong_pin = {**exact_entry, "package_manifest_sha256": "b" * 64}
+    before_bytes = approved_catalog(baseline, [legacy, wrong_pin])
+    after_bytes = approved_catalog(current, [legacy, exact_entry])
+    unsigned = inventory(current, "1.3.2")
+    assert not catalog_seen and not package_seen and "signed_evidence" not in unsigned
+
+    ordinary = inventory(current, "1.3.2", trust_key=trust)
+    assert package_seen == []  # Original signed inventory needs no plugin material.
+    assert "plugin_packages" not in ordinary["signed_evidence"]
+    cli = ["--catalog", str(current), "--baseline", str(baseline), "--host-version", "1.3.2"]
+    assert main([*cli, "--trust-key", str(trust)]) == 1  # Exact catalogue entry changed.
+    legacy_comparison = json.loads(capsys.readouterr().out)
+    assert legacy_comparison["changes"][0]["id"] == "parser-demo"
+    assert "plugin_packages" not in legacy_comparison["signed_evidence"]
+    assert catalog_seen == [after_bytes, after_bytes, before_bytes] and not package_seen
+
+    with pytest.raises(ValueError, match="requires an explicit trust key"):
+        inventory(tmp_path / "absent.json", None, verify_plugin_packages=True)
+    with pytest.raises(SystemExit) as exc:
+        main(["--verify-plugin-packages"])
+    assert exc.value.code == 2 and "--verify-plugin-packages requires --trust-key" in capsys.readouterr().err
+    assert main([*cli, "--trust-key", str(trust), "--verify-plugin-packages"]) == 1
+    enhanced_comparison = json.loads(capsys.readouterr().out)
+    assert catalog_seen[-2:] == [after_bytes, before_bytes] and package_seen == [exact_entry]
+    proofs = enhanced_comparison["signed_evidence"].pop("plugin_packages")
+    assert enhanced_comparison == legacy_comparison
+    assert proofs == [
+        {
+            "kind": "plugin", "id": "legacy", "version": "1.0.0",
+            "entry_sha256": unsigned["declared_plugin_roles"][0]["entry_sha256"],
+            "catalog_package_manifest_sha256": None,
+            "package_manifest_status": "not_pinned",
+            "host_execution_status": "not_run",
+        },
+        {
+            "kind": "plugin", "id": "parser-demo", "version": "1.0.0",
+            "entry_sha256": unsigned["declared_plugin_roles"][1]["entry_sha256"],
+            "catalog_package_manifest_sha256": pin,
+            "package_manifest_status": "verified_with_package_signatures",
+            "host_execution_status": "not_run",
+        },
+    ]
+
+    with pytest.raises(ValueError, match="exact package proof failed"):
+        inventory(baseline, "1.3.2", trust_key=trust, verify_plugin_packages=True)
+    assert package_seen == [exact_entry, wrong_pin]
+    no_reference = dict(exact_entry)
+    del no_reference["package_manifest_file"]
+    approved_catalog(current, [no_reference])
+    with pytest.raises(ValueError, match="missing catalog package manifest reference"):
+        inventory(current, "1.3.2", trust_key=trust, verify_plugin_packages=True)
+    assert package_seen == [exact_entry, wrong_pin]
+    write(current, [dict(exact_entry, plugin_types=["exporter"])])
+    # The changed catalog was not the input verified under the represented root.
+    with pytest.raises(ValueError, match="catalog signature"):
+        inventory(current, "1.3.2", trust_key=trust, verify_plugin_packages=True)
+    assert package_seen == [exact_entry, wrong_pin]
