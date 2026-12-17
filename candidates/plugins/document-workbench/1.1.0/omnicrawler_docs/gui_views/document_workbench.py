@@ -6,16 +6,19 @@ Phase 2 落地：选目录 → 扫描 PDF → 选模板 → 异步执行全流�
 from __future__ import annotations
 
 import os
+import sqlite3
 import tempfile
 import urllib.parse
 from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QFrame,
     QGroupBox,
     QHBoxLayout,
@@ -30,6 +33,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from yaml import YAMLError
 
 from omnicrawler.gui.design_system import FONT_FAMILY_MONO, RADIUS, ThemeManager, scaled_font_px
 from omnicrawler.gui.i18n import _
@@ -64,6 +69,8 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._scan_worker: _DocumentScanWorker | None = None
         self._close_requested = False
         self._temp_dir: str | None = None
+        self._confirmed_project: str | None = None
+        self._legacy_ocr_checked = True
 
         self._setup_ui()
         self._apply_style()
@@ -125,6 +132,24 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         subtitle.setObjectName("sectionSubtitle")
         subtitle.setWordWrap(True)
         root.addWidget(subtitle)
+
+        confirm_row = QHBoxLayout()
+        self._confirm_project_btn = QPushButton(_("打开确认项目…"))
+        self._confirm_project_btn.clicked.connect(self._choose_confirmed_project)
+        confirm_row.addWidget(self._confirm_project_btn)
+        self._leave_confirmed_btn = QPushButton(_("回到普通模式"))
+        self._leave_confirmed_btn.clicked.connect(self._leave_confirmed_mode)
+        confirm_row.addWidget(self._leave_confirmed_btn)
+        self._confirmed_status_btn = QPushButton(_("查看当前确认"))
+        self._confirmed_status_btn.clicked.connect(self._show_confirmed_status)
+        confirm_row.addWidget(self._confirmed_status_btn)
+        self._confirmed_review_btn = QPushButton(_("应用确认代复核…"))
+        self._confirmed_review_btn.clicked.connect(self._review_confirmed_project)
+        confirm_row.addWidget(self._confirmed_review_btn)
+        self._confirmed_label = QLabel("")
+        self._confirmed_label.setWordWrap(True)
+        confirm_row.addWidget(self._confirmed_label, 1)
+        root.addLayout(confirm_row)
 
         # ── 区域 1: 目录选择 ──
         dir_group = QGroupBox(_("1. 选择 PDF 目录"))
@@ -276,6 +301,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         result_layout.addLayout(result_btn_row)
 
         root.addWidget(self._result_group)
+        self._refresh_mode_controls()
 
     # ── 样式 ───────────────────────────────────────────────────
     def _apply_style(self, *_args: Any) -> None:
@@ -348,6 +374,114 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         dialog.show()
         dialog._load()
 
+    def _confirmed_busy(self) -> bool:
+        return self._state in {"running", "scanning"} or any(
+            w is not None and w.isRunning() for w in (self._worker, self._scan_worker)
+        )
+
+    def _refresh_mode_controls(self, busy: bool = False) -> None:
+        enabled = self._confirmed_project is not None
+        self._confirm_project_btn.setEnabled(not busy)
+        self._leave_confirmed_btn.setEnabled(enabled and not busy)
+        self._confirmed_status_btn.setEnabled(enabled and not busy)
+        self._confirmed_review_btn.setEnabled(enabled and not busy)
+        self._template_combo.setEnabled(not enabled and not busy)
+        self._ocr_checkbox.setEnabled(not enabled and not busy)
+        self._ocr_pages_input.setEnabled(not enabled and not busy and self._ocr_checkbox.isChecked())
+
+    @Slot()
+    def _choose_confirmed_project(self) -> None:
+        from ..pdfx.confirmed_generation import confirmed_project_input
+
+        if self._confirmed_busy():
+            return
+        selected, _filter = QFileDialog.getOpenFileName(
+            self, _("选择现有 PDF 项目配置"), "", "YAML (*.yaml *.yml)"
+        )
+        if not selected:
+            return
+        try:
+            input_dir = confirmed_project_input(selected)
+        except (OSError, ValueError, RuntimeError, YAMLError, KeyError, TypeError):
+            self._confirmed_label.setText(_("所选配置不适用于确认模式；未切换项目"))
+            return
+        if self._confirmed_project is None:
+            self._legacy_ocr_checked = self._ocr_checkbox.isChecked()
+        self._confirmed_project = selected
+        self._temp_dir = None
+        self._batch = None
+        self._pdf_files.clear()
+        self._file_list.clear()
+        self._file_count_label.clear()
+        self._dir_input.setText(str(input_dir))
+        self._scan_status.setText(_("请扫描本项目输入目录，或拖入该目录内的 PDF"))
+        self._state = "idle"
+        self._execute_btn.setEnabled(False)
+        self._ocr_checkbox.setChecked(False)
+        self._refresh_mode_controls()
+        self._result_text.setText(_("已选择确认项目；本次没有发起处理"))
+        self._show_confirmed_status()
+
+    @Slot()
+    def _leave_confirmed_mode(self) -> None:
+        if self._confirmed_busy() or self._confirmed_project is None:
+            return
+        self._confirmed_project = None
+        self._temp_dir = None
+        self._ocr_checkbox.setChecked(self._legacy_ocr_checked)
+        self._confirmed_label.clear()
+        self._result_group.hide()
+        self._refresh_mode_controls()
+
+    @Slot()
+    def _show_confirmed_status(self) -> None:
+        if self._confirmed_project is None or self._confirmed_busy():
+            return
+        state = self._read_confirmed_view()
+        if state is None:
+            return
+        if state["status"] == "confirmed":
+            summary = state["summary"]
+            self._confirmed_label.setText(
+                _("当前确认代 {0} · {1} 条记录 · {2} 条待复核").format(
+                    state["generation"], summary["records"], summary["needs_review"]
+                )
+            )
+            if not state["config_matches"]:
+                self._confirmed_label.setText(
+                    self._confirmed_label.text() + _("（配置已变更，旧代只读）")
+                )
+        else:
+            self._confirmed_label.setText(_("当前项目没有已确认的交付"))
+        self._result_group.show()
+
+    @Slot()
+    def _review_confirmed_project(self) -> None:
+        from ..pdfx.confirmed_generation import review_confirmed
+
+        project = self._confirmed_project
+        if project is None or self._confirmed_busy():
+            return
+        state = self._read_confirmed_view()
+        if not state or state["status"] != "confirmed" or not state["config_matches"]:
+            self._result_text.setText(_("没有与现有配置匹配的确认代，未提交复核"))
+            self._result_group.show()
+            return
+        sheet, _filter = QFileDialog.getOpenFileName(
+            self, _("选择填写后的复核表"), "", "CSV/XLSX (*.csv *.xlsx)"
+        )
+        if not sheet:
+            return
+        try:
+            result = review_confirmed(project, sheet, state["generation"])
+        except (OSError, ValueError, RuntimeError, sqlite3.Error, KeyError, TypeError, YAMLError, BadZipFile):
+            self._result_text.setText(_("复核未应用。请核对当前确认代、配置和复核表"))
+        else:
+            self._result_text.setText(
+                _("复核确认代 {0}").format(result["confirmed_generation"])
+            )
+        self._show_confirmed_status()
+
     def _execute(self) -> None:
         if self._scan_worker is not None or self._close_requested:
             return
@@ -357,7 +491,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
             return
 
         template_id = self._template_combo.currentData()
-        run_ocr = self._ocr_checkbox.isChecked()
+        run_ocr = self._confirmed_project is None and self._ocr_checkbox.isChecked()
         ocr_pages = None
         if run_ocr and self._ocr_pages_input.text().strip():
             try:
@@ -408,6 +542,15 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._progress_bar.setValue(0)
         self._stage_label.setVisible(True)
         self._stage_label.setText(_("正在准备..."))
+
+        self._refresh_mode_controls(busy=True)
+        if self._confirmed_project is not None:
+            sources = [
+                {**item, "file_path": item["original_path"] if batch.copied else item["file_path"]}
+                for item in batch.sources
+            ]
+            self._start_pipeline(self._confirmed_project, sources, False, None, confirmed=True)
+            return
 
         # C50：PDF 正文外发第三方 AI 前一次性确认（目标域名 + 预计文本量）
         ai_egress_ok = self._confirm_pdf_ai_egress()
@@ -465,8 +608,12 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
             self._on_failed(_(f"创建项目配置失败: {exc}"))
             return
 
+        self._start_pipeline(config_path, list(batch.sources), run_ocr, ocr_pages)
+
+    def _start_pipeline(self, config_path, sources, run_ocr, ocr_pages, *, confirmed=False):
         self._worker = _DocumentPipelineWorker(
-            config_path, selected_sources=list(batch.sources), run_ocr=run_ocr, ocr_pages=ocr_pages, parent=self
+            config_path, selected_sources=sources, run_ocr=run_ocr, ocr_pages=ocr_pages,
+            confirmed=confirmed, parent=self,
         )
         self._worker.stage_started.connect(self._on_stage_started)
         self._worker.stage_finished.connect(self._on_stage_finished)
@@ -476,6 +623,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._worker.all_done.connect(self._on_done)
         self._worker.failed.connect(self._on_failed)
         self._worker.finished.connect(self._finish_close_if_idle)
+        self._worker.finished.connect(self._show_confirmed_status)
         self._worker.start()
 
     def _confirm_pdf_ai_egress(self) -> bool:

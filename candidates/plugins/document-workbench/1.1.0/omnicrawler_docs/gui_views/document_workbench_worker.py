@@ -67,6 +67,7 @@ class _DocumentPipelineWorker(QThread):
         run_ocr: bool = True,
         selected_sources: list[dict] | None = None,
         ocr_pages: list[int] | None = None,
+        confirmed: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -74,6 +75,7 @@ class _DocumentPipelineWorker(QThread):
         self._selected_sources = selected_sources
         self._run_ocr = run_ocr
         self._ocr_pages = list(ocr_pages) if ocr_pages is not None else None
+        self._confirmed = confirmed
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -89,7 +91,7 @@ class _DocumentPipelineWorker(QThread):
         def record(status: str, **extra: Any) -> None:
             from ..pdfx.utils import atomic_write_json
 
-            if self._selected_sources is not None:
+            if self._selected_sources is not None and not self._confirmed:
                 atomic_write_json(root / "batch.json", {**receipt, "status": status, **extra})
 
         try:
@@ -179,18 +181,29 @@ class _DocumentPipelineWorker(QThread):
                 self.document_progress.emit(processed, total)
                 tracker.set_item_progress(processed, total)
 
-            receipt["config_sha256"] = sha256_file(Path(self._config_path))
-            record("running")
-            result = run_extraction(
-                self._config_path,
-                auto_prepare=True,
-                selected_sources=self._selected_sources,
-                run_ocr=self._run_ocr,
-                ocr_pages=self._ocr_pages,
-                callback=_callback,
-                should_stop=_should_stop,
-                on_document=_doc_callback,
-            )
+            if self._confirmed:
+                from ..pdfx.confirmed_generation import extract_confirmed
+
+                result = extract_confirmed(
+                    self._config_path,
+                    selected_sources=self._selected_sources,
+                    run_ocr=self._run_ocr,
+                    callback=_callback,
+                    should_stop=_should_stop,
+                )
+            else:
+                receipt["config_sha256"] = sha256_file(Path(self._config_path))
+                record("running")
+                result = run_extraction(
+                    self._config_path,
+                    auto_prepare=True,
+                    selected_sources=self._selected_sources,
+                    run_ocr=self._run_ocr,
+                    ocr_pages=self._ocr_pages,
+                    callback=_callback,
+                    should_stop=_should_stop,
+                    on_document=_doc_callback,
+                )
 
             if result.get("cancelled") or (self._cancelled and not result.get("export")):
                 record("cancelled")
@@ -205,11 +218,13 @@ class _DocumentPipelineWorker(QThread):
 
             if error := stage_failure(result):
                 raise ValueError(error)
-            if self._selected_sources is not None:
+            if self._selected_sources is not None and not self._confirmed:
                 digest = _verify_export(root, result["export"], self._selected_sources)
                 if sha256_file(Path(self._config_path)) != receipt["config_sha256"]:
                     raise ValueError("执行期间项目配置已改变")
                 record("completed", summary_sha256=digest)
+            if self._confirmed and not result.get("confirmed_generation"):
+                raise ValueError("本批未得到确认代")
             tracker.finish()
             self.all_done.emit(result)
 

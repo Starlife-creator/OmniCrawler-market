@@ -48,6 +48,7 @@ else:
 class ScanBatch:
     root: Path
     sources: tuple[dict, ...]
+    copied: bool = False
 
 
 def _read_pdf(path: Path, stop: Callable[[], bool], target: Path | None = None) -> str:
@@ -90,7 +91,7 @@ def _stage(files: list[Path], stop: Callable[[], bool]) -> ScanBatch:
                 target = root / f"{path.stem} ({index}){path.suffix}"
             digest = _read_pdf(path, stop, target)
             sources.append({"file_path": str(target), "sha256": digest, "original_path": str(path)})
-        return ScanBatch(root, tuple(sources))
+        return ScanBatch(root, tuple(sources), copied=True)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)
         raise

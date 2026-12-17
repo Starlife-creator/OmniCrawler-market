@@ -160,16 +160,20 @@ def build_parser() -> argparse.ArgumentParser:
     extract_parser = sub.add_parser("extract", help="候选页召回、结构化抽取和校验")
     extract_parser.add_argument("--limit", type=int)
     extract_parser.add_argument("--workers", type=int)
-    sub.add_parser("export", help="导出Excel和CSV")
+    export_parser = sub.add_parser("export", help="导出Excel和CSV")
+    export_parser.add_argument("--confirmed", action="store_true", help="只读列出当前已确认产物，不重新导出")
     export_text_parser = sub.add_parser(
         "export-text", help="导出通用TXT、逐页JSONL和来源清单"
     )
     export_text_parser.add_argument("--limit", type=int)
-    sub.add_parser("status", help="查看各阶段进度")
+    status_parser = sub.add_parser("status", help="查看各阶段进度")
+    status_parser.add_argument("--confirmed", action="store_true", help="只读查看项目的当前确认代")
     reset_parser = sub.add_parser("reset", help="重置某一阶段及其下游结果")
     reset_parser.add_argument("stage", choices=["parse", "ocr", "extract"])
     review_parser = sub.add_parser("apply-review", help="导入人工复核后的Excel或CSV")
     review_parser.add_argument("--file", required=True, help="复核后的extraction_results.xlsx或review_queue.csv")
+    review_parser.add_argument("--confirmed", action="store_true", help="复核指定且仍为当前的确认代")
+    review_parser.add_argument("--generation", help="由 status --confirmed 返回的确认代标识")
     run_parser = sub.add_parser("run", help="依次运行全部阶段")
     run_parser.add_argument("--limit", type=int, help="仅用于首次小规模试跑")
     run_parser.add_argument("--workers", type=int)
@@ -217,6 +221,21 @@ def main(argv: list[str] | None = None) -> None:
             if result["conflicts"]:
                 raise SystemExit(2)
             return
+        if getattr(args, "confirmed", False):
+            from .confirmed_generation import confirmed_status, review_confirmed
+
+            if args.command == "apply-review":
+                if not args.generation:
+                    raise ValueError("确认代复核必须明确传入 --generation")
+                result = review_confirmed(args.config, args.file, args.generation)
+            else:
+                result = confirmed_status(args.config)
+                if args.command == "export" and result["status"] != "confirmed":
+                    raise ValueError("当前项目没有已确认的交付")
+            emit(args.command, result)
+            return
+        if getattr(args, "generation", None):
+            raise ValueError("--generation 只能和 --confirmed 配合使用")
         config = load_config(args.config)
         if args.command == "doctor":
             diagnostics = doctor(config)

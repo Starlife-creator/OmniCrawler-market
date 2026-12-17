@@ -11,11 +11,13 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer, QUrl, Slot
 from PySide6.QtGui import QCloseEvent, QDesktopServices
+from yaml import YAMLError
 
 from omnicrawler.gui.i18n import _
 from omnicrawler.gui.widgets.toast import ToastManager
@@ -50,6 +52,8 @@ class DocumentResultMixin(_Base):
     _state: str
     _pdf_files: list[Path]
     _temp_dir: str | None
+    _confirmed_project: str | None
+    _confirmed_label: QLabel
     _worker: _DocumentPipelineWorker | None
     _scan_worker: _DocumentScanWorker | None
     _close_requested: bool
@@ -68,6 +72,7 @@ class DocumentResultMixin(_Base):
     # ---- 宿主契约：方法（由执行编排域提供）----
     if TYPE_CHECKING:
         def _clear_injected_env(self) -> None: ...
+        def _refresh_mode_controls(self, busy: bool = False) -> None: ...
     @Slot(str)
     def _on_stage_started(self, stage: str) -> None:
         self._stage_label.setText(f"⏳ {stage}...")
@@ -148,8 +153,7 @@ class DocumentResultMixin(_Base):
         self._execute_btn.setText(_("重新执行"))
         self._execute_btn.setEnabled(True)
         self._scan_btn.setEnabled(True)
-        self._template_combo.setEnabled(True)
-        self._ocr_checkbox.setEnabled(True)
+        self._refresh_mode_controls()
 
         result_data = result if isinstance(result, dict) else {}
         status = result_data.get("status", {})
@@ -157,6 +161,8 @@ class DocumentResultMixin(_Base):
 
         lines: list[str] = []
         lines.append(_("=== PDF 处理完成 ==="))
+        if generation := result_data.get("confirmed_generation"):
+            lines.append(_("本批确认代 {0}").format(generation))
         if failures:
             lines.append("")
             lines.append(_(f"⚠ 部分阶段失败（{len(failures)} 处）："))
@@ -222,8 +228,7 @@ class DocumentResultMixin(_Base):
         self._execute_btn.setText(_("▶ 开始处理"))
         self._execute_btn.setEnabled(True)
         self._scan_btn.setEnabled(True)
-        self._template_combo.setEnabled(True)
-        self._ocr_checkbox.setEnabled(True)
+        self._refresh_mode_controls()
 
         self._result_text.setText(msg if cancelled else _(f"处理失败:\n{msg}"))
         self._result_group.setVisible(True)
@@ -247,8 +252,32 @@ class DocumentResultMixin(_Base):
             self._cancel_btn.setEnabled(False)
             # 仅由终态信号恢复控件，避免旧线程 finished 改动下一批界面。
 
+    def _read_confirmed_view(self) -> dict | None:
+        from ..pdfx.confirmed_generation import confirmed_status
+
+        if self._confirmed_project is None:
+            return None
+        try:
+            return confirmed_status(self._confirmed_project)
+        except (OSError, ValueError, RuntimeError, sqlite3.Error, KeyError, TypeError, YAMLError):
+            self._confirmed_label.setText(_("当前确认代无法核验；未打开任何目录或文件"))
+            return None
+
+    def _open_confirmed(self, document: str | None) -> None:
+        state = self._read_confirmed_view()
+        if state is None:
+            return
+        if state["status"] != "confirmed":
+            self._confirmed_label.setText(_("当前项目没有已确认的交付"))
+            return
+        location = state["summary"]["files"][document] if document else state["output_dir"]
+        QDesktopServices.openUrl(QUrl.fromLocalFile(location))
+
     @Slot()
     def _open_output_dir(self) -> None:
+        if self._confirmed_project is not None:
+            self._open_confirmed(None)
+            return
         if self._temp_dir:
             output = os.path.join(self._temp_dir, "output")
             if os.path.isdir(output):
@@ -260,6 +289,9 @@ class DocumentResultMixin(_Base):
 
     @Slot()
     def _open_excel(self) -> None:
+        if self._confirmed_project is not None:
+            self._open_confirmed("excel")
+            return
         if not self._temp_dir:
             return
         import glob
@@ -288,5 +320,4 @@ class DocumentResultMixin(_Base):
         self._execute_btn.setText(_("▶ 开始处理"))
         self._execute_btn.setEnabled(bool(self._pdf_files))
         self._scan_btn.setEnabled(True)
-        self._template_combo.setEnabled(True)
-        self._ocr_checkbox.setEnabled(True)
+        self._refresh_mode_controls()

@@ -86,8 +86,12 @@ extraction:
 
 ### 未签候选的确认代（v3，默认不启用）
 
-- 原 pdf.extract 不变。confirm_generation=True 需要显式已核 SHA 的来源、完整 prepare、本地数字文本规则、关闭 OCR/AI。确认代缺正文、表格/Excel、源快照或读回核验失败，一律不切代。
+- 原 pdf.extract 不变。confirm_generation=True 需要显式已核 SHA 的来源、完整 prepare、本地数字文本规则、关闭 OCR/AI。所有所选原件和每个物理页须已完成原生文本解析，且既有解析器没有标为需 OCR、正文不为空；TXT 页眉或空报表不能代替正文。缺表格/Excel、原件快照或读回校验失败，也不切代。
 - 独立项目 work_dir/confirmed-v1/current.json 是唯一确认记录。generations/<generation>/manifest.json 绑定来源、配置摘要、独立 SQLite 快照及完整文件清单；host_run_id 为宿主传入的一次运行标识（或 null）。只有切成功才返回 confirmed_generation，不认尝试目录。
 - 人工复核可显式使用 pdf.apply_review 的 confirm_generation=True、expected_generation、config_path、review_path；在确定当前代和规则后才写下一份私有库，成功后确认下一代。已确认库和原件不原地改写。该合同不替换旧的 Tk/Qt、旧 CLI 读者，不等同正式签名准入、OCR/组件验收或断电恢复承诺。试验失败的未确认目录可留给诊断，不能作为结果打开。
 
 确认前的最后一次停止检查之后，不再调用外部回调。按和读者完全相同的规则核验整个新代，再比对原配置与当前指针；未登记的文件、目录或不一致均不得切代。若用户已修改项目配置，旧代不被覆盖；复用旧复核仍要求其对应配置和原件。此保证限于受同一项目租约约束的正常调用。
+
+候选 Qt 文档工作台可通过“打开确认项目…”选已有 PDF 项目 YAML，以明确启用同一确认代。选中后扫描其输入目录，或拖入该目录内的文件；暂存副本不能替代真实已选原件。此模式仅支持数字文本，隐藏普通模板/OCR 路线的自动选择，取消后“当前确认”仍列上一次已确认结果，独立显示本次取消。打开目录、Excel、查看状态及人工复核都通过同一个确认记录；选“回到普通模式”恢复原流程。配置变更后仍符合确认模式且继续使用同一工作目录时，可以核验旧产物；复核仍要求与当前确认代保存的配置摘要一致。
+
+已有 PDF CLI 的 status --confirmed 读取同一确认代，export --confirmed 只列出已确认文件（不会重新导出），apply-review --confirmed --generation ID --file <复核表> 拒绝已经不是当前的代。请配合 --config <现有项目 YAML>。不带 --confirmed 时命令仍走普通流程，不因发现确认指针而自动启用。本候选未迁移宿主独立 Tk 窗口。

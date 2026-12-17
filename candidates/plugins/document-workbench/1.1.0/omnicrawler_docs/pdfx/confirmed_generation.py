@@ -76,7 +76,9 @@ def _under(base, name):
         not leaf.parts
         or leaf.is_absolute()
         or leaf.as_posix() != name
-        or any(part in {".", ".."} or ":" in part or "\\" in part for part in leaf.parts)
+        or any(
+            part in {".", ".."} or ":" in part or "\\" in part for part in leaf.parts
+        )
     ):
         raise ValueError("代内路径无效")
     return base.joinpath(*leaf.parts)
@@ -106,7 +108,9 @@ def _metadata(path):
 
 
 def _write(path, value):
-    data = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True).encode("utf-8")
+    data = json.dumps(
+        value, ensure_ascii=False, allow_nan=False, sort_keys=True
+    ).encode("utf-8")
     if len(data) > _RECEIPT_MAX:
         raise ValueError("工作台确认回执过大")
     _plain(path.parent, directory=True)
@@ -150,7 +154,9 @@ def _read_inventory(generation_root, files):
     for name in expected:
         _under(generation_root, name)
         directories.update(
-            part.as_posix() for part in PurePosixPath(name).parents if part != PurePosixPath(".")
+            part.as_posix()
+            for part in PurePosixPath(name).parents
+            if part != PurePosixPath(".")
         )
     observed = set()
     stack = [generation_root]
@@ -172,7 +178,11 @@ def _read_inventory(generation_root, files):
 def _read_generation(root, config, pointer, expected_summary=None):
     """Identical checks before publication and when reopening a finalized generation."""
     generation, project_id = pointer["generation"], pointer["project_id"]
-    if pointer["schema"] != 1 or not _ID.fullmatch(generation) or not _ID.fullmatch(project_id):
+    if (
+        pointer["schema"] != 1
+        or not _ID.fullmatch(generation)
+        or not _ID.fullmatch(project_id)
+    ):
         raise ValueError("当前工作台确认记录无效")
     generations = root / "generations"
     _plain(generations, directory=True)
@@ -217,15 +227,79 @@ def _read_generation(root, config, pointer, expected_summary=None):
     }
     if allowed != files.keys():
         raise ValueError("当前工作台确认件不完整（清单超出本代交付与原件）")
-    return manifest, generation_root
+    _require_native_pages(generation_root / _DATABASE, project_id, sources)
+    return manifest, generation_root, summary
+
+
+def _require_native_pages(snapshot: Path, project_id: str, sources: list[dict]) -> None:
+    """Use the parser's persisted decision, not PDF suffixes, TXT headers or guessed thresholds."""
+    expected = {item["sha256"] for item in sources}
+    with closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)) as con:
+        con.execute("PRAGMA query_only=ON")
+        con.execute("PRAGMA trusted_schema=OFF")
+        identity = con.execute("SELECT project_id FROM project_identity WHERE singleton=1").fetchone()
+        if identity != (project_id,):
+            raise ValueError("本代工作库与已确认项目不符，未确认本批交付")
+        # Existing page PK is (doc_id,page_no), so count and endpoints also detect gaps.
+        documents = con.execute("""
+            SELECT d.doc_id, d.sha256, d.status, d.page_count, COUNT(p.page_no),
+                   MIN(p.page_no), MAX(p.page_no),
+                   SUM(CASE WHEN p.parse_method='native'
+                                  AND p.ocr_status='not_needed'
+                                  AND typeof(p.needs_ocr)='integer' AND p.needs_ocr=0
+                                  AND p.printable_chars>0
+                                  AND length(trim(p.native_text, char(9)||char(10)||char(13)||' '))>0
+                                  AND length(trim(p.final_text, char(9)||char(10)||char(13)||' '))>0
+                            THEN 1 ELSE 0 END)
+              FROM documents d
+              LEFT JOIN pages p ON p.doc_id=d.doc_id
+             WHERE d.active=1
+             GROUP BY d.doc_id, d.sha256, d.status, d.page_count
+        """).fetchall()
+    if {row[0] for row in documents} != expected or any(
+        doc_id != digest
+        or status not in {"extracted", "extracted_no_data"}
+        or type(physical) is not int
+        or physical < 1
+        or (count, first, last, native) != (physical, 1, physical, physical)
+        for doc_id, digest, status, physical, count, first, last, native in documents
+    ):
+        raise ValueError("本批含缺页、需要 OCR 或未取得原生正文的页，未确认本批交付")
 
 
 def _current(root, config):
     raw = _pointer(root)
     if raw is None:
         return None
-    manifest, generation_root = _read_generation(root, config, json.loads(raw))
-    return manifest, generation_root, raw
+    manifest, generation_root, summary = _read_generation(root, config, json.loads(raw))
+    return manifest, generation_root, raw, summary
+
+
+def confirmed_project_input(config_path) -> Path:
+    """Validate eligibility and give the window the configured input directory without starting work."""
+    config, _, _ = _project(config_path)
+    return config.input_dir
+
+
+def confirmed_status(config_path):
+    """Only an explicit caller opens the verified project generation. Never migrate or write."""
+    config, root, digest = _project(config_path)
+    try:
+        current = _current(root, config)
+    except FileNotFoundError:
+        if root.exists() or root.is_symlink():
+            raise
+        current = None
+    if current is None:
+        return {"status": "not_confirmed"}
+    manifest, generation_root, _, summary = current
+    return {
+        "status": "confirmed",
+        "generation": manifest["generation"],
+        "config_matches": digest == manifest["config_sha256"],
+        "output_dir": str(generation_root / "output"),
+        "summary": summary,
+    }
 
 
 def _project(config_path):
@@ -288,12 +362,17 @@ def _capture_inputs(config, stage, selection, stop):
     budget = _MAX_BYTES
     for row in selection:
         _poll(stop)
-        original = _checked_path(Path(row["file_path"]), config.input_dir, config.work_dir / "originals")
+        original = _checked_path(
+            Path(row["file_path"]), config.input_dir, config.work_dir / "originals"
+        )
         digest, source_url = row["sha256"], row.get("source_url")
         if (
             not isinstance(digest, str)
             or not _SHA.fullmatch(digest)
-            or (source_url is not None and (not isinstance(source_url, str) or len(source_url) > 4096))
+            or (
+                source_url is not None
+                and (not isinstance(source_url, str) or len(source_url) > 4096)
+            )
         ):
             raise ValueError("本次已验证来源摘要或 URL 不合法")
         source_url = source_url.strip() or None if source_url else None
@@ -325,7 +404,9 @@ def _capture_inputs(config, stage, selection, stop):
 
 def _backup(from_database, target):
     """Closed standalone bytes: readers never borrow or depend on a WAL."""
-    with closing(sqlite3.connect(from_database.as_uri() + "?mode=ro", uri=True)) as source:
+    with closing(
+        sqlite3.connect(from_database.as_uri() + "?mode=ro", uri=True)
+    ) as source:
         source.execute("PRAGMA query_only=ON")
         source.execute("PRAGMA trusted_schema=OFF")
         with closing(sqlite3.connect(target)) as dest:
@@ -365,19 +446,29 @@ def _verify_output(stage, summary, sources, known_receipts=None):
         if key != "summary" and entry["sha256"] != summary["sha256"][key]:
             raise ValueError("工作台交付文件摘要不符")
     counts = Counter(
-        (str(_under(stage, r["snapshot"])), r["sha256"], r["source_url"] or "") for r in sources
+        (str(_under(stage, r["snapshot"])), r["sha256"], r["source_url"] or "")
+        for r in sources
     )
     with Path(files["sources_csv"]).open(encoding="utf-8-sig", newline="") as stream:
-        observed = Counter((r["原始路径"], r["文档ID"], r["来源URL"]) for r in csv.DictReader(stream))
+        observed = Counter(
+            (r["原始路径"], r["文档ID"], r["来源URL"]) for r in csv.DictReader(stream)
+        )
     if counts != observed:
         raise ValueError("交付来源与本代原件不符")
     with Path(files["text_manifest"]).open(encoding="utf-8-sig", newline="") as stream:
         text_seen = set()
         for row in csv.DictReader(stream):
             path = Path(row["TXT路径"])
-            if path.parent != output / "text" or path in declared or row["文档ID"] in text_seen:
+            if (
+                path.parent != output / "text"
+                or path in declared
+                or row["文档ID"] in text_seen
+            ):
                 raise ValueError("正文清单出现跨代或重复项目")
-            if proof(path) != {"size": int(row["TXT字节数"]), "sha256": row["TXT_SHA256"]}:
+            if proof(path) != {
+                "size": int(row["TXT字节数"]),
+                "sha256": row["TXT_SHA256"],
+            }:
                 raise ValueError("独立正文回读校验失败")
             declared.add(path)
             text_seen.add(row["文档ID"])
@@ -390,7 +481,9 @@ def _verify_output(stage, summary, sources, known_receipts=None):
 
 
 def _publish(config, root, stage, current, digest, sources, summary, host_run_id, stop):
-    previous, _, pointer_before = current if current is not None else (None, None, None)
+    previous, _, pointer_before, _ = (
+        current if current is not None else (None, None, None, None)
+    )
     _poll(stop)
     if sha256_file(config.path) != digest:
         raise ValueError("项目配置在准备期间改变，不替换上一代")
@@ -399,8 +492,13 @@ def _publish(config, root, stage, current, digest, sources, summary, host_run_id
     for row in sources:
         if _receipt(_under(stage, row["snapshot"]))["sha256"] != row["sha256"]:
             raise ValueError("本代原件快照已改变，未确认")
-    all_files = output | {snapshot} | {_under(stage, row["snapshot"]) for row in sources}
-    if len(all_files) > _MAX_FILES or sum(_plain(p).st_size for p in all_files) > _MAX_BYTES:
+    all_files = (
+        output | {snapshot} | {_under(stage, row["snapshot"]) for row in sources}
+    )
+    if (
+        len(all_files) > _MAX_FILES
+        or sum(_plain(p).st_size for p in all_files) > _MAX_BYTES
+    ):
         raise ValueError("确认代产物超过限额")
     for path in sorted(all_files):
         _plain(path)
@@ -417,7 +515,9 @@ def _publish(config, root, stage, current, digest, sources, summary, host_run_id
         "database": _DATABASE,
         "output": "output",
         "summary": _SUMMARY,
-        "files": {p.relative_to(stage).as_posix(): _receipt(p) for p in sorted(all_files)},
+        "files": {
+            p.relative_to(stage).as_posix(): _receipt(p) for p in sorted(all_files)
+        },
         "sources": sources,
     }
     sha = _write(stage / "manifest.json", manifest)
@@ -446,18 +546,29 @@ def _rebind_db(db, stage, sources, old_stage=None):
     with db.transaction() as conn:
         if old_stage is not None:
             owned = {
-                (str(_under(old_stage, r["snapshot"])), str(_under(stage, r["snapshot"]))) for r in sources
+                (
+                    str(_under(old_stage, r["snapshot"])),
+                    str(_under(stage, r["snapshot"])),
+                )
+                for r in sources
             }
             for before, after in sorted(owned):
-                conn.execute("UPDATE documents SET primary_path=? WHERE primary_path=?", (after, before))
                 conn.execute(
-                    "UPDATE document_sources SET source_path=? WHERE source_path=?", (after, before)
+                    "UPDATE documents SET primary_path=? WHERE primary_path=?",
+                    (after, before),
                 )
                 conn.execute(
-                    "UPDATE source_observations SET source_path=? WHERE source_path=?", (after, before)
+                    "UPDATE document_sources SET source_path=? WHERE source_path=?",
+                    (after, before),
+                )
+                conn.execute(
+                    "UPDATE source_observations SET source_path=? WHERE source_path=?",
+                    (after, before),
                 )
         for digest, path in paths.items():
-            conn.execute("UPDATE documents SET snapshot_path=? WHERE doc_id=?", (path, digest))
+            conn.execute(
+                "UPDATE documents SET snapshot_path=? WHERE doc_id=?", (path, digest)
+            )
 
 
 def extract_confirmed(
@@ -488,7 +599,9 @@ def extract_confirmed(
             current = _current(root, config)
             previous = current[0] if current else None
             stage = _new_root(root)
-            local, sources = _capture_inputs(config, stage, selected_sources, should_stop)
+            local, sources = _capture_inputs(
+                config, stage, selected_sources, should_stop
+            )
             with TemporaryDirectory(dir=root, prefix="prepare-") as tmp:
                 work = Path(tmp)
                 working = replace(
@@ -521,7 +634,15 @@ def extract_confirmed(
                     _rebind_db(db, stage, sources)
                 _backup(working.database, stage / _DATABASE)
             generation = _publish(
-                config, root, stage, current, digest, sources, result["export"], host_run_id, should_stop
+                config,
+                root,
+                stage,
+                current,
+                digest,
+                sources,
+                result["export"],
+                host_run_id,
+                should_stop,
             )
             return {**result, "confirmed_generation": generation}
     except _Cancelled:
@@ -530,14 +651,16 @@ def extract_confirmed(
 
 def review_confirmed(config_path, review_path, expected_generation):
     """Apply a decision only to the requested current generation, then confirm a private successor."""
-    if not isinstance(expected_generation, str) or not _ID.fullmatch(expected_generation):
+    if not isinstance(expected_generation, str) or not _ID.fullmatch(
+        expected_generation
+    ):
         raise ValueError("人工复核需要明确的当前确认代")
     config, root, digest = _project(config_path)
     with _lock(root):
         current = _current(root, config)
         if current is None or current[0]["generation"] != expected_generation:
             raise ValueError("人工复核不属于当前确认代")
-        previous, parent, _ = current
+        previous, parent, _, _ = current
         if digest != previous["config_sha256"]:
             raise ValueError("项目配置改变，请重新抽取并导出复核表")
         with TemporaryDirectory(dir=root, prefix="review-") as tmp:
@@ -553,19 +676,37 @@ def review_confirmed(config_path, review_path, expected_generation):
             with Database(working.database) as db:
                 reviewed = apply_review(working, db, review_path)
                 if not reviewed["accepted"] and not reviewed["rejected"]:
-                    return {"ok": True, "result": reviewed, "confirmed_generation": expected_generation}
+                    return {
+                        "ok": True,
+                        "result": reviewed,
+                        "confirmed_generation": expected_generation,
+                    }
                 stage = _new_root(root)
                 copied = set()
                 sources = previous["sources"]
                 for row in sources:
                     name = row["snapshot"]
                     if name not in copied:
-                        _copy_input(_under(parent, name), _under(stage, name), row["sha256"], _MAX_BYTES)
+                        _copy_input(
+                            _under(parent, name),
+                            _under(stage, name),
+                            row["sha256"],
+                            _MAX_BYTES,
+                        )
                         copied.add(name)
                 _rebind_db(db, stage, sources, old_stage=parent)
-                working = replace(working, input_dir=stage / "inputs", output_dir=stage / "output")
+                working = replace(
+                    working, input_dir=stage / "inputs", output_dir=stage / "output"
+                )
                 text_export = export_text_stage(working, db)
                 summary = export_stage(working, db, text_export=text_export)
             _backup(working.database, stage / _DATABASE)
-        generation = _publish(config, root, stage, current, digest, sources, summary, None, None)
-        return {"ok": True, "result": reviewed, "confirmed_generation": generation, "export": summary}
+        generation = _publish(
+            config, root, stage, current, digest, sources, summary, None, None
+        )
+        return {
+            "ok": True,
+            "result": reviewed,
+            "confirmed_generation": generation,
+            "export": summary,
+        }
