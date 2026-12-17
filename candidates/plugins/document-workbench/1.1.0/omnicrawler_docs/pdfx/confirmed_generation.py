@@ -40,17 +40,18 @@ _RECEIPT_MAX = 512 * 1024
 _DATABASE = "snapshot.sqlite3"
 _SUMMARY = "output/summary.json"
 _LOGGER = logging.getLogger(__name__)
+# Confirmed only: this wire map matches the host's independent readback.
 _REQUIRED = {
-    "results_csv",
-    "review_csv",
-    "long_csv",
-    "documents_csv",
-    "errors_csv",
-    "excel",
-    "pages_jsonl",
-    "text_manifest",
-    "sources_csv",
-    "summary",
+    "results_csv": "output/results.csv",
+    "review_csv": "output/review_queue.csv",
+    "long_csv": "output/field_values_long.csv",
+    "documents_csv": "output/documents.csv",
+    "errors_csv": "output/errors.csv",
+    "excel": "output/extraction_results.xlsx",
+    "pages_jsonl": "output/pages.jsonl",
+    "text_manifest": "output/text_manifest.csv",
+    "sources_csv": "output/sources.csv",
+    "summary": _SUMMARY,
 }
 
 
@@ -520,8 +521,7 @@ def _verify_output(stage, summary, sources, known_receipts=None):
     on_disk = json.loads(_metadata(stage / _SUMMARY))
     if (
         summary != on_disk
-        or set(files) != _REQUIRED
-        or files["summary"] != str(stage / _SUMMARY)
+        or files != {role: str(_under(stage, rel)) for role, rel in _REQUIRED.items()}
         or set(summary["sha256"]) != set(files) - {"summary"}
     ):
         raise ValueError("确认模式需要完整的正文、表格和汇总")
