@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
+import os
 import re
+import stat
 import threading
 from dataclasses import dataclass, field
 from datetime import date
@@ -145,6 +148,75 @@ def normalize_percent(raw: str) -> tuple[str | None, str]:
     return text, "%"
 
 
+# This pin covers only the fixed public payload, not host trust or project files.
+# Update together with the reviewed LF package asset if that asset changes.
+_BUILTIN_ENTITY_REFERENCE = "builtin:pdf/entity_master.csv"
+_BUILTIN_ENTITY_SHA256 = "1b4cec06b618d898edfa4473168c243e81bfd3e3fd4bc1f33150968bb4fb0006"
+_BUILTIN_ENTITY_LIMIT = 64 * 1024
+
+
+def _parse_entity_aliases(handle) -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    for row in csv.DictReader(handle):
+        canonical = (row.get("standard_name") or "").strip()
+        if not canonical:
+            continue
+        aliases[canonical.casefold()] = canonical
+        for alias in (row.get("aliases") or "").split("|"):
+            if alias.strip():
+                aliases[alias.strip().casefold()] = canonical
+    return aliases
+
+
+def _fixed_builtin_entity_aliases() -> dict[str, str]:
+    """Read only the installed public resource; the host still authenticates the package."""
+    package = Path(__file__).parent.parent
+    templates = package / "templates"
+    pdf = templates / "pdf"
+    asset = pdf / "entity_master.csv"
+    error = "确认模式的内置实体对照表不可用或已改变"
+
+    def identity(info):
+        # Windows lstat and fstat can report different st_ctime_ns for the
+        # same unchanged handle. Compare reproducible identity and mtime.
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns)
+
+    def observe():
+        found = []
+        for location in (package, templates, pdf, asset):
+            info = location.lstat()
+            right_kind = stat.S_ISREG if location == asset else stat.S_ISDIR
+            if (not info.st_ino or not right_kind(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                raise ValueError(error)
+            # Do not bind to other files' directory-entry changes.
+            found.append(identity(info) if location == asset else (info.st_dev, info.st_ino))
+        return tuple(found)
+
+    # O_NOFOLLOW is not portable to Windows. Check the fixed package chain and
+    # the opened file before reading, then bind and verify the captured bytes.
+    # These checks do not claim OS isolation under a hostile concurrent rename.
+    try:
+        if not package.is_absolute():
+            raise ValueError(error)
+        before = observe()
+        with open(asset, "rb", opener=lambda name, flags: os.open(
+            name, flags | getattr(os, "O_NOFOLLOW", 0),
+        )) as handle:
+            opened = os.fstat(handle.fileno())
+            if (identity(opened) != before[-1] or opened.st_size > _BUILTIN_ENTITY_LIMIT
+                    or observe() != before):
+                raise ValueError(error)
+            payload = handle.read(_BUILTIN_ENTITY_LIMIT + 1)
+            if (len(payload) != opened.st_size or identity(os.fstat(handle.fileno())) != before[-1]
+                    or observe() != before or hashlib.sha256(payload).hexdigest() != _BUILTIN_ENTITY_SHA256):
+                raise ValueError(error)
+        with io.StringIO(payload.decode("utf-8-sig"), newline="") as stream:
+            return _parse_entity_aliases(stream)
+    except (OSError, UnicodeError, csv.Error):
+        raise ValueError(error) from None
+
+
 # Content-versioned cache: replacing a CSV while preserving timestamps must refresh aliases.
 _entity_cache: dict[str, tuple[str, dict[str, str]]] = {}
 _entity_lock = threading.Lock()
@@ -176,14 +248,7 @@ def _load_entities(csv_path: Path) -> dict[str, str]:
         aliases: dict[str, str] = {}
         if resolved.exists():
             with resolved.open("r", encoding="utf-8-sig", newline="") as handle:
-                for row in csv.DictReader(handle):
-                    canonical = (row.get("standard_name") or "").strip()
-                    if not canonical:
-                        continue
-                    aliases[canonical.casefold()] = canonical
-                    for alias in (row.get("aliases") or "").split("|"):
-                        if alias.strip():
-                            aliases[alias.strip().casefold()] = canonical
+                aliases = _parse_entity_aliases(handle)
         if _entity_content_digest(resolved) == content_digest:
             _entity_cache[cache_key] = (content_digest, aliases)
             while len(_entity_cache) > 8:
@@ -202,6 +267,15 @@ class EntityResolver:
         path_value = config.normalization.get("entity_master_csv")
         if not path_value:
             return cls({})
+        if config.confirmed_rules_only and path_value == _BUILTIN_ENTITY_REFERENCE:
+            aliases = _fixed_builtin_entity_aliases()
+        else:
+            aliases = cls._configured_aliases(config, path_value)
+        direct = {re.sub(r"\s+", "", key): value for key, value in aliases.items()}
+        return cls(aliases, direct)
+
+    @staticmethod
+    def _configured_aliases(config: ProjectConfig, path_value) -> dict[str, str]:
         path = (
             resolve_builtin_pdf_reference(str(path_value))
             if is_builtin_pdf_reference(str(path_value))
@@ -223,9 +297,7 @@ class EntityResolver:
             path = (base / path).resolve()
         if config.confirmed_rules_only and path.resolve().suffix.lower() != ".csv":
             raise ValueError("确认模式的实体对照表必须为 CSV")
-        aliases = _load_entities(path)
-        direct = {re.sub(r"\s+", "", key): value for key, value in aliases.items()}
-        return cls(aliases, direct)
+        return _load_entities(path)
 
     def resolve(self, raw: str) -> str:
         key = re.sub(r"\s+", "", raw).casefold()
