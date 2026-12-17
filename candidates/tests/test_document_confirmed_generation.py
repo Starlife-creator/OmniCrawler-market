@@ -505,3 +505,59 @@ def test_final_poll_cannot_change_bytes_of_a_declared_artifact(workbench):
     result = extract(workbench, "1402", host_run_id="fixture-B", should_stop=accidental_edit_after_manifest)
     assert touched and result.get("ok") is False and "确认件不完整" in result["error"]["message"]
     assert receipt(workbench)[1:] == (a, pointer) and old == file_state(path)
+
+
+@pytest.mark.parametrize("failure", ["cancel", "review_error", "pointer_changed", "hold_unavailable"])
+def test_only_owned_unpublished_stage_moves_to_private_hold(workbench, monkeypatch, failure):
+    from omnicrawler_docs.pdfx import confirmed_generation as generation
+
+    extract(workbench)
+    original, manifest, pointer = receipt(workbench)
+    old = file_state(original)
+    root = original.parents[1]
+    held = root / "held-unconfirmed"
+    unrelated = original.parent / ("f" * 32)
+    unrelated.mkdir()
+    (unrelated / "keep").write_bytes(b"unrelated owned QA fixture")
+    before = {p.name for p in original.parent.iterdir()}
+    if failure == "hold_unavailable":
+        held.write_bytes(b"preexisting owned QA fixture")
+    events = []
+
+    def stop_after_input(stage, value):
+        if stage == "ingest":
+            events.append(stage)
+            if failure == "pointer_changed":
+                (root / "current.json").write_bytes(pointer + b"\n")
+
+    if failure == "review_error":
+        def reject_publish(*args, **kwargs):
+            raise ValueError("owned QA review failure before publish")
+
+        monkeypatch.setattr(generation, "_publish", reject_publish)
+        failed = review(workbench, manifest["generation"], decision(original))
+        assert failed["ok"] is False
+        assert "owned QA review failure before publish" in failed["error"]["message"]
+    else:
+        stopped = extract(
+            workbench, "1402", callback=stop_after_input, should_stop=lambda: bool(events)
+        )
+        assert events and stopped == {"stopped": True, "cancelled": True}
+
+    assert file_state(original) == old
+    assert (unrelated / "keep").read_bytes() == b"unrelated owned QA fixture"
+    assert receipt(workbench)[2] == pointer + (b"\n" if failure == "pointer_changed" else b"")
+    after = {p.name for p in original.parent.iterdir()}
+    if failure in {"pointer_changed", "hold_unavailable"}:
+        assert len(after - before) == 1 and before <= after
+        if failure == "hold_unavailable":
+            assert held.read_bytes() == b"preexisting owned QA fixture"
+        else:
+            assert not held.exists()
+    else:
+        assert after == before, "unconfirmed stage remained under generations"
+        (moved_input,) = held.glob("generation-*/*/inputs/*/*.pdf")
+        assert moved_input.read_bytes() == (
+            workbench[2].read_bytes() if failure == "cancel"
+            else next((original / "inputs").glob("*/*.pdf")).read_bytes()
+        )

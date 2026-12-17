@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -13,7 +14,7 @@ from collections import Counter
 from contextlib import closing, contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from uuid import uuid4
 
 from .config import (
@@ -38,6 +39,7 @@ _MAX_BYTES = 64 * 1024 * 1024
 _RECEIPT_MAX = 512 * 1024
 _DATABASE = "snapshot.sqlite3"
 _SUMMARY = "output/summary.json"
+_LOGGER = logging.getLogger(__name__)
 _REQUIRED = {
     "results_csv",
     "review_csv",
@@ -354,6 +356,72 @@ def _new_root(root):
     return stage
 
 
+def _hold_unconfirmed(root, root_identity, stage, stage_identity, pointer_before):
+    """Move only this operation's still-unpublished directory; never sweep or delete."""
+    if stage.parent != root / "generations" or not _ID.fullmatch(stage.name):
+        raise ValueError("工作台暂存归属不明")
+    if not os.path.samestat(root_identity, _plain(root, directory=True)):
+        raise ValueError("工作台确认目录已改变")
+    _plain(stage.parent, directory=True)
+    if not os.path.samestat(stage_identity, _plain(stage, directory=True)):
+        raise ValueError("工作台暂存目录已改变")
+    if _pointer(root) != pointer_before or (
+        pointer_before is not None and json.loads(pointer_before)["generation"] == stage.name
+    ):
+        raise ValueError("工作台当前确认记录已改变")
+
+    held = root / "held-unconfirmed"
+    held.mkdir(mode=0o700, exist_ok=True)
+    held_identity = _plain(held, directory=True)
+    if held_identity.st_dev != stage_identity.st_dev:
+        raise ValueError("工作台暂存不能跨卷移动")
+    slot = Path(mkdtemp(prefix="generation-", dir=held))
+    slot_identity = _plain(slot, directory=True)
+    dest = slot / stage.name
+    # The absent leaf is inside an exclusive, owner-only slot; there is no
+    # cooperative contender. Do not claim protection against hostile local races.
+    if (
+        not os.path.samestat(root_identity, _plain(root, directory=True))
+        or not os.path.samestat(held_identity, _plain(held, directory=True))
+        or not os.path.samestat(slot_identity, _plain(slot, directory=True))
+        or not os.path.samestat(stage_identity, _plain(stage, directory=True))
+        or _pointer(root) != pointer_before
+    ):
+        raise ValueError("工作台暂存归属在移动前改变")
+    try:
+        dest.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise FileExistsError("工作台暂存保留位置已存在")
+    stage.rename(dest)
+
+
+@contextmanager
+def _generation_stage(root):
+    """Register only stages allocated during this call, while the writer lease is held."""
+    root_identity = _plain(root, directory=True)
+    owned = None
+
+    def allocate(current):
+        nonlocal owned
+        if owned is not None:
+            raise RuntimeError("单次工作台执行不能创建多个暂存代")
+        stage = _new_root(root)
+        owned = stage, _plain(stage, directory=True), current[2] if current else None
+        return stage
+
+    try:
+        yield allocate
+    except BaseException:
+        if owned is not None:
+            try:
+                _hold_unconfirmed(root, root_identity, *owned)
+            except Exception:  # A retention error must not obscure the primary result.
+                _LOGGER.warning("工作台未确认暂存仍保留原位：不能安全核实暂存归属或移动")
+        raise
+
+
 def _copy_input(source, dest, digest, ceiling):
     expected = _plain(source)
     if expected.st_size > ceiling:
@@ -616,10 +684,10 @@ def extract_confirmed(
     config, root, digest = _project(config_path)
     try:
         _poll(should_stop)
-        with _lock(root):
+        with _lock(root), _generation_stage(root) as allocate:
             current = _current(root, config)
             previous = current[0] if current else None
-            stage = _new_root(root)
+            stage = allocate(current)
             local, sources = _capture_inputs(
                 config, stage, selected_sources, should_stop
             )
@@ -677,7 +745,7 @@ def review_confirmed(config_path, review_path, expected_generation):
     ):
         raise ValueError("人工复核需要明确的当前确认代")
     config, root, digest = _project(config_path)
-    with _lock(root):
+    with _lock(root), _generation_stage(root) as allocate:
         current = _current(root, config)
         if current is None or current[0]["generation"] != expected_generation:
             raise ValueError("人工复核不属于当前确认代")
@@ -702,7 +770,7 @@ def review_confirmed(config_path, review_path, expected_generation):
                         "result": reviewed,
                         "confirmed_generation": expected_generation,
                     }
-                stage = _new_root(root)
+                stage = allocate(current)
                 copied = set()
                 sources = previous["sources"]
                 for row in sources:
