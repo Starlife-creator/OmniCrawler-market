@@ -70,7 +70,7 @@ PLUGIN_METADATA = {
     ],
     "license": "Apache-2.0",
     "execution_mode": "in_process",
-    "min_core_version": "1.0.2",
+    "min_core_version": "1.3.2",
 }
 
 

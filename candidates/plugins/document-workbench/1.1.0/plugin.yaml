@@ -35,6 +35,6 @@ license: Apache-2.0
 # 安装时需要逐台机器审批：plugins.in_process_allowlist（带 expires）
 # 且插件须位于 plugins.trusted_local_dirs 内，否则 fail-closed 降级 subprocess。
 execution_mode: in_process
-min_core_version: 1.1.0
-compatible_core: '>=1.0.2'
+min_core_version: 1.3.2
+compatible_core: '>=1.3.2'
 updated_at: '2026-11-17'
