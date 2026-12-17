@@ -17,10 +17,39 @@ from typing import Any
 from .paths import safe_relative_path
 from .signing import verify_against_roots
 
+if __package__ and "." in __package__:  # tools.catalog_lib
+    from ..check_component_recipes import _recipe_digest
+else:  # standalone tools/ on sys.path
+    from check_component_recipes import _recipe_digest
+
 # 组件另按索引和 manifest 选取，不递归复制维护者工作区中的未登记文件。
 SNAPSHOT_ENTRIES = ("authors", "keys", "plugins", "templates")
 SNAPSHOT_FILES = ("catalog.json", "catalog.json.sig")
 DEFAULT_MAX_AGE_HOURS = 24 * 30  # 30 天：超过即视为陈旧快照（可调用方覆盖）
+
+
+def _check_recipe_binding(root: Path, item: dict[str, Any], files: set[Path]) -> None:
+    """Compare already-checked local paths to the index, not to a package's self-report."""
+    if "recipe_digest" not in item:
+        return  # Older indexes with no recipe pin retain their material-presence check.
+    recipe_path = Path(item["recipe_file"])
+    expected = item["recipe_digest"]
+
+    def read_object(relative: Path) -> dict[str, Any]:
+        try:
+            document = json.loads((root / relative).read_text(encoding="utf-8"))
+        except ValueError as exc:
+            raise ValueError(f"{relative.as_posix()} 不是有效 JSON") from exc
+        if not isinstance(document, dict):
+            raise TypeError(f"{relative.as_posix()} 必须为 JSON 对象")
+        return document
+
+    if _recipe_digest(read_object(recipe_path)) != expected:
+        raise ValueError(f"{recipe_path.as_posix()} 与目录 recipe_digest 不一致")
+    # The optional author lock names its target recipe. This does not authenticate its contents.
+    lock = recipe_path.with_name("deps.lock.json")
+    if lock in files and read_object(lock).get("recipe_digest") != expected:
+        raise ValueError(f"{lock.as_posix()} 与目录 recipe_digest 不一致")
 
 
 def _component_package_files(root: Path, item: dict[str, Any]) -> set[Path]:
@@ -57,6 +86,7 @@ def _component_package_files(root: Path, item: dict[str, Any]) -> set[Path]:
     for name in ("deps.lock.json", "package.manifest.maintainer.sig"):
         if (root / package_dir / name).exists():
             include(name, package_dir)
+    _check_recipe_binding(root, item, files)
     return files
 
 
@@ -118,7 +148,7 @@ def verify_snapshot(
 ) -> tuple[bool, list[str]]:
     """复核离线快照：签名 fail-closed 缺失即拒绝；新鲜度按策略给出陈旧告警/拒绝。
 
-    返回 ``(ok, findings)``。缺 ``catalog.json.sig`` / 签名无效 / catalog 缺失、已索引组件材料不齐为
+    返回 ``(ok, findings)``。缺 ``catalog.json.sig`` / 签名无效 / catalog 缺失、已索引组件材料不齐或已声明的配方摘要不符为
     错误级 findings；陈旧仅在 ``require_fresh=True`` 时阻断，否则仅告警。
     """
     findings: list[str] = []

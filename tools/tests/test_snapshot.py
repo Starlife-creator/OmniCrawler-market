@@ -182,3 +182,36 @@ def test_export_never_mixes_an_old_component_or_writes_into_the_source(
         output = capsys.readouterr().out
         assert reason in output and "[OK]" not in output
     assert not nested.exists() and stale.read_bytes() == b"keep original" and not (old / "catalog.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("leaf", "wrong"),
+    [
+        ("recipe.json", b'{"version":"2"}'),
+        ("recipe.json", b"not json"),
+        ("deps.lock.json", b"[]"),
+        ("deps.lock.json", b'{"packages":["example"]}'),
+        ("deps.lock.json", b'{"recipe_digest":"another-recipe"}'),
+    ],
+)
+def test_snapshot_preflight_rejects_mixed_recipe_before_copy(
+    tmp_path: Path, leaf: str, wrong: bytes,
+) -> None:
+    # Exercise the real export preflight only. Export never authenticates the index.
+    source = tmp_path / "source"
+    package = source / "components/text/sample"
+    package.mkdir(parents=True)
+    digest = hashlib.sha256(b'{"name":"sample","version":"1"}').hexdigest()
+    entry = {"recipe_file": "components/text/sample/recipe.json", "recipe_digest": digest}
+    (source / "catalog.json").write_text(json.dumps({"components": [entry]}), encoding="utf-8")
+    (source / "catalog.json.sig").write_bytes(b"inert marker for export")
+    # A recipe pin, unlike a manifest member hash, is over canonical JSON.
+    (package / "recipe.json").write_bytes(b'{ "version": "1", "name": "sample" }\n')
+    export_snapshot(source, tmp_path / "without-optional-lock")
+    (package / "deps.lock.json").write_text(json.dumps({"recipe_digest": digest}), encoding="utf-8")
+    export_snapshot(source, tmp_path / "matching")
+    (package / leaf).write_bytes(wrong)
+    dest = tmp_path / "mixed"
+    with pytest.raises((ValueError, TypeError), match=leaf.replace(".", r"\.")):
+        export_snapshot(source, dest)
+    assert not dest.exists() and (package / leaf).read_bytes() == wrong
