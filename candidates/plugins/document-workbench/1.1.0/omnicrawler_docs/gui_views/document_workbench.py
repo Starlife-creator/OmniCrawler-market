@@ -428,6 +428,15 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
             return
         self._confirmed_project = None
         self._temp_dir = None
+        # A confirmed selection was made for local-only processing, not for
+        # the legacy execution policy. The visible directory is just a hint.
+        self._batch = None
+        self._pdf_files.clear()
+        self._file_list.clear()
+        self._file_count_label.clear()
+        self._state = "idle"
+        self._execute_btn.setEnabled(False)
+        self._scan_status.setText(_("已退出确认模式；请重新扫描或选择 PDF 再执行"))
         self._ocr_checkbox.setChecked(self._legacy_ocr_checked)
         self._confirmed_label.clear()
         self._result_group.hide()

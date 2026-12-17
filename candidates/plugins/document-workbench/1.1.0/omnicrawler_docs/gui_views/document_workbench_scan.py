@@ -273,7 +273,13 @@ class DocumentScanMixin(_Base):
 
     @Slot(object)
     def _apply_scan_result(self, batch: ScanBatch) -> None:
-        if self._close_requested:
+        # Do not let an obsolete queued success repopulate an invalidated batch.
+        if (
+            self._close_requested
+            or self._state != "scanning"
+            or self._scan_worker is None
+            or self.sender() is not self._scan_worker
+        ):
             return
         self._batch = batch
         self._dir_input.setText(str(batch.root))
