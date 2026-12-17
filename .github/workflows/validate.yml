@@ -106,10 +106,10 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
             python tools/generate_catalog.py --publish-check
-          elif ! git diff --quiet "${{ github.event.pull_request.base.sha }}"...HEAD -- plugins templates authors catalog.json catalog.json.sig; then
+          elif ! git diff --quiet "${{ github.event.pull_request.base.sha }}"...HEAD -- plugins templates authors components catalog.json catalog.json.sig; then
             python tools/generate_catalog.py --publish-check
           else
-            echo "仅投稿材料变化：正式发布门禁留待维护者发布提交。"
+            echo "未改正式发布输入：此 PR 跳过正式发布门禁。"
           fi
       - name: 多版本扫描回归检查
         run: python tools/check_scan_market.py
