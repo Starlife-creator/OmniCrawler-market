@@ -46,7 +46,10 @@ import importlib.util
 from pathlib import Path
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
+import sys
 import traceback
+from types import MemberDescriptorType, ModuleType
 from typing import Any
 
 PLUGIN_METADATA = {
@@ -262,6 +265,77 @@ def _explicit_flag(values: dict[str, Any], key: str) -> bool:
     return flag
 
 
+def _literal_dict_item(value: object, key: str) -> object:
+    if type(value) is not dict:
+        return None
+    return next((item for name, item in value.items() if type(name) is str and name == key), None)
+
+
+def _known_host_requested_confirmation() -> bool:
+    """Deny-only compatibility for a loaded host project; never load a config."""
+    facade_name = "omnicrawler.services.document_facade"
+    config_name = "omnicrawler.core.config"
+    facade = _literal_dict_item(sys.modules, facade_name)
+    config = _literal_dict_item(sys.modules, config_name)
+    if type(facade) is not ModuleType or type(config) is not ModuleType:
+        return False
+    for module, expected in ((facade, facade_name), (config, config_name)):
+        name = _literal_dict_item(vars(module), "__name__")
+        if type(name) is not str or name != expected:
+            return False
+    context = _literal_dict_item(vars(facade), "_ACTIVE_PROJECT")
+    cls = _literal_dict_item(vars(config), "AppConfig")
+    if type(context) is not ContextVar or type(cls) is not type:
+        return False
+    context_name, class_name = context.name, cls.__name__
+    if (
+        type(context_name) is not str or context_name != "pdf_host_project"
+        or type(class_name) is not str or class_name != "AppConfig"
+    ):
+        return False
+    declared_module = raw_slot = None
+    for name, value in vars(cls).items():
+        if type(name) is str:
+            if name == "__module__":
+                declared_module = value
+            elif name == "raw":
+                raw_slot = value
+    if type(declared_module) is not str or declared_module != config_name:
+        return False
+    active = context.get(None)
+    if type(active) is not cls or type(raw_slot) is not MemberDescriptorType:
+        return False
+    slot_name = raw_slot.__name__
+    if raw_slot.__objclass__ is not cls or type(slot_name) is not str or slot_name != "raw":
+        return False
+    try:
+        raw = raw_slot.__get__(active, cls)
+    except AttributeError:
+        return False
+    pdf = _literal_dict_item(_literal_dict_item(raw, "processors"), "pdf")
+    return _literal_dict_item(pdf, "require_confirmed_generation") is True
+
+
+def _lost_host_confirmation(operation: str, payload: dict[str, Any]) -> bool:
+    if operation == "pdf.load_config":
+        mode_present = _literal_dict_item(payload, "confirmed") is True
+    elif operation == "pdf.extract":
+        options = _literal_dict_item(payload, "kwargs")
+        run_id = _literal_dict_item(options, "host_run_id")
+        mode_present = (
+            _literal_dict_item(options, "confirm_generation") is True
+            and type(run_id) is str and bool(run_id)
+            and _literal_dict_item(options, "selected_sources") is not None
+        )
+    elif operation == "pdf.create_project":
+        # An explicit confirmed project must already exist; never create a
+        # legacy project on behalf of a host which dropped the opt-in.
+        mode_present = False
+    else:
+        return False
+    return not mode_present and _known_host_requested_confirmation()
+
+
 def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     """非注册类的辅助操作入口（自检 / 校验 / 状态 / 复核）。
 
@@ -273,6 +347,11 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     应该让用户看到原因继续操作，而不是让宿主当成崩溃。
     """
     try:
+        if _lost_host_confirmation(operation, payload):
+            return {"ok": False, "error": {
+                "code": "confirmed_host_upgrade_required",
+                "message": "宿主未传递本项目的确认代要求；请升级到已支持确认代的宿主。未转入工作台普通流程。",
+            }}
         if operation.startswith("pdf."):
             # Never reinterpret a misplaced opt-in as an ordinary request.
             nested = payload.get("kwargs")
