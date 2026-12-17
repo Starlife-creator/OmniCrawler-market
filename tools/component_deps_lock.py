@@ -159,30 +159,10 @@ def compute_closure(seed_packages: list[str]) -> dict[str, list[str]]:
     return edges
 
 
-def _required_distributions(recipe: dict) -> set[str]:
-    """Read only the host's direct required declarations; this is not an extras resolver."""
-    value = recipe.get("requires")
-    if value is None:
-        return set()
-    if isinstance(value, str):
-        value = [value]
-    if not isinstance(value, (list, dict)) or not value or (
-        isinstance(value, dict) and not all(isinstance(c, str) for c in value.values())
-    ):
-        raise ValueError("requires 必须是非空的包名列表或包名到版本约束字符串的映射")
-    if not all(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name.strip())
-               for name in value):
-        raise ValueError("requires 含非法发行包名")
-    normalized = {_normalize(name.strip()) for name in value}
-    if len(normalized) != len(value):
-        raise ValueError("requires 含重复发行包名")
-    return normalized
-
-
 def _wheel_identity_problems(recipe: dict, lock_path: Path) -> list[str]:
     """Extend the author's check without changing signed data or the legacy recipe gate."""
     try:
-        requirements = _required_distributions(recipe)
+        requirements = recipe_checks.required_distributions(recipe)
     except ValueError as error:
         return [str(error)]
     try:

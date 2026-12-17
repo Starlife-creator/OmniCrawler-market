@@ -5,6 +5,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ runpy.run_path(sys.argv[0],run_name="__main__")
 def _run(
     path: Path, binary_tag: str, *, precise: bool = False, declared: bool = True,
     top_abi: str | list[str] | None = None, cell_abi: tuple[str, ...] | None = ("cp313",),
+    adjust: Callable[[dict], None] | None = None,
 ):
     names = [f"owned_processor-1.0-{binary_tag}-win_amd64.whl", "owned_helpers-1.0-py3-none-any.whl"]
     recipe = {
@@ -40,6 +42,8 @@ def _run(
         if cell_abi is not None:
             detail["abi"] = list(cell_abi)
         recipe["platform_matrix"] = {"windows": {"x86_64": detail}}
+    if adjust is not None:
+        adjust(recipe)
     path.mkdir()
     raw=json.dumps(recipe, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     (path/"recipe.json").write_bytes(raw)
@@ -97,3 +101,177 @@ def test_cell_only_and_global_string_are_both_supported_contracts(tmp_path: Path
     global_only = _run(tmp_path / "global-only", "cp313-cp313", precise=True,
                        top_abi="cp313", cell_abi=None)
     assert global_only.returncode == 0 and not global_only.stderr, (global_only.stdout, global_only.stderr)
+
+
+def _cross_platform_direct(
+    recipe: dict, *, include_windows: bool, requires: object,
+    windows_format: str = "whl",
+) -> None:
+    recipe["platforms"] = ["windows", "linux"]
+    if requires is not None:
+        recipe["requires"] = requires
+    artifacts = recipe["artifacts"]
+    artifacts[0]["platforms"] = ["windows"]
+    artifacts.append({
+        **artifacts[0], "platforms": ["linux"],
+        "url": "https://example.invalid/wheels/owned_processor-1.0-cp313-abi3-manylinux_2_17_x86_64.whl",
+    })
+    artifacts[0]["format"] = windows_format
+    recipe["platform_matrix"] = {
+        "windows": {"x86_64": {"artifacts": [0, 1] if include_windows else [1]}},
+        "linux": {"x86_64": {"artifacts": [1, 2]}},
+    }
+
+
+def test_direct_dependency_cannot_disappear_from_one_explicit_cell(tmp_path: Path) -> None:
+    def run(name: str, *, include_windows: bool, requires: object, windows_format: str = "whl"):
+        return _run(
+            tmp_path / name, "cp313-abi3", top_abi="cp313",
+            adjust=lambda recipe: _cross_platform_direct(
+                recipe, include_windows=include_windows, requires=requires, windows_format=windows_format,
+            ),
+        )
+
+    missing = run("missing", include_windows=False, requires=["Owned.Processor"])
+    assert missing.returncode == 1 and not missing.stdout, (missing.stdout, missing.stderr)
+    assert "windows/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in missing.stderr
+    assert "linux/x86_64/cp313" not in missing.stderr
+
+    for name, include_windows, requires in (
+        ("list", True, ["Owned.Processor"]),
+        ("mapping", True, {"owned_processor": ">=1,<2"}),
+        ("string", True, "OWNED-PROCESSOR"),
+        ("legacy-no-direct", False, None),
+    ):
+        fixed = run(name, include_windows=include_windows, requires=requires)
+        assert fixed.returncode == 0 and not fixed.stderr, (fixed.stdout, fixed.stderr)
+
+    raw = run("raw", include_windows=True, requires=["owned-processor"], windows_format="raw")
+    assert raw.returncode == 1 and "windows/x86_64/cp313" in raw.stderr
+
+
+def test_direct_dependency_gate_does_not_interpret_environment_markers(tmp_path: Path) -> None:
+    marked = _run(tmp_path / "marked", "cp313-abi3", top_abi="cp313", adjust=lambda recipe: recipe.update({
+        "requires": {"owned-processor": ">=1; sys_platform == 'linux'"},
+    }))
+    assert marked.returncode == 1 and not marked.stdout
+    assert "requires 版本约束不支持环境标记" in marked.stderr
+
+
+
+def test_non_wheel_recipe_preserves_its_own_validation(tmp_path: Path) -> None:
+    def adjust(recipe: dict) -> None:
+        recipe["kind"] = "data"
+        recipe["requires"] = ["owned-processor"]
+        recipe["artifacts"] = [{
+            "url": "https://example.invalid/assets/owned-data.zip", "sha256": "b" * 64, "size": 100,
+        }]
+
+    valid = _run(tmp_path / "data", "cp313-abi3", adjust=adjust)
+    assert valid.returncode == 0 and not valid.stderr, (valid.stdout, valid.stderr)
+
+
+
+def _run_linux_direct_tag(
+    tmp_path: Path, python_abi_and_platform: str, *, direct: bool = True, target_abi: str = "cp313",
+):
+    def adjust(recipe: dict) -> None:
+        _cross_platform_direct(recipe, include_windows=True, requires=["owned-processor"] if direct else None)
+        name = "owned_processor-1.0-" + python_abi_and_platform + ".whl"
+        recipe["artifacts"][2]["url"] = "https://example.invalid/wheels/" + name
+
+    return _run(
+        tmp_path, "cp313-abi3" if target_abi == "cp313" else "py3-none",
+        top_abi=target_abi, adjust=adjust,
+    )
+
+
+def test_direct_dependency_rejects_unrecognized_native_architecture(tmp_path: Path) -> None:
+    tag = "cp313-abi3-manylinux_2_17_ppc64le"
+    bad = _run_linux_direct_tag(tmp_path / "unsupported-arch", tag)
+    assert bad.returncode == 1 and not bad.stdout, (bad.stdout, bad.stderr)
+    assert "linux/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in bad.stderr
+    assert "windows/x86_64/cp313" not in bad.stderr
+
+    legacy = _run_linux_direct_tag(tmp_path / "legacy-unpinned", tag, direct=False)
+    assert legacy.returncode == 0 and not legacy.stderr, (legacy.stdout, legacy.stderr)
+
+
+@pytest.mark.parametrize(("tag", "allowed"), [
+    ("cp313-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64", True),
+    ("py3-none-any", True),
+    ("cp313-abi3-any", False),
+    ("cp313-abi3-manylinux_2_17_aarch64", False),
+    ("cp313-abi3-macosx_11_0_x86_64", False),
+    ("cp313-abi3-manylinux_2_17_x86%5f64", False),
+])
+def test_direct_dependency_platform_and_universal_tags(tmp_path: Path, tag: str, allowed: bool) -> None:
+    outcome = _run_linux_direct_tag(tmp_path / "tag", tag)
+    if allowed:
+        assert outcome.returncode == 0 and not outcome.stderr, (outcome.stdout, outcome.stderr)
+    else:
+        assert outcome.returncode == 1 and not outcome.stdout, (outcome.stdout, outcome.stderr)
+        assert "linux/x86_64/cp313" in outcome.stderr
+
+
+
+def test_direct_pin_does_not_infer_another_interpreter_from_permissive_legacy_abi(tmp_path: Path) -> None:
+    unknown = _run_linux_direct_tag(tmp_path / "non-cpython", "py3-none-any", target_abi="pp313")
+    assert unknown.returncode == 1 and not unknown.stdout, (unknown.stdout, unknown.stderr)
+    assert "linux/x86_64/pp313: 缺少直接依赖的固定 wheel owned-processor" in unknown.stderr
+
+
+
+def test_compound_direct_pin_cannot_claim_another_platform(tmp_path: Path) -> None:
+    def adjust(recipe: dict) -> None:
+        _cross_platform_direct(recipe, include_windows=True, requires=["owned-processor"])
+        recipe["artifacts"][0]["url"] = (
+            "https://example.invalid/wheels/owned_processor-1.0-cp313-abi3-"
+            "manylinux_2_17_x86_64.win_amd64.whl"
+        )
+
+    windows = _run(tmp_path / "windows-mixed", "cp313-abi3", top_abi="cp313", adjust=adjust)
+    assert windows.returncode == 1 and not windows.stdout, (windows.stdout, windows.stderr)
+    assert "windows/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in windows.stderr
+    assert "linux/x86_64/cp313" not in windows.stderr
+
+
+def _run_macos_direct_tag(tmp_path: Path, tag: str):
+    def adjust(recipe: dict) -> None:
+        recipe.update(
+            requires=["owned-processor"], platforms=["windows", "macos"],
+            architectures=["x86_64", "aarch64"],
+            platform_matrix={
+                "windows": {"x86_64": {"artifacts": [0, 1]}},
+                "macos": {"x86_64": {"artifacts": [1, 2]}, "aarch64": {"artifacts": [1, 2]}},
+            },
+        )
+        artifacts = recipe["artifacts"]
+        artifacts[0]["platforms"] = ["windows"]
+        artifacts.append({
+            **artifacts[0], "platforms": ["macos"],
+            "url": f"https://example.invalid/wheels/owned_processor-1.0-cp313-abi3-{tag}.whl",
+        })
+
+    return _run(tmp_path, "cp313-abi3", top_abi="cp313", adjust=adjust)
+
+
+def test_compound_direct_pin_cannot_mix_macos_architectures(tmp_path: Path) -> None:
+    mixed = _run_macos_direct_tag(
+        tmp_path / "macos-mixed", "macosx_10_9_x86_64.macosx_11_0_arm64",
+    )
+    assert mixed.returncode == 1 and not mixed.stdout, (mixed.stdout, mixed.stderr)
+    assert "macos/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in mixed.stderr
+
+    universal = _run_macos_direct_tag(tmp_path / "macos-universal", "macosx_11_0_universal2")
+    assert universal.returncode == 0 and not universal.stderr, (universal.stdout, universal.stderr)
+
+
+def test_host_architecture_hint_can_only_veto_a_direct_pin(tmp_path: Path) -> None:
+    def adjust(recipe: dict) -> None:
+        _cross_platform_direct(recipe, include_windows=True, requires=["owned-processor"])
+        recipe["artifacts"][2]["url"] += "?build=arm64"
+
+    dropped_by_host = _run(tmp_path / "wrong-host-hint", "cp313-abi3", top_abi="cp313", adjust=adjust)
+    assert dropped_by_host.returncode == 1 and not dropped_by_host.stdout
+    assert "linux/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in dropped_by_host.stderr

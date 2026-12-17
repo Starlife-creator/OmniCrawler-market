@@ -153,6 +153,26 @@ def normalize_distribution(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+def required_distributions(recipe: dict) -> set[str]:
+    """Read only the host's direct required declarations; this is not an extras resolver."""
+    value = recipe.get("requires")
+    if value is None:
+        return set()
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, dict)) or not value or (
+        isinstance(value, dict) and not all(isinstance(c, str) for c in value.values())
+    ):
+        raise ValueError("requires 必须是非空的包名列表或包名到版本约束字符串的映射")
+    if not all(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name.strip())
+               for name in value):
+        raise ValueError("requires 含非法发行包名")
+    normalized = {normalize_distribution(name.strip()) for name in value}
+    if len(normalized) != len(value):
+        raise ValueError("requires 含重复发行包名")
+    return normalized
+
+
 # Read only the distribution field of a wheel basename. No downloads, imports or
 # version resolution: a similar project name or a tag is not evidence for a package.
 _WHEEL_BASENAME = re.compile(
@@ -271,13 +291,77 @@ def _global_python_abis(recipe: dict) -> list[str] | None:
     return None
 
 
+def _host_wheel_arch_allows(url: str, target: str) -> bool:
+    # component_recipe.artifacts_for_platform checks these tokens on the
+    # whole final URL segment in this order. This can only veto a real tag.
+    filename = url.rsplit("/", 1)[-1].lower()
+    for architecture, tokens in (
+        ("aarch64", ("aarch64", "arm64")),
+        ("x86_64", ("x86_64", "amd64", "win64", "x64")),
+        ("universal2", ("universal2",)),
+    ):
+        if any(token in filename for token in tokens):
+            return architecture in (target, "universal2")
+    return True
+
+
+def _direct_wheel_matches_cell(name: str, url: str, platform: str, arch: str) -> bool:
+    """An exact, unambiguous trailing tag qualifies a direct pin, not a hint."""
+    target = _norm_arch(arch)
+    compatible_targets = {
+        "windows": {"x86", "x86_64", "aarch64"},
+        "linux": {"x86_64", "aarch64"},
+        "macos": {"x86_64", "aarch64", "universal2"},
+    }
+    if (target not in compatible_targets.get(platform, ())
+            or not _host_wheel_arch_allows(url, target)):
+        return False
+    suffix_parts = name[:-4].rsplit("-", 3)
+    if len(suffix_parts) != 4:
+        return False
+    _, python_tags, wheel_abi, platform_field = suffix_parts
+    if not all(re.fullmatch(r"(?:py|cp)[23][0-9]*", tag) for tag in python_tags.split(".")):
+        return False
+    tags = platform_field.split(".")
+    if "any" in tags:
+        return tags == ["any"] and wheel_abi == "none"
+    # The host classifies the whole platform field by its first family
+    # and detects only one architecture. Do not treat ambiguous alternatives
+    # as evidence, even if a later tag happens to name the target platform.
+    if platform == "windows":
+        expected = {"x86": "win32", "x86_64": "win_amd64", "aarch64": "win_arm64"}[target]
+        return all(tag == expected for tag in tags)
+    if platform == "linux":
+        return all(re.fullmatch(
+            rf"(?:linux|manylinux(?:1|2010|2014|_[0-9]+_[0-9]+)|musllinux_[0-9]+_[0-9]+)_{target}", tag,
+        ) for tag in tags)
+    macos_tag = r"macosx_[0-9]+_[0-9]+_"
+    if len(tags) == 1 and re.fullmatch(macos_tag + "universal2", tags[0]):
+        return True
+    suffix = {"x86_64": "x86_64", "aarch64": "arm64"}.get(target)
+    return suffix is not None and all(re.fullmatch(macos_tag + suffix, tag) for tag in tags)
+
+
 def declared_wheel_cells(recipe: dict) -> list[str]:
     """Check each applicable distribution for every declared platform/architecture/ABI.
 
     A platform/architecture union cannot prove assembly for all advertised interpreters.
+    Explicit wheel-pack dependencies must appear in each applicable cell, independently
+    of the advisory lock. Names only: no versions, markers, or transitive resolution.
     This offline file-name check is not a native installation or runtime smoke.
     """
     errors = []
+    direct: set[str] = set()
+    if component_kind(recipe) == "wheel-pack":
+        declarations = recipe.get("requires")
+        if isinstance(declarations, dict) and any(
+            isinstance(value, str) and ";" in value for value in declarations.values()
+        ):
+            return ["requires 版本约束不支持环境标记"]
+        try:
+            direct = required_distributions(recipe)
+        except ValueError as error:
+            return [str(error)]
     artifacts = recipe["artifacts"]
     precise = recipe.get("platform_matrix") or {}
     arches_by_os = recipe.get("platform_architectures") or {}
@@ -320,6 +404,7 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                 declared_abis = cell_abis or global_abis or [""]
             required: set[str] = set()
             available: dict[str, list[str]] = {}
+            direct_wheels: dict[str, list[str]] = {}
             for index in indexes:
                 item = artifacts[index]
                 if platform not in (item.get("platforms") or recipe["platforms"]):
@@ -334,6 +419,19 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                 platform_ok = wheel_tag == "any" or any(token in wheel_tag for token in _PLATFORM_TOKENS.get(platform, ()))
                 if platform_ok and (not archs or _norm_arch(arch) in archs or str(arch).lower() == "universal2" and "universal2" in name):
                     available.setdefault(dist, []).append(name)
+                # A raw file, filename override, or decorative name is not a
+                # pinned wheel. Keep the historical geometry above independent.
+                digest = item.get("sha256")
+                if (direct and item.get("format") in (None, "whl")
+                        and item.get("filename") is None and isinstance(digest, str)
+                        and re.fullmatch(r"[0-9a-fA-F]{64}", digest)):
+                    url = str(item.get("url") or "")
+                    literal = urlsplit(url).path.rsplit("/", 1)[-1]
+                    match = _WHEEL_BASENAME.fullmatch(unquote(literal))
+                    if match and literal.endswith(".whl"):
+                        wheel_dist = normalize_distribution(match[1])
+                        if wheel_dist in direct and _direct_wheel_matches_cell(literal, url, platform, arch):
+                            direct_wheels.setdefault(wheel_dist, []).append(literal)
             for abi in dict.fromkeys(declared_abis):
                 # Preserve the old no-ABI behavior. These modules ship with Python 3.
                 obsolete = {"enum34", "typing"} if not abi or abi.startswith("cp3") else set()
@@ -341,9 +439,18 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                     dist for dist in required - obsolete
                     if not any(_supports_cpython_wheel_abi(name, abi) for name in available.get(dist, ()))
                 )
+                coordinate = f"{platform}/{arch}/{abi}" if abi else f"{platform}/{arch}"
                 if missing:
-                    coordinate = f"{platform}/{arch}/{abi}" if abi else f"{platform}/{arch}"
                     errors.append(f"{coordinate}: 缺少构件包 {', '.join(missing)}")
+                missing_direct = sorted(
+                    dist for dist in direct - obsolete - set(missing)
+                    if not any(
+                        not abi or (re.fullmatch(r"cp[23][0-9]+", abi) and _supports_cpython_wheel_abi(name, abi))
+                        for name in direct_wheels.get(dist, ())
+                    )
+                )
+                if missing_direct:
+                    errors.append(f"{coordinate}: 缺少直接依赖的固定 wheel {', '.join(missing_direct)}")
     return errors
 
 
