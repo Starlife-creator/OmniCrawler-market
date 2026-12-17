@@ -75,7 +75,7 @@ PLUGIN_METADATA = {
 
 
 # v2 separates processing from extraction and keeps the caller's review transaction.
-DOCUMENT_OPERATIONS_VERSION = 2
+DOCUMENT_OPERATIONS_VERSION = 3
 
 
 class DocumentWorkbenchProcessor:
@@ -286,6 +286,12 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
             from omnicrawler_docs.pdfx.database import Database
             from omnicrawler_docs.pdfx.review import apply_review
 
+            if payload.get("confirm_generation") is True:
+                from omnicrawler_docs.pdfx.confirmed_generation import review_confirmed
+
+                return review_confirmed(
+                    payload["config_path"], payload["review_path"], payload["expected_generation"],
+                )
             if "args" in payload or "kwargs" in payload:
                 return apply_review(*payload.get("args", ()), **payload.get("kwargs", {}))
             config = _resolve_project_config(payload)
@@ -329,7 +335,12 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
         if operation == "pdf.extract":
             from omnicrawler_docs.pdfx.service import run_extraction
 
-            return run_extraction(*payload.get("args", []), **payload.get("kwargs", {}))
+            options = dict(payload.get("kwargs", {}))
+            if options.pop("confirm_generation", False) is True:
+                from omnicrawler_docs.pdfx.confirmed_generation import extract_confirmed
+
+                return extract_confirmed(*payload.get("args", []), **options)
+            return run_extraction(*payload.get("args", []), **options)
 
         if operation == "pdf.database_status":
             from omnicrawler_docs.pdfx.service import database_status

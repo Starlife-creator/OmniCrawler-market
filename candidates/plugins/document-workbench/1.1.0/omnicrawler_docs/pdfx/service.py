@@ -91,7 +91,7 @@ def _exclusive(operation):
                 conn.execute("BEGIN IMMEDIATE")
             except sqlite3.OperationalError as exc:
                 raise RuntimeError("此文档项目正在处理，请稍后重试") from exc
-            return operation(config_path, **options)
+            return operation(config, **options)
     return run
 
 
@@ -114,7 +114,7 @@ def stage_failure(summary: dict[str, Any]) -> str | None:
 
 
 def _run_processing(
-    config_path: str | Path,
+    config: ProjectConfig,
     *,
     limit: int | None = None,
     selected_sources: list[dict] | None = None,
@@ -127,7 +127,6 @@ def _run_processing(
     should_stop: StopCallback | None = None,
 ) -> dict[str, Any]:
     """Ingest any local PDFs, parse pages, optionally OCR, and export text."""
-    config = prepare_config(config_path)
     warnings = validate_runtime_config(config)
     _emit(callback, "warnings", {"items": warnings})
     results: dict[str, Any] = {"warnings": warnings}
@@ -224,9 +223,8 @@ def _run_processing(
 run_processing = _exclusive(_run_processing)
 
 
-@_exclusive
-def run_extraction(
-    config_path: str | Path,
+def _run_extraction(
+    config: ProjectConfig,
     *,
     limit: int | None = None,
     selected_sources: list[dict] | None = None,
@@ -244,10 +242,10 @@ def run_extraction(
     from .record_groups import page_plans, require_complete_export
     if selected_sources is not None and not auto_prepare:
         raise ValueError("指定本批来源时必须执行摄取，不能沿用上一次的工作台记录")
-    grouped = page_plans(load_config(config_path)) is not None
+    grouped = page_plans(config) is not None
     if auto_prepare:
         results["processing"] = _run_processing(
-            config_path,
+            config,
             limit=limit,
             selected_sources=selected_sources,
             workers=workers,
@@ -265,7 +263,6 @@ def run_extraction(
     if _stopped(should_stop):
         results.update(stopped=True, cancelled=True)
         return results
-    config = prepare_config(config_path)
     if not auto_prepare:
         warnings = validate_runtime_config(config)
         results["warnings"] = warnings
@@ -324,3 +321,6 @@ def run_extraction(
         results["status"] = database_status(db)
         _emit(callback, "status", results["status"])
     return results
+
+
+run_extraction = _exclusive(_run_extraction)
