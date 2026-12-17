@@ -315,9 +315,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     origin = provenance(root.resolve().parent / "catalog.json")
-    if args.expected_host_commit and (
-        origin["host_commit"] != args.expected_host_commit or origin["host_tracked_dirty"] is True
-    ):
+    source = origin.get("host_commit_source")
+    host_pin_verified = ((source == "tracked_checkout" and origin["host_tracked_dirty"] is False)
+                 or (source == "installed_vcs" and origin["host_tracked_dirty"] is None))
+    if args.expected_host_commit and (origin["host_commit"] != args.expected_host_commit or not host_pin_verified):
         report = VerifyReport(failures=[("*", "宿主来源", "实际宿主提交不匹配、不可验证或含本地改动")])
     else:
         report = verify_all(root)
