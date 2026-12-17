@@ -466,10 +466,10 @@ def declared_wheel_cells(recipe: dict) -> list[str]:
                 platform_ok = wheel_tag == "any" or any(token in wheel_tag for token in _PLATFORM_TOKENS.get(platform, ()))
                 if platform_ok and (not archs or _norm_arch(arch) in archs or str(arch).lower() == "universal2" and "universal2" in name):
                     available.setdefault(dist, []).append(name)
-                # A raw file, filename override, or decorative name is not a
-                # pinned wheel. Keep the historical geometry above independent.
+                # Preserve historical geometry above. A pinned direct wheel
+                # selecting zero members is not evidence of an installable role.
                 digest = item.get("sha256")
-                if (direct and item.get("format") in (None, "whl")
+                if (direct and item.get("include") != [] and item.get("format") in (None, "whl")
                         and item.get("filename") is None and isinstance(digest, str)
                         and re.fullmatch(r"[0-9a-fA-F]{64}", digest)):
                     url = str(item.get("url") or "")

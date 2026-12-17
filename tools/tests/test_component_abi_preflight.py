@@ -353,3 +353,23 @@ def test_direct_release_filtered_or_stripped_wheel_is_not_an_overlap_witness(tmp
         tmp_path / "legacy-availability", projection={"include": ["some_other_path.txt"]}, only_alternative=True,
     )
     assert projected_only.returncode == 0 and not projected_only.stderr, (projected_only.stdout, projected_only.stderr)
+
+
+
+def test_direct_wheel_pin_with_explicit_empty_include_supplies_no_members(tmp_path: Path) -> None:
+    absent = _direct_release_fixture(
+        tmp_path / "empty-only", projection={"include": []}, only_alternative=True,
+    )
+    assert absent.returncode == 1 and not absent.stdout, (absent.stdout, absent.stderr)
+    assert "windows/x86_64/cp313: 缺少直接依赖的固定 wheel owned-processor" in absent.stderr
+
+    scenarios = (
+        ("unrestricted", {"projection": {"include": None}, "only_alternative": True}),
+        ("nonempty-projection", {"projection": {"include": ["some_module.py"]}, "only_alternative": True}),
+        ("stripped-wheel", {"projection": {"strip_components": 1}, "only_alternative": True}),
+        ("unrelated-empty-alternative", {"projection": {"include": []}}),
+        ("legacy-no-direct", {"projection": {"include": []}, "only_alternative": True, "explicit": False}),
+    )
+    for name, options in scenarios:
+        accepted = _direct_release_fixture(tmp_path / name, **options)
+        assert accepted.returncode == 0 and not accepted.stderr, (accepted.stdout, accepted.stderr)
