@@ -75,3 +75,24 @@ def test_runnable_report_distinguishes_install_entry_and_worker(tmp_path, monkey
     assert report.ok
     assert report.evidence_level == {"data": "installation_only", "exe": "entry_only",
                                     "ocr-mock": "declared_worker_smoke", "builtin": "not_run_builtin"}
+
+
+def test_smoke_ok_requires_literal_json_boolean():
+    check = verifier._verify_expect
+    expected = ["ok", "module"]
+    assert check(expected, json.dumps({"ok": True, "module": "owned-fixture"})) == []
+    for malformed in ("false", "true", 1, 0, None, ["success"]):
+        assert check(expected, json.dumps({"ok": malformed, "module": "owned-fixture"})) == [
+            "组件结果中的 ok 必须是 JSON 布尔值"
+        ]
+
+    # Keep genuine failure details and existing missing-key diagnostics.
+    assert check(expected, '{"ok":false,"stage":"worker","error":"owned failure"}') == [
+        "[worker] owned failure"
+    ]
+    assert check(expected, '{"module":"owned-fixture"}') == ["结果缺少期望的键：ok"]
+    # Legacy smoke with no ok declaration can still assert other truthy fields.
+    assert check(["module"], '{"module":{"name":"owned-fixture"}}') == []
+    assert check(["module"], '{"ok":"false","module":"owned-fixture"}') == [
+        "组件结果中的 ok 必须是 JSON 布尔值"
+    ]

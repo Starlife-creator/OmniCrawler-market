@@ -138,6 +138,8 @@ def _verify_expect(expect: list[str], stdout: str) -> list[str]:
         return [f"组件输出不是合法 JSON：{exc}"]
     if not isinstance(result, dict):
         return [f"组件输出不是对象：{type(result).__name__}"]
+    if "ok" in result and type(result["ok"]) is not bool:
+        return ["组件结果中的 ok 必须是 JSON 布尔值"]
     if result.get("ok") is False:
         stage = result.get("stage") or "worker"
         error = result.get("error") or "未提供错误信息"
