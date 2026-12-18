@@ -1101,6 +1101,8 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     recipe_digest = str(entry.get("recipe_digest") or "")
     platforms = [str(p) for p in (entry.get("platforms") or [])]
     architectures = [str(a) for a in (entry.get("architectures") or [])]
+    python_abi = entry.get("python_abi")
+    abi_labels = [abi for abi in python_abi if isinstance(abi, str) and abi.strip()] if isinstance(python_abi, list) else []
     entry_spec = entry.get("entry") if isinstance(entry.get("entry"), dict) else {}
     entry_engine = _component_engine_label(entry)
     entry_protocol = str(entry_spec.get("protocol") or "")
@@ -1118,7 +1120,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
     )
     install_panel = f"""<section class="panel">
 <h2>安装指引（配方拉取）</h2>
-<p>要查看本机适用的构件及其声明大小，在本地配方文件所在目录运行 <code>omnicrawler components inspect-recipe --recipe ./recipe.json</code>。客户端按平台和架构筛选，只预览，不下载。</p>
+<p>要查看本机适用的构件及其声明大小，在本地配方文件所在目录运行 <code>omnicrawler components inspect-recipe --recipe ./recipe.json</code>。预览会按本机平台、架构和 Python ABI 核对配方，不下载构件。目录页的「组件平台」只按平台筛选，不代表已通过本机兼容性检查。</p>
 <p>确认需要后，请在客户端组件市场按 ID 安装。客户端先核对已签名目录中的配方摘要，再拉取适用构件。</p>
 <p class="note"><strong>{_esc(_COMPONENT_BADGE_TEXT)}</strong>：市场仓库不托管大型二进制或模型字节；下载经客户端受控出站完成，任一构件 SHA-256 不匹配即拒绝装配。</p>
 <p class="note">{links}</p>
@@ -1150,6 +1152,7 @@ def _component_sections(entry: dict, *, repo: str, doc_path: str) -> tuple[str, 
         ("平台 / 架构组合", _detail_chips(pairs, "chip", "arch")),
         ("支持平台", _detail_chips(platforms, "chip", "plat")),
         ("支持架构", _detail_chips(architectures, "chip", "arch") if not pairs else ""),
+        ("Python ABI（配方声明）", " ".join(f"<code>{_esc(abi)}</code>" for abi in abi_labels) or "未声明"),
         ("目标引擎", f"<code>{_esc(entry_engine)}</code>" if entry_engine else ""),
         ("入口协议", f"<code>{_esc(entry_protocol)}</code>" if entry_protocol else ""),
         ("装配路径", f"<code>{_esc(entry_path)}</code>" if entry_path else ""),
