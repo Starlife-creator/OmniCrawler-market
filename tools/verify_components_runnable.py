@@ -186,6 +186,9 @@ def verify_all(root: Path) -> VerifyReport:
             report.evidence_level[cid] = "not_completed"
             try:
                 recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+            except UnicodeDecodeError:
+                report.failures.append((cid, "读取", "配方不是有效的 UTF-8 文本"))
+                continue
             except (OSError, json.JSONDecodeError) as exc:
                 report.failures.append((cid, "读取", f"配方无法解析：{exc}"))
                 continue
