@@ -15,6 +15,9 @@ from typing import Any
 from .common import *
 
 
+_MISSING_TRUST_ROOT_REASON = "未配置市场信任根公钥"
+
+
 def _raw_fingerprint(pem_path: Path) -> str:
     """作者公钥指纹 = SHA-256(ed25519 公钥原始 32 字节) 前 16 字节 hex。
 
@@ -91,7 +94,7 @@ def verify_against_roots(
     """
     roots = [trust_source] if trust_source else _resolve_all_trust_roots(registry)
     if not roots:
-        return False, "未配置市场信任根公钥"
+        return False, _MISSING_TRUST_ROOT_REASON
     for root in roots:
         if _verify_signature(data, signature, root):
             return True, root

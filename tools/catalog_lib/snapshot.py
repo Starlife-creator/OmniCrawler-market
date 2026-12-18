@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .paths import safe_relative_path
-from .signing import verify_against_roots
+from .signing import _MISSING_TRUST_ROOT_REASON, verify_against_roots
 
 if __package__ and "." in __package__:  # tools.catalog_lib
     from ..check_component_recipes import _recipe_digest
@@ -197,9 +197,12 @@ def verify_snapshot(
         findings.append("快照缺少 catalog.json.sig（fail-closed，拒绝把离线索引视为可信）")
         return False, findings
     data = catalog_path.read_bytes()
-    ok, _ = verify_against_roots(snapshot_dir, data, signature_path.read_bytes())
+    ok, root_or_reason = verify_against_roots(snapshot_dir, data, signature_path.read_bytes())
     if not ok:
-        findings.append("快照 catalog.json.sig 未覆盖当前 catalog.json（签名无效，拒绝离线使用）")
+        if root_or_reason == _MISSING_TRUST_ROOT_REASON:
+            findings.append("快照未配置受信公钥，无法复核目录签名（拒绝离线使用）")
+        else:
+            findings.append("快照 catalog.json.sig 未覆盖当前 catalog.json（签名无效，拒绝离线使用）")
         return False, findings
     try:
         catalog = _parse_catalog(data)
