@@ -258,6 +258,14 @@ def test_real_workbench_qt_and_cli_share_confirmed_pointer(
         c_final = Path(
             _cli(call, str(cfg_c), capsys, "status", "--confirmed")["output_dir"]
         )
+        assert c_final.parent.name != c_state["generation"]
+        old_result = c._result_text.toPlainText()
+        assert c_state["generation"] in old_result
+        assert not open_buttons(c)
+        assert "查看当前确认" in c._confirmed_label.text()
+        assert c._result_text.toPlainText() == old_result
+        c._confirmed_status_btn.click()
+        assert c_final.parent.name in c._result_text.toPlainText()
         assert open_buttons(c) == [c_final, c_final / "extraction_results.xlsx"]
         independent_read(c_final.parent, "1403", reviewed=True)
 

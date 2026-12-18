@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtCore import QObject, Qt, Slot
 from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 from PySide6.QtWidgets import QFileDialog, QListWidgetItem
 
@@ -130,11 +130,40 @@ class _DocumentScanWorker(BackgroundWorker):
         return ScanBatch(root, tuple(sources))
 
 
+class _DocumentScanRelay(QObject):
+    """Route one worker's queued terminal signals on the owning window's thread."""
+
+    def __init__(self, view: DocumentScanMixin, worker: _DocumentScanWorker) -> None:
+        super().__init__(view)
+        self.view = view
+        self.worker = worker
+
+    @Slot(object)
+    def succeeded(self, batch: ScanBatch) -> None:
+        self.view._apply_scan_result(self, batch)
+
+    @Slot(str)
+    def failed(self, error: str) -> None:
+        self.view._apply_scan_error(self, error)
+
+    @Slot()
+    def interrupted(self) -> None:
+        self.view._scan_interrupted(self)
+
+    @Slot()
+    def finished(self) -> None:
+        try:
+            self.view._scan_finished(self)
+        finally:
+            self.deleteLater()
+
+
 class DocumentScanMixin(_Base):
     """拖放与扫描域：文件入口、拖放暂存与后台扫描。"""
 
     # ---- 宿主契约：实例属性 ----
     _batch: ScanBatch | None = None
+    _scan_relay: _DocumentScanRelay | None = None
     _state: str
     _pdf_files: list[Path]
     _root: QVBoxLayout
@@ -263,23 +292,24 @@ class DocumentScanMixin(_Base):
 
         # S3.1.1：目录扫描移入后台线程（大目录 rglob 不冻结界面）
         worker = _DocumentScanWorker(selection, parent=self)
+        relay = _DocumentScanRelay(self, worker)
         self._scan_worker = worker
-        worker.succeeded.connect(self._apply_scan_result, Qt.ConnectionType.QueuedConnection)
-        worker.failed.connect(self._apply_scan_error, Qt.ConnectionType.QueuedConnection)
-        worker.interrupted.connect(self._scan_interrupted, Qt.ConnectionType.QueuedConnection)
-        worker.finished.connect(self._scan_finished, Qt.ConnectionType.QueuedConnection)
+        self._scan_relay = relay
+        worker.succeeded.connect(relay.succeeded, Qt.ConnectionType.QueuedConnection)
+        worker.failed.connect(relay.failed, Qt.ConnectionType.QueuedConnection)
+        worker.interrupted.connect(relay.interrupted, Qt.ConnectionType.QueuedConnection)
+        worker.finished.connect(relay.finished, Qt.ConnectionType.QueuedConnection)
         worker.finished.connect(worker.deleteLater)
         worker.start()
 
-    @Slot(object)
-    def _apply_scan_result(self, batch: ScanBatch) -> None:
-        # Do not let an obsolete queued success repopulate an invalidated batch.
-        if (
-            self._close_requested
-            or self._state != "scanning"
-            or self._scan_worker is None
-            or self.sender() is not self._scan_worker
-        ):
+    def _owns_scan(self, relay: _DocumentScanRelay) -> bool:
+        return self._scan_relay is relay and self._scan_worker is relay.worker
+
+    def _accept_scan_terminal(self, relay: _DocumentScanRelay) -> bool:
+        return self._owns_scan(relay) and self._state == "scanning" and not self._close_requested
+
+    def _apply_scan_result(self, relay: _DocumentScanRelay, batch: ScanBatch) -> None:
+        if not self._accept_scan_terminal(relay):
             return
         self._batch = batch
         self._dir_input.setText(str(batch.root))
@@ -313,23 +343,33 @@ class DocumentScanMixin(_Base):
             self._state = "ready"
         self._scan_btn.setEnabled(True)
 
-    @Slot(str)
-    def _apply_scan_error(self, error: str) -> None:
-        if self._close_requested:
+    def _apply_scan_error(self, relay: _DocumentScanRelay, error: str) -> None:
+        if not self._accept_scan_terminal(relay):
             return
         self._scan_status.setText(_(f"扫描失败: {error}"))
         self._state = "idle"
         self._scan_btn.setEnabled(True)
 
-    @Slot()
-    def _scan_interrupted(self) -> None:
+    def _scan_interrupted(self, relay: _DocumentScanRelay) -> None:
+        if not self._accept_scan_terminal(relay):
+            return
         self._state = "idle"
-        if not self._close_requested:
-            self._scan_status.setText(_("扫描已取消"))
+        self._scan_status.setText(_("扫描已取消"))
 
-    @Slot()
-    def _scan_finished(self) -> None:
+    def _scan_finished(self, relay: _DocumentScanRelay) -> None:
+        if not self._owns_scan(relay):
+            return
+        self._scan_relay = None
         self._scan_worker = None
+        if self._state == "scanning":
+            self._state = "idle"
+            self._batch = None
+            self._pdf_files.clear()
+            self._file_list.clear()
+            self._file_count_label.clear()
+            self._execute_btn.setEnabled(False)
+            if not self._close_requested:
+                self._scan_status.setText(_("扫描未返回可确认结果；请重新扫描"))
         self._directory_group.setEnabled(True)
         self._scan_btn.setEnabled(True)
         self._cancel_btn.setVisible(False)

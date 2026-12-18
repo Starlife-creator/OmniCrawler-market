@@ -53,6 +53,7 @@ class DocumentResultMixin(_Base):
     _pdf_files: list[Path]
     _temp_dir: str | None
     _confirmed_project: str | None
+    _displayed_confirmed_generation: str | None
     _confirmed_label: QLabel
     _worker: _DocumentPipelineWorker | None
     _scan_worker: _DocumentScanWorker | None
@@ -162,6 +163,8 @@ class DocumentResultMixin(_Base):
         lines: list[str] = []
         lines.append(_("=== PDF 处理完成 ==="))
         if generation := result_data.get("confirmed_generation"):
+            if self._confirmed_project is not None and not failures and isinstance(generation, str):
+                self._displayed_confirmed_generation = generation
             lines.append(_("本批确认代 {0}").format(generation))
         if failures:
             lines.append("")
@@ -264,11 +267,15 @@ class DocumentResultMixin(_Base):
             return None
 
     def _open_confirmed(self, document: str | None) -> None:
+        expected = self._displayed_confirmed_generation
+        if expected is None:
+            self._confirmed_label.setText(_("请先点击“查看当前确认”；未打开任何目录或文件"))
+            return
         state = self._read_confirmed_view()
         if state is None:
             return
-        if state["status"] != "confirmed":
-            self._confirmed_label.setText(_("当前项目没有已确认的交付"))
+        if state["status"] != "confirmed" or state.get("generation") != expected:
+            self._confirmed_label.setText(_("确认代已变更，请点击“查看当前确认”刷新；未打开任何目录或文件"))
             return
         location = state["summary"]["files"][document] if document else state["output_dir"]
         QDesktopServices.openUrl(QUrl.fromLocalFile(location))
@@ -310,6 +317,7 @@ class DocumentResultMixin(_Base):
     def _reset(self) -> None:
         if self._scan_worker is not None or (self._worker is not None and self._worker.isRunning()):
             return
+        self._displayed_confirmed_generation = None
         self._state = "ready" if self._pdf_files else "idle"
         self._directory_group.setEnabled(True)
         self._result_group.setVisible(False)

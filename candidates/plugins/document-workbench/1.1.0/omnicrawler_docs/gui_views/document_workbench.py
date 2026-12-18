@@ -70,6 +70,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._close_requested = False
         self._temp_dir: str | None = None
         self._confirmed_project: str | None = None
+        self._displayed_confirmed_generation: str | None = None
         self._legacy_ocr_checked = True
 
         self._setup_ui()
@@ -141,7 +142,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._leave_confirmed_btn.clicked.connect(self._leave_confirmed_mode)
         confirm_row.addWidget(self._leave_confirmed_btn)
         self._confirmed_status_btn = QPushButton(_("查看当前确认"))
-        self._confirmed_status_btn.clicked.connect(self._show_confirmed_status)
+        self._confirmed_status_btn.clicked.connect(self._select_current_confirmed)
         confirm_row.addWidget(self._confirmed_status_btn)
         self._confirmed_review_btn = QPushButton(_("应用确认代复核…"))
         self._confirmed_review_btn.clicked.connect(self._review_confirmed_project)
@@ -408,6 +409,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         if self._confirmed_project is None:
             self._legacy_ocr_checked = self._ocr_checkbox.isChecked()
         self._confirmed_project = selected
+        self._displayed_confirmed_generation = None
         self._temp_dir = None
         self._batch = None
         self._pdf_files.clear()
@@ -427,6 +429,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         if self._confirmed_busy() or self._confirmed_project is None:
             return
         self._confirmed_project = None
+        self._displayed_confirmed_generation = None
         self._temp_dir = None
         # A confirmed selection was made for local-only processing, not for
         # the legacy execution policy. The visible directory is just a hint.
@@ -443,7 +446,11 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._refresh_mode_controls()
 
     @Slot()
-    def _show_confirmed_status(self) -> None:
+    def _select_current_confirmed(self) -> None:
+        self._show_confirmed_status(select_for_output=True)
+
+    @Slot()
+    def _show_confirmed_status(self, *, select_for_output: bool = False) -> None:
         if self._confirmed_project is None or self._confirmed_busy():
             return
         state = self._read_confirmed_view()
@@ -456,6 +463,9 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
                     state["generation"], summary["records"], summary["needs_review"]
                 )
             )
+            if select_for_output:
+                self._displayed_confirmed_generation = state["generation"]
+                self._result_text.setText(_("已选择项目当前确认代 {0}").format(state["generation"]))
             if not state["config_matches"]:
                 self._confirmed_label.setText(
                     self._confirmed_label.text() + _("（配置已变更，旧代只读）")
@@ -486,6 +496,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         except (OSError, ValueError, RuntimeError, sqlite3.Error, KeyError, TypeError, YAMLError, BadZipFile):
             self._result_text.setText(_("复核未应用。请核对当前确认代、配置和复核表"))
         else:
+            self._displayed_confirmed_generation = result["confirmed_generation"]
             self._result_text.setText(
                 _("复核确认代 {0}").format(result["confirmed_generation"])
             )
