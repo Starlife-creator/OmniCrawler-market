@@ -1,4 +1,5 @@
 """Runtime provenance and evidence levels must not turn import checks into OCR claims."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -76,6 +77,10 @@ def test_runnable_report_distinguishes_install_entry_and_worker(tmp_path, monkey
     assert report.ok
     assert report.evidence_level == {"data": "installation_only", "exe": "entry_only",
                                     "ocr-mock": "declared_worker_smoke", "builtin": "not_run_builtin"}
+    assert report.scanned_recipe_raw_sha256 == {
+        name: hashlib.sha256((root / name / "recipe.json").read_bytes()).hexdigest()
+        for name in ("data", "exe", "ocr-mock", "builtin")
+    }
 
 
 def test_smoke_ok_requires_literal_json_boolean():

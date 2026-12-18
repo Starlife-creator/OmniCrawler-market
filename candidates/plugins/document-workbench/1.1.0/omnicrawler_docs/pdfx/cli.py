@@ -169,6 +169,10 @@ def build_parser() -> argparse.ArgumentParser:
     export_text_parser.add_argument("--limit", type=int)
     status_parser = sub.add_parser("status", allow_abbrev=False, help="查看各阶段进度")
     status_parser.add_argument("--confirmed", action="store_true", help="只读查看项目的当前确认代")
+    status_parser.add_argument(
+        "--previous-generation", action="append", metavar="ID",
+        help="配合 --confirmed，只读打开明确指定且经已确认记录绑定的直接上一代",
+    )
     reset_parser = sub.add_parser("reset", help="重置某一阶段及其下游结果")
     reset_parser.add_argument("stage", choices=["parse", "ocr", "extract"])
     review_parser = sub.add_parser("apply-review", allow_abbrev=False, help="导入人工复核后的Excel或CSV")
@@ -222,10 +226,17 @@ def main(argv: list[str] | None = None) -> None:
             if result["conflicts"]:
                 raise SystemExit(2)
             return
+        previous = getattr(args, "previous_generation", None)
+        if previous is not None and (len(previous) != 1 or not args.confirmed):
+            raise ValueError("--previous-generation 必须与 --confirmed 一起使用且只能指定一次")
         if getattr(args, "confirmed", False):
-            from .confirmed_generation import confirmed_status, review_confirmed
+            from .confirmed_generation import (
+                confirmed_previous_status, confirmed_status, review_confirmed,
+            )
 
-            if args.command == "apply-review":
+            if previous is not None:
+                result = confirmed_previous_status(args.config, previous[0])
+            elif args.command == "apply-review":
                 if not args.generation:
                     raise ValueError("确认代复核必须明确传入 --generation")
                 result = review_confirmed(args.config, args.file, args.generation)

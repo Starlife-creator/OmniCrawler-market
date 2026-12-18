@@ -18,6 +18,8 @@ from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -26,6 +28,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMessageBox,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QSplitter,
@@ -144,6 +147,9 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._confirmed_status_btn = QPushButton(_("查看当前确认"))
         self._confirmed_status_btn.clicked.connect(self._select_current_confirmed)
         confirm_row.addWidget(self._confirmed_status_btn)
+        self._confirmed_previous_btn = QPushButton(_("打开上一确认批（只读）"))
+        self._confirmed_previous_btn.clicked.connect(self._show_previous_confirmed)
+        confirm_row.addWidget(self._confirmed_previous_btn)
         self._confirmed_review_btn = QPushButton(_("应用确认代复核…"))
         self._confirmed_review_btn.clicked.connect(self._review_confirmed_project)
         confirm_row.addWidget(self._confirmed_review_btn)
@@ -385,6 +391,7 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._confirm_project_btn.setEnabled(not busy)
         self._leave_confirmed_btn.setEnabled(enabled and not busy)
         self._confirmed_status_btn.setEnabled(enabled and not busy)
+        self._confirmed_previous_btn.setEnabled(enabled and not busy)
         self._confirmed_review_btn.setEnabled(enabled and not busy)
         self._template_combo.setEnabled(not enabled and not busy)
         self._ocr_checkbox.setEnabled(not enabled and not busy)
@@ -475,24 +482,82 @@ class DocumentWorkbenchView(DocumentResultMixin, DocumentScanMixin, QWidget):
         self._result_group.show()
 
     @Slot()
+    def _show_previous_confirmed(self) -> None:
+        project = self._confirmed_project
+        if project is None or self._confirmed_busy():
+            return
+        from ..pdfx.confirmed_generation import confirmed_previous_preview
+
+        try:
+            state = confirmed_previous_preview(project)
+        except (OSError, ValueError, RuntimeError, sqlite3.Error, YAMLError, KeyError, TypeError):
+            message = _("没有可核验的上一确认批；未打开任何结果")
+        else:
+            summary = state["summary"]
+            message = _("上一确认代 {0}（只读）").format(state["generation"])
+            message += "\n" + _("打开时当前确认代：{0}").format(state["current_generation"])
+            message += "\n" + _("{0} 条记录 · {1} 条待复核").format(
+                summary["records"], summary["needs_review"]
+            )
+            if not state["config_matches"]:
+                message += "\n" + _("历史配置与当前项目配置不同")
+            excerpt = summary["csv_excerpt"]
+            if excerpt is None:
+                message += "\n" + _("结果表较大，此处仅显示已核验摘要")
+            else:
+                message += "\n\n" + _("结果表预览（只读）") + "\n" + excerpt
+                if summary["excerpt_truncated"]:
+                    message += "\n" + _("预览已截断，不代表完整结果表")
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(_("上一确认批（只读）"))
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        layout = QVBoxLayout(dialog)
+        text = QPlainTextEdit(dialog)
+        text.setReadOnly(True)
+        text.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        text.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        text.setAcceptDrops(False)
+        text.setPlainText(message)
+        layout.addWidget(text)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=dialog)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.resize(680, 360)
+        dialog.open()
+
+    @Slot()
     def _review_confirmed_project(self) -> None:
         from ..pdfx.confirmed_generation import review_confirmed
 
         project = self._confirmed_project
-        if project is None or self._confirmed_busy():
+        expected = self._displayed_confirmed_generation
+        if project is None or self._confirmed_busy() or self._close_requested:
             return
         state = self._read_confirmed_view()
         if not state or state["status"] != "confirmed" or not state["config_matches"]:
             self._result_text.setText(_("没有与现有配置匹配的确认代，未提交复核"))
             self._result_group.show()
             return
+        if expected is None or state["generation"] != expected:
+            self._confirmed_label.setText(_("请先点击“查看当前确认”明确选择本窗的复核代；未提交复核"))
+            self._result_group.show()
+            return
         sheet, _filter = QFileDialog.getOpenFileName(
             self, _("选择填写后的复核表"), "", "CSV/XLSX (*.csv *.xlsx)"
         )
-        if not sheet:
+        if not sheet or self._close_requested:
+            return
+        # The file dialog runs its own event loop. Never adopt a newer project or
+        # generation while that dialog is open; the service also checks the CAS.
+        if (self._confirmed_project != project or self._displayed_confirmed_generation != expected
+                or self._confirmed_busy()):
+            self._confirmed_label.setText(_("本窗的确认项目或代次已变化；未提交复核"))
+            self._result_group.show()
             return
         try:
-            result = review_confirmed(project, sheet, state["generation"])
+            result = review_confirmed(project, sheet, expected)
         except (OSError, ValueError, RuntimeError, sqlite3.Error, KeyError, TypeError, YAMLError, BadZipFile):
             self._result_text.setText(_("复核未应用。请核对当前确认代、配置和复核表"))
         else:

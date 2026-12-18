@@ -845,6 +845,9 @@ def ocr_stage(
         explicitly_off = str(config.ocr.get("backend", "none")).casefold() == "none" and not config.ocr.get("component")
         failed = exc is not None or bool(auto_reason) or not explicitly_off
         if failed:
+            # The requested backend was unavailable for a real, nonempty
+            # selection. This is not the operator's explicit no-OCR path.
+            summary["ok"] = False
             summary["failed"] = selected
             summary["reason"] = str(exc) if exc is not None else (auto_reason or "所选 OCR 后端未提供可用识别器")
             if auto_reason:

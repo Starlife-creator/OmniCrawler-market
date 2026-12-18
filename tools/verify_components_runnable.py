@@ -25,8 +25,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -52,6 +54,8 @@ class VerifyReport:
     failures: list[tuple[str, str, str]] = field(default_factory=list)
     # ran_ok is the historical summary; these levels say what actually ran.
     evidence_level: dict[str, str] = field(default_factory=dict)
+    # The scanner parsed these raw bytes. The host may reopen the path.
+    scanned_recipe_raw_sha256: dict[str, str] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -195,13 +199,19 @@ def verify_all(root: Path) -> VerifyReport:
             cid = recipe_path.parent.name
             report.evidence_level[cid] = "not_completed"
             try:
-                recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+                recipe_bytes = recipe_path.read_bytes()
+                recipe = json.loads(recipe_bytes.decode("utf-8"))
             except UnicodeDecodeError:
                 report.failures.append((cid, "读取", "配方不是有效的 UTF-8 文本"))
                 continue
             except (OSError, json.JSONDecodeError) as exc:
                 report.failures.append((cid, "读取", f"配方无法解析：{exc}"))
                 continue
+            if not isinstance(recipe, dict):
+                report.failures.append((cid, "读取", "配方不是 JSON 对象"))
+                continue
+            if re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", cid):
+                report.scanned_recipe_raw_sha256[cid] = hashlib.sha256(recipe_bytes).hexdigest()
             smoke = _smoke_of(recipe)
 
             # **内置组件（source: builtin）在 CI 上无法验证**：
@@ -357,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
                 "ok": report.ok,
                 "provenance": origin,
                 "evidence_level": report.evidence_level,
+                **({"scanned_recipe_raw_sha256": report.scanned_recipe_raw_sha256}
+                   if args.expected_host_commit else {}),
                 "installed": report.installed,
                 "ran_ok": report.ran_ok,
                 "skipped": report.skipped,

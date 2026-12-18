@@ -13,6 +13,7 @@ import stat
 from collections import Counter
 from contextlib import closing, contextmanager
 from dataclasses import replace
+from io import StringIO
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory, mkdtemp
 from uuid import uuid4
@@ -23,8 +24,9 @@ from .config import (
     validate_runtime_config,
 )
 from .database import Database
-from .exporter import export_stage
+from .exporter import BASE_HEADERS, export_stage, safe_cell
 from .ingest import _checked_path
+from .record_groups import GROUP_HEADERS
 from .review import apply_review
 from .service import _run_extraction, stage_failure
 from .text_export import export_text_stage
@@ -304,6 +306,124 @@ def confirmed_status(config_path):
         "generation": manifest["generation"],
         "config_matches": digest == manifest["config_sha256"],
         "output_dir": str(generation_root / "output"),
+        "summary": summary,
+    }
+
+
+def confirmed_previous_status(config_path, generation):
+    """Read one explicitly named, verified, immediate predecessor."""
+    if not isinstance(generation, str) or not _ID.fullmatch(generation):
+        raise ValueError("历史确认代必须是完整的 32 位小写十六进制代次")
+    return _read_previous(config_path, generation)
+
+
+def confirmed_previous_preview(config_path):
+    """Read the verified direct predecessor for an explicit, path-free desktop preview."""
+    return _read_previous(config_path, None, preview=True)
+
+
+def _check_previous_results_header(header):
+    # Verify the archive's own export schema, not possibly changed live YAML labels.
+    invalid = "上代结果表的预览格式无法核验"
+    if (
+        header[:len(BASE_HEADERS)] != BASE_HEADERS
+        or len(set(header)) != len(header)
+        or any(safe_cell(name) != name for name in header)
+    ):
+        raise ValueError(invalid)
+    field_columns = header[len(BASE_HEADERS):]
+    if tuple(field_columns[-len(GROUP_HEADERS):]) == GROUP_HEADERS:
+        field_columns = field_columns[:-len(GROUP_HEADERS)]
+    suffixes = ("", "_原始值", "_单位", "_页码", "_原文证据", "_字段置信度")
+    group_width = len(suffixes)
+    if not field_columns or len(field_columns) % group_width:
+        raise ValueError(invalid)
+    for start in range(0, len(field_columns), group_width):
+        label = field_columns[start]
+        if not label or len(label) > 100 or field_columns[start:start + group_width] != [
+            label + suffix for suffix in suffixes
+        ]:
+            raise ValueError(invalid)
+
+
+def _previous_results_preview(generation_root, manifest, summary):
+    counters = {key: summary[key] for key in ("records", "needs_review")}
+    if any(type(value) is not int or value < 0 for value in counters.values()):
+        raise ValueError("上代确认汇总无效")
+    relative = _REQUIRED["results_csv"]
+    receipt = manifest["files"][relative]
+    if receipt["size"] > _RECEIPT_MAX:
+        return {**counters, "csv_excerpt": None, "excerpt_truncated": False}
+    data = _metadata(_under(generation_root, relative))
+    if len(data) != receipt["size"] or hashlib.sha256(data).hexdigest() != receipt["sha256"]:
+        raise ValueError("上代结果在预览读取期间改变")
+    max_chars = 8000
+    internal_path = BASE_HEADERS.index("原始路径")
+    with StringIO(data.decode("utf-8-sig"), newline="") as incoming, StringIO(newline="") as shown:
+        try:
+            reader = csv.reader(incoming, strict=True)
+            header = next(reader, [])
+            _check_previous_results_header(header)
+            width = len(header)
+            writer = csv.writer(shown)
+            writer.writerow(header[:internal_path] + header[internal_path + 1:])
+            for row in reader:
+                if len(row) != width:
+                    raise ValueError("上代结果表的预览列数不符")
+                if shown.tell() <= max_chars:
+                    writer.writerow(row[:internal_path] + row[internal_path + 1:])
+        except csv.Error as exc:
+            raise ValueError("上代结果表的预览格式无法核验") from exc
+        text = shown.getvalue()
+    return {**counters, "csv_excerpt": text[:max_chars], "excerpt_truncated": len(text) > max_chars}
+
+
+def _read_previous(config_path, requested, *, preview=False):
+    config, root, digest = _project(config_path)
+    if not root.exists() and not root.is_symlink():
+        raise ValueError("当前项目没有可核验的上一确认代")
+    current = _current(root, config)
+    if current is None:
+        raise ValueError("当前项目没有可核验的上一确认代")
+    anchor, _, pointer_before, _ = current
+    parent = anchor.get("previous_generation")
+    parent_sha = anchor.get("previous_manifest_sha256")
+    if parent_sha is None:
+        raise ValueError("当前确认记录没有可信的上一代摘要，不能重新打开")
+    if (
+        not isinstance(parent, str)
+        or not _ID.fullmatch(parent)
+        or parent == anchor["generation"]
+        or not isinstance(parent_sha, str)
+        or not _SHA.fullmatch(parent_sha)
+    ):
+        raise ValueError("当前确认记录的上一代绑定无效")
+    if requested is not None and requested != parent:
+        raise ValueError("指定确认代不是当前确认代已绑定的直接上一代")
+    manifest, generation_root, summary = _read_generation(
+        root,
+        config,
+        {
+            "schema": 1,
+            "generation": parent,
+            "project_id": anchor["project_id"],
+            "manifest_sha256": parent_sha,
+        },
+    )
+    if preview:
+        summary = _previous_results_preview(generation_root, manifest, summary)
+    if (
+        hashlib.sha256(_metadata(config.path)).hexdigest() != digest
+        or _pointer(root) != pointer_before
+    ):
+        raise ValueError("项目配置或当前确认记录在历史读取期间改变，未打开")
+    return {
+        "status": "historical",
+        "read_only": True,
+        "generation": parent,
+        "manifest_sha256": parent_sha,
+        "current_generation": anchor["generation"],
+        "config_matches": digest == manifest["config_sha256"],
         "summary": summary,
     }
 
@@ -600,6 +720,11 @@ def _publish(config, root, stage, current, digest, sources, summary, host_run_id
         "config_sha256": digest,
         "project_config_path": str(config.path),
         "previous_generation": previous["generation"] if previous else None,
+        # Use the old pointer already verified under the project writer lease.
+        # Never derive a trusted parent pin by discovering directories on disk.
+        "previous_manifest_sha256": (
+            json.loads(pointer_before)["manifest_sha256"] if previous is not None else None
+        ),
         "host_run_id": host_run_id,
         "database": _DATABASE,
         "output": "output",
@@ -712,7 +837,7 @@ def extract_confirmed(
 
                         carry_direct_review(
                             working, fresh, current[1] / _DATABASE, current, stage, sources, digest,
-                            original_config_path=config.path,
+                            original_config_path=config.path, poll=lambda: _poll(should_stop),
                         )
 
                 result = _run_extraction(

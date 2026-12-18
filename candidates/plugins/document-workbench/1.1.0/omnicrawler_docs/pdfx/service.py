@@ -195,8 +195,15 @@ def _run_processing(
                 return results
             results["ocr"] = result
             _emit(callback, "ocr", result)
-            if result.get("stopped") or result.get("ok") is False:
+            blocked = bool(result.get("stopped")) or result.get("ok") is False
+            if not blocked and result.get("failed"):
+                from .record_groups import page_plans
+
+                blocked = bool(config.ocr.get("component")) or page_plans(config) is not None
+            if blocked:
                 results["stopped"] = True
+                if result.get("cancelled") or _stopped(should_stop):
+                    results["cancelled"] = True
                 return results
         if _stopped(should_stop):
             results.update(stopped=True, cancelled=True)
