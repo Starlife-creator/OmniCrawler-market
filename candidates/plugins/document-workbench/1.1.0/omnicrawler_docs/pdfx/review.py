@@ -99,11 +99,26 @@ def _corrections(config: ProjectConfig, row: dict[str, str], baseline: dict[str,
     return changes
 
 
+def _write_review_fields(conn, rid, edits):
+    """Write normalized field changes vetted by the caller."""
+    for name, changes in edits.items():
+        conn.execute("INSERT OR IGNORE INTO field_values(record_id,field_name) VALUES(?,?)", (rid, name))
+        # Only fixed column names from _corrections can appear in SET.
+        updates = [f"{column}=?" for column in changes]
+        if "normalized_value" in changes and changes["normalized_value"] is None:
+            updates.append("raw_value=NULL")
+        conn.execute(
+            "UPDATE field_values SET " + ",".join(updates) +
+            ",confidence=NULL,extraction_method='human_review',validation_status='human_reviewed' "
+            "WHERE record_id=? AND field_name=?", (*changes.values(), rid, name),
+        )
+
+
 def _apply_row(config: ProjectConfig, db: Database, row: dict[str, str], rules: str,
                checked: set[str], decision: str) -> str:
     rid, digest, version = row["记录ID"], row["文档ID"], row["复核版本"]
     if (row["项目标识"] != db.project_id or row["规则摘要"] != rules
-            or not rid or not digest or not version):
+            or not rid or not digest or not re.fullmatch(r"[0-9a-f]{64}", version)):
         raise ValueError("项目、规则或复核版本不匹配")
     current = db.fetchone("""
         SELECT r.review_status,d.primary_path,d.page_count,x.digest,v.revision,
@@ -153,17 +168,7 @@ def _apply_row(config: ProjectConfig, db: Database, row: dict[str, str], rules: 
         raise ValueError("排除记录时不能同时修改字段")
     before = [dict(r) for r in db.fetchall("SELECT * FROM field_values WHERE record_id=? ORDER BY field_name", (rid,))]
     conn = db.connection
-    for name, changes in edits.items():
-        conn.execute("INSERT OR IGNORE INTO field_values(record_id,field_name) VALUES(?,?)", (rid, name))
-        # Only fixed column names from _corrections can appear in SET.
-        updates = [f"{column}=?" for column in changes]
-        if "normalized_value" in changes and changes["normalized_value"] is None:
-            updates.append("raw_value=NULL")
-        conn.execute(
-            "UPDATE field_values SET " + ",".join(updates) +
-            ",confidence=NULL,extraction_method='human_review',validation_status='human_reviewed' "
-            "WHERE record_id=? AND field_name=?", (*changes.values(), rid, name),
-        )
+    _write_review_fields(conn, rid, edits)
     now = utcnow()
     observations = [
         source["id"] for source in db.iter_rows(

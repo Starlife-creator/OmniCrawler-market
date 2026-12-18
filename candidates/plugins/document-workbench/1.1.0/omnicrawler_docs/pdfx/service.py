@@ -236,8 +236,11 @@ def _run_extraction(
     callback: EventCallback | None = None,
     should_stop: StopCallback | None = None,
     on_document: Callable[[int, int], None] | None = None,
+    _carry_before_export: Callable[[Database], None] | None = None,
 ) -> dict[str, Any]:
     """Run extraction independently; missing ingest/parse stages can be prepared automatically."""
+    if _carry_before_export is not None and not config.confirmed_rules_only:
+        raise ValueError("复核承接仅可在确认模式下运行")
     results: dict[str, Any] = {}
     from .record_groups import page_plans, require_complete_export
     if selected_sources is not None and not auto_prepare:
@@ -293,6 +296,8 @@ def _run_extraction(
         if _stopped(should_stop):
             results.update(stopped=True, cancelled=True)
             return results
+        if _carry_before_export is not None:
+            _carry_before_export(db)
         _emit(callback, "export_started", {})
         if _stopped(should_stop):
             results.update(stopped=True, cancelled=True)

@@ -706,6 +706,15 @@ def extract_confirmed(
                             "UPDATE project_identity SET project_id=? WHERE singleton=1",
                             (previous["project_id"],),
                         )
+                def inherit_review(fresh):
+                    if current is not None:
+                        from .review_inheritance import carry_direct_review
+
+                        carry_direct_review(
+                            working, fresh, current[1] / _DATABASE, current, stage, sources, digest,
+                            original_config_path=config.path,
+                        )
+
                 result = _run_extraction(
                     working,
                     selected_sources=local,
@@ -713,6 +722,7 @@ def extract_confirmed(
                     workers=workers,
                     callback=callback,
                     should_stop=should_stop,
+                    _carry_before_export=inherit_review,
                 )
                 if result.get("cancelled"):
                     raise _Cancelled
