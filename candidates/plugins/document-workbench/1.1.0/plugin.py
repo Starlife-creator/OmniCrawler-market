@@ -346,6 +346,8 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     任何异常都不外抛——多数失败（配置错误、缺依赖、组件未装）是可恢复的，
     应该让用户看到原因继续操作，而不是让宿主当成崩溃。
     """
+    review_error_types: dict[type[Exception], str] | None = None
+    confirmed_review = False
     try:
         if _lost_host_confirmation(operation, payload):
             return {"ok": False, "error": {
@@ -387,11 +389,20 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
 
         if operation == "pdf.apply_review":
             from omnicrawler_docs.pdfx.database import Database
-            from omnicrawler_docs.pdfx.review import apply_review
+            from omnicrawler_docs.pdfx.review import (
+                _ReviewFileMissing,
+                _ReviewInputRefused,
+                apply_review,
+            )
 
+            review_error_types = {
+                _ReviewInputRefused: "ValueError",
+                _ReviewFileMissing: "FileNotFoundError",
+            }
             if _explicit_flag(payload, "confirm_generation"):
                 from omnicrawler_docs.pdfx.confirmed_generation import review_confirmed
 
+                confirmed_review = True
                 return review_confirmed(
                     payload["config_path"], payload["review_path"], payload["expected_generation"],
                 )
@@ -496,12 +507,19 @@ def run_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
             "error": {"code": "unsupported_operation", "message": operation},
         }
     except Exception as exc:  # noqa: BLE001 - 插件边界：不把栈丢给宿主
-        traceback.print_exc()
+        # Expected, explicitly typed review refusals return their existing
+        # public diagnostic without formatting an internal stack. Unexpected
+        # failures and all other operations retain the original diagnosis.
+        error_type = (review_error_types or {}).get(type(exc))
+        if not confirmed_review or error_type is None:
+            traceback.print_exc()
+        if error_type is None:
+            error_type = type(exc).__name__
         return {
             "ok": False,
             "error": {
                 "code": "plugin_failure",
-                "message": f"{type(exc).__name__}: {exc}",
+                "message": f"{error_type}: {exc}",
             },
         }
 

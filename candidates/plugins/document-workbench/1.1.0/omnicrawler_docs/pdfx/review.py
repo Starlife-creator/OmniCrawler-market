@@ -29,6 +29,14 @@ REJECT = {"排除", "拒绝", "删除", "reject", "rejected", "delete", "no", "0
 CLEAR = "[清空]"
 
 
+class _ReviewInputRefused(ValueError):
+    """An explicitly recognized invalid or stale human review input."""
+
+
+class _ReviewFileMissing(FileNotFoundError):
+    """The requested review file does not exist as an ordinary file."""
+
+
 def _text(value: Any) -> str:
     return "" if value is None else str(value)
 
@@ -58,14 +66,14 @@ def _decisions(config: ProjectConfig, path: Path) -> Iterator[tuple[int, dict[st
         headers = [_text(label) for label in next(rows, [])]
         required = [*wide_headers(config), *REVIEW_HEADERS]
         if len(set(headers)) != len(headers) or set(headers) != set(required):
-            raise ValueError("复核表列名与当前项目或模板不一致，请从当前项目重新导出复核队列")
+            raise _ReviewInputRefused("复核表列名与当前项目或模板不一致，请从当前项目重新导出复核队列")
         for number, values in enumerate(rows, 2):
             if not any(value is not None and value != "" for value in values):
                 continue
             # Excel omits trailing empty cells. Extra populated cells cannot
             # be assigned to a field, even if the decision column is empty.
             if len(values) > len(headers):
-                raise ValueError(f"复核表第 {number} 行存在多余列")
+                raise _ReviewInputRefused(f"复核表第 {number} 行存在多余列")
             values += [None] * (len(headers) - len(values))
             yield number, dict(zip(headers, map(_text, values), strict=True))
 
@@ -119,7 +127,7 @@ def _apply_row(config: ProjectConfig, db: Database, row: dict[str, str], rules: 
     rid, digest, version = row["记录ID"], row["文档ID"], row["复核版本"]
     if (row["项目标识"] != db.project_id or row["规则摘要"] != rules
             or not rid or not digest or not re.fullmatch(r"[0-9a-f]{64}", version)):
-        raise ValueError("项目、规则或复核版本不匹配")
+        raise _ReviewInputRefused("项目、规则或复核版本不匹配")
     current = db.fetchone("""
         SELECT r.review_status,d.primary_path,d.page_count,x.digest,v.revision,
                COALESCE(g.first_page,1) AS first,COALESCE(g.last_page,d.page_count) AS last
@@ -130,7 +138,7 @@ def _apply_row(config: ProjectConfig, db: Database, row: dict[str, str], rules: 
         WHERE r.record_id=? AND d.sha256=?
     """, (rid, digest))
     if not current or current["digest"] != rules:
-        raise ValueError("记录不属于当前批次或已换版，请重新导出")
+        raise _ReviewInputRefused("记录不属于当前批次或已换版，请重新导出")
     if digest not in checked:
         root = config.input_dir.resolve()
         cache = config.work_dir / "originals"
@@ -153,16 +161,16 @@ def _apply_row(config: ProjectConfig, db: Database, row: dict[str, str], rules: 
         if (saved["decision_hash"] == fingerprint and current["review_status"] == action
                 and saved["input_revision"] == current["revision"]):
             return "unchanged"
-        raise ValueError("该版本已裁决，不能用旧复核表覆盖")
+        raise _ReviewInputRefused("该版本已裁决，不能用旧复核表覆盖")
     sql, params = _wide_query(config, review_only=True, record_id=rid)
     found = db.fetchone(sql, tuple(params))
     if found is None:
-        raise ValueError("记录已经裁决或过期")
+        raise _ReviewInputRefused("记录已经裁决或过期")
     columns = [*wide_headers(config), *REVIEW_HEADERS]
     original = review_values(db.project_id, tuple(found))
     baseline = dict(zip(columns, (_text(safe_cell(v, max_length=max(len(_text(v)), 32700))) for v in original), strict=True))
     if version != baseline["复核版本"]:
-        raise ValueError("记录在导出后已变更，请重新导出复核队列")
+        raise _ReviewInputRefused("记录在导出后已变更，请重新导出复核队列")
     edits = _corrections(config, row, baseline, current["first"], current["last"])
     if action == "human_rejected" and edits:
         raise ValueError("排除记录时不能同时修改字段")
@@ -194,7 +202,7 @@ def apply_review(config: ProjectConfig, db: Database, file_path: str | Path) -> 
         raise ValueError("复核数据库与当前项目不符")
     path = Path(file_path).expanduser().resolve()
     if not path.is_file():
-        raise FileNotFoundError(f"复核文件不存在: {path}")
+        raise _ReviewFileMissing(f"复核文件不存在: {path}")
     rules = extraction_digest(config, EntityResolver.from_config(config))
     summary = {"rows": 0, "accepted": 0, "rejected": 0, "unchanged": 0, "skipped": 0, "missing": 0}
     checked: set[str] = set()
@@ -209,6 +217,8 @@ def apply_review(config: ProjectConfig, db: Database, file_path: str | Path) -> 
                 raise ValueError(f"第 {number} 行复核决定无效，请填写确认或排除")
             try:
                 key = _apply_row(config, db, row, rules, checked, decision)
+            except _ReviewInputRefused as exc:
+                raise _ReviewInputRefused(f"第 {number} 行复核失败，整批未写入。{exc}") from exc
             except (OSError, ValueError) as exc:
                 raise ValueError(f"第 {number} 行复核失败，整批未写入。{exc}") from exc
             summary[key] += 1

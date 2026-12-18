@@ -27,7 +27,7 @@ from .database import Database
 from .exporter import BASE_HEADERS, export_stage, safe_cell
 from .ingest import _checked_path
 from .record_groups import GROUP_HEADERS
-from .review import apply_review
+from .review import _ReviewInputRefused, apply_review
 from .service import _run_extraction, stage_failure
 from .text_export import export_text_stage
 from .utils import atomic_output_path, sha256_file
@@ -878,15 +878,15 @@ def review_confirmed(config_path, review_path, expected_generation):
     if not isinstance(expected_generation, str) or not _ID.fullmatch(
         expected_generation
     ):
-        raise ValueError("人工复核需要明确的当前确认代")
+        raise _ReviewInputRefused("人工复核需要明确的当前确认代")
     config, root, digest = _project(config_path)
     with _lock(root), _generation_stage(root) as allocate:
         current = _current(root, config)
         if current is None or current[0]["generation"] != expected_generation:
-            raise ValueError("人工复核不属于当前确认代")
+            raise _ReviewInputRefused("人工复核不属于当前确认代")
         previous, parent, _, _ = current
         if digest != previous["config_sha256"]:
-            raise ValueError("项目配置改变，请重新抽取并导出复核表")
+            raise _ReviewInputRefused("项目配置改变，请重新抽取并导出复核表")
         with TemporaryDirectory(dir=root, prefix="review-") as tmp:
             work = Path(tmp)
             working = replace(
