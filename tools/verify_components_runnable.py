@@ -126,6 +126,14 @@ def _entry_path_of(recipe: dict[str, Any], component_dir: Path | None) -> Path |
     return component_dir / value
 
 
+class _NonStandardJSONConstant(ValueError):
+    """A numeric token accepted only by Python's JSON extension."""
+
+
+def _reject_nonstandard_json_constant(_: str) -> None:
+    raise _NonStandardJSONConstant
+
+
 def _verify_expect(expect: list[str], stdout: str) -> list[str]:
     """核对组件输出的 JSON 是否满足 `expect`。"""
     text = (stdout or "").strip()
@@ -133,9 +141,11 @@ def _verify_expect(expect: list[str], stdout: str) -> list[str]:
     if start < 0 or end <= start:
         return [f"组件输出不是 JSON：{text[:200]!r}"]
     try:
-        result = json.loads(text[start : end + 1])
+        result = json.loads(text[start : end + 1], parse_constant=_reject_nonstandard_json_constant)
     except json.JSONDecodeError as exc:
         return [f"组件输出不是合法 JSON：{exc}"]
+    except _NonStandardJSONConstant:
+        return ["组件输出不是合法 JSON：含非标准数字常量"]
     if not isinstance(result, dict):
         return [f"组件输出不是对象：{type(result).__name__}"]
     if "ok" in result and type(result["ok"]) is not bool:
