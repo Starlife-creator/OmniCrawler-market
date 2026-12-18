@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from datetime import UTC, datetime
@@ -28,24 +29,54 @@ SNAPSHOT_FILES = ("catalog.json", "catalog.json.sig")
 DEFAULT_MAX_AGE_HOURS = 24 * 30  # 30 天：超过即视为陈旧快照（可调用方覆盖）
 
 
-def _check_recipe_binding(root: Path, item: dict[str, Any], files: set[Path]) -> None:
-    """Compare already-checked local paths to the index, not to a package's self-report."""
+_MAX_PACKAGE_BINDING_METADATA_BYTES = 1024 * 1024
+
+
+def _read_package_binding_bytes(root: Path, relative: Path) -> bytes:
+    """Read a checked local metadata file once, with headroom above the published sizes."""
+    with (root / relative).open("rb") as file:
+        raw = file.read(_MAX_PACKAGE_BINDING_METADATA_BYTES + 1)
+    if len(raw) > _MAX_PACKAGE_BINDING_METADATA_BYTES:
+        raise ValueError(f"{relative.as_posix()} 超过组件包元数据大小上限")
+    return raw
+
+
+def _check_recipe_binding(
+    root: Path, item: dict[str, Any], files: set[Path],
+    package: tuple[Path, dict[str, Any]] | None,
+) -> None:
+    """Check catalog and declared package consistency, not package signatures."""
     if "recipe_digest" not in item:
         return  # Older indexes with no recipe pin retain their material-presence check.
     recipe_path = Path(item["recipe_file"])
     expected = item["recipe_digest"]
 
-    def read_object(relative: Path) -> dict[str, Any]:
+    def read_object(relative: Path, raw: bytes | None = None) -> dict[str, Any]:
         try:
-            document = json.loads((root / relative).read_text(encoding="utf-8"))
+            source = (root / relative).read_text(encoding="utf-8") if raw is None else raw.decode("utf-8")
+            document = json.loads(source)
         except ValueError as exc:
             raise ValueError(f"{relative.as_posix()} 不是有效 JSON") from exc
         if not isinstance(document, dict):
             raise TypeError(f"{relative.as_posix()} 必须为 JSON 对象")
         return document
 
-    if _recipe_digest(read_object(recipe_path)) != expected:
+    raw_recipe = _read_package_binding_bytes(root, recipe_path) if package is not None else None
+    if _recipe_digest(read_object(recipe_path, raw_recipe)) != expected:
         raise ValueError(f"{recipe_path.as_posix()} 与目录 recipe_digest 不一致")
+    if package is not None and raw_recipe is not None:
+        manifest_path, document = package
+        package_id, version = item.get("id"), item.get("version")
+        schema = document.get("schema_version")
+        if (manifest_path.parent != recipe_path.parent
+                or not all(isinstance(value, str) and value.strip() for value in (package_id, version))
+                or type(schema) is not int or schema != 1
+                or document.get("package_type") != "component"
+                or document.get("package_id") != package_id or document.get("version") != version):
+            raise ValueError(f"{manifest_path.as_posix()} 的目录或组件包身份与索引不一致")
+        member = document["files"].get(recipe_path.name)
+        if member != "sha256:" + hashlib.sha256(raw_recipe).hexdigest():
+            raise ValueError(f"{recipe_path.as_posix()} 原文 SHA-256 与组件包清单不一致")
     # The optional author lock names its target recipe. This does not authenticate its contents.
     lock = recipe_path.with_name("deps.lock.json")
     if lock in files and read_object(lock).get("recipe_digest") != expected:
@@ -71,22 +102,26 @@ def _component_package_files(root: Path, item: dict[str, Any]) -> set[Path]:
             if not isinstance(value, str):
                 raise TypeError(f"{label} 的 {field} 必须为相对文件路径")
             include(value)
+    package = None
     if manifest := item.get("package_manifest_file"):
         path = Path(manifest)
+        raw_manifest = (_read_package_binding_bytes(root, path) if "recipe_digest" in item
+                        else (root / path).read_bytes())
         try:
-            document = json.loads((root / path).read_bytes())
+            document = json.loads(raw_manifest)
         except ValueError as exc:
             raise ValueError(f"{label} 的 {manifest} 不是有效 JSON: {exc}") from exc
         if not isinstance(document, dict) or not isinstance(document.get("files"), dict):
             raise TypeError(f"{label} 的 {manifest} 缺少 files 映射")
         for member in document["files"]:
             include(member, path.parent)
+        package = (path, document)
     # These optional local sidecars are not catalog refs or manifest payload members.
     package_dir = Path(item["recipe_file"]).parent
     for name in ("deps.lock.json", "package.manifest.maintainer.sig"):
         if (root / package_dir / name).exists():
             include(name, package_dir)
-    _check_recipe_binding(root, item, files)
+    _check_recipe_binding(root, item, files, package)
     return files
 
 
