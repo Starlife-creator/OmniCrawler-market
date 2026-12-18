@@ -202,23 +202,24 @@ def verify_all(root: Path) -> VerifyReport:
                 )
                 continue
 
+            install_argv = [
+                *command,
+                "components",
+                "install-recipe",
+                "--recipe",
+                str(recipe_path.resolve()),
+                "--download",
+                "--component-root",
+                str(work / "components"),
+            ]
+            cwd = root.resolve().parent
             try:
-                installed = _run(
-                    [
-                        *command,
-                        "components",
-                        "install-recipe",
-                        "--recipe",
-                        str(recipe_path.resolve()),
-                        "--download",
-                        "--component-root",
-                        str(work / "components"),
-                    ],
-                    root.resolve().parent,
-                    timeout=1800,
-                )
+                installed = _run(install_argv, cwd, timeout=1800)
             except subprocess.TimeoutExpired:
                 report.failures.append((cid, "装配", f"超时：限时 {1800:g} 秒，后续组件继续验证"))
+                continue
+            except OSError:
+                report.failures.append((cid, "装配", "宿主命令调用失败；后续组件继续验证"))
                 continue
 
             if installed.returncode != 0:
@@ -259,22 +260,23 @@ def verify_all(root: Path) -> VerifyReport:
 
             payload = smoke.get("payload") or {}
             timeout = float(smoke.get("timeout_seconds") or 300)
+            run_argv = [
+                *command,
+                "components",
+                "run",
+                "--component-dir",
+                str(component_dir),
+                "--payload",
+                json.dumps(payload, ensure_ascii=False),
+            ]
+            cwd = root.resolve().parent
             try:
-                ran = _run(
-                    [
-                        *command,
-                        "components",
-                        "run",
-                        "--component-dir",
-                        str(component_dir),
-                        "--payload",
-                        json.dumps(payload, ensure_ascii=False),
-                    ],
-                    root.resolve().parent,
-                    timeout=timeout,
-                )
+                ran = _run(run_argv, cwd, timeout=timeout)
             except subprocess.TimeoutExpired:
                 report.failures.append((cid, "运行", f"超时：限时 {timeout:g} 秒，后续组件继续验证"))
+                continue
+            except OSError:
+                report.failures.append((cid, "运行", "宿主命令调用失败；后续组件继续验证"))
                 continue
 
             if ran.returncode != 0:
