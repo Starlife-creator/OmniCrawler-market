@@ -173,6 +173,10 @@ def verify_all(root: Path) -> VerifyReport:
         report.failures.append(("*", "扫描", f"未找到任何组件配方：{root}"))
         return report
 
+    if len({recipe_path.parent.name for recipe_path in recipes}) != len(recipes):
+        report.failures.append(("*", "扫描", "组件配方存在重复 ID，无法归属验证结果"))
+        return report
+
     # Keep the verifier's imported host and the one that runs jobs identical.
     command = [sys.executable, "-m", "omnicrawler"]
     work = Path(tempfile.mkdtemp(prefix="component-verify-"))
