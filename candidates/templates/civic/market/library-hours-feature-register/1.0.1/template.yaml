@@ -1,0 +1,53 @@
+template_version: 1
+template:
+  id: civic/market/library-hours-feature-register
+  version: 1.0.1
+  name: 图书馆临时开放时段清册（GeoJSON 属性）
+  category: civic/local
+  min_core_version: "1.3.2"
+  compatible_core: ">=1.3.2"
+  required_plugins: []
+  capabilities: [file, json]
+  domains: [local]
+  description: 从自主授权的一份 GeoJSON 文件读取合成或来源声明的分馆临时时段字段。
+  placeholders:
+    input_root:
+      type: string
+      required: true
+      label: 已授权的本地输入根
+    feature_file:
+      type: string
+      required: true
+      label: 输入根下的 GeoJSON 文件
+project:
+  name: library_hours_feature_register
+  workspace: work/library_hours_feature_register
+source:
+  kind: file
+  local_root: "{{input_root}}"
+  local_files:
+    - "{{feature_file}}"
+crawl: {max_pages: 1, concurrency: 1}
+extract:
+  mode: json
+  item_path: $.features[*]
+  enrich: false
+  fields:
+    branch_id: {path: properties.branch_id, required: true}
+    service_date: {path: properties.service_date, required: true}
+    hours_label: {path: properties.hours_label, required: true}
+    is_closed: {path: properties.is_closed, required: true}
+    revision: {path: properties.revision, required: true}
+quality:
+  normalize: {enabled: false}
+incremental: {skip_unchanged: false, archive_raw: false}
+outputs: {exporter: default, jsonl: true, csv: false, xlsx: false}
+download: {enabled: false}
+session: {persist_cookies: false, bridge_to_http: false}
+updates:
+  enabled: false
+  notifications: {enabled: false}
+ai: {mode: disabled, providers: {}}
+storage:
+  objects: {backend: local}
+  records: {backends: []}

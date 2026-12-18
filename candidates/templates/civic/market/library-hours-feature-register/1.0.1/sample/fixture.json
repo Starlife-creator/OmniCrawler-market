@@ -1,0 +1,9 @@
+{
+  "url": "https://library-sample.invalid/library-hours.fixture.geojson",
+  "verification_kind": "builtin_processor",
+  "expectation": "positive",
+  "parameters": {
+    "input_root": ".",
+    "feature_file": "library-hours.fixture.geojson"
+  }
+}
