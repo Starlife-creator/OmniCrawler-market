@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from discovery import build_site
-from discovery._benchmark_badges import benchmark_badge_html
+from discovery._benchmark_badges import benchmark_badge_html, current_platform_tag
 
 NOW = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
 PACKAGE = hashlib.sha256(b"package").hexdigest()
@@ -28,7 +28,7 @@ def _payload(**overrides):
     value = {
         "receipt_id": "r-static",
         "package": {"name": "demo", "version": "1.0.0", "sha256": PACKAGE},
-        "platform": "windows-amd64",
+        "platform": current_platform_tag(),
         "provider": "market",
         "task_family": "tender-catalog",
         "suite": "T7",

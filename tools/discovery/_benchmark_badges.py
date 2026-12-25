@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import platform
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -13,6 +14,10 @@ from catalog_lib.signing import _verify_signature
 
 _SCHEMA = "omnicrawler.benchmark_receipt.v1"
 _PROVIDERS = frozenset({"builtin", "market", "handwritten"})
+
+
+def current_platform_tag() -> str:
+    return f"{platform.system().lower()}-{platform.machine().lower()}"
 
 
 def _canonical(payload: Mapping[str, Any]) -> bytes:
@@ -48,6 +53,8 @@ def _payload_ok(payload: object, *, expected_package: str, now: datetime) -> boo
     if payload.get("provider") not in _PROVIDERS or payload.get("execution") != "ran":
         return False
     if payload.get("warm_state") not in {"cold", "warm"}:
+        return False
+    if payload.get("platform") != current_platform_tag():
         return False
     denominator, total, passed = (payload.get("denominator"), payload.get("total"), payload.get("passed"))
     attempts, successes, failures = (payload.get("attempts"), payload.get("successes"), payload.get("failures"))
