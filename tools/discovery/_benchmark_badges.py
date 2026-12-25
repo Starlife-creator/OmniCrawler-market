@@ -7,6 +7,7 @@ import binascii
 import html
 import json
 import platform
+import urllib.parse
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -109,6 +110,21 @@ def benchmark_badge_html(entry: Mapping[str, Any], catalog: Mapping[str, Any] | 
         return ""
     receipt_id = html.escape(str(payload["receipt_id"]), quote=True)
     platform_label = html.escape(str(payload["platform"]), quote=True)
-    return (f'<span class="b b-benchmark" data-receipt-id="{receipt_id}" data-platform="{platform_label}" '
+    package = payload.get("package") if isinstance(payload.get("package"), Mapping) else {}
+    summary = {
+        "receipt_id": payload["receipt_id"], "platform": payload["platform"],
+        "provider": payload.get("provider"), "task_family": payload.get("task_family"),
+        "suite": payload.get("suite"), "warm_state": payload.get("warm_state"),
+        "package": {k: package.get(k) for k in ("name", "version", "sha256")},
+        "passed": payload["passed"], "denominator": payload["denominator"],
+        "attempts": payload["attempts"], "failures": payload["failures"],
+        "requests_budget": payload["requests_budget"], "requests_used": payload["requests_used"],
+        "issued_at": payload["issued_at"], "valid_until": payload["valid_until"],
+        "sample_sha256": payload["sample_sha256"], "raw_receipt_sha256": payload["raw_receipt_sha256"],
+    }
+    href = "data:application/json;charset=utf-8," + urllib.parse.quote(
+        json.dumps(summary, ensure_ascii=False, sort_keys=True, separators=(",", ":")), safe="")
+    return (f'<a class="b-receipt-link" href="{html.escape(href, quote=True)}" rel="nofollow">'
+            f'<span class="b b-benchmark" data-receipt-id="{receipt_id}" data-platform="{platform_label}" '
             f'title="回执 {receipt_id} · 平台 {platform_label}">'
-            f'实测 {int(payload["passed"])}/{int(payload["denominator"])}</span>')
+            f'实测 {int(payload["passed"])}/{int(payload["denominator"])}</span></a> · {platform_label} · 回执 {receipt_id}')

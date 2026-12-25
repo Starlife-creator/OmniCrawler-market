@@ -65,8 +65,9 @@ def test_valid_signed_receipt_renders_static_badge():
     entry = _entry(_signed(private))
     catalog = {"plugins": [entry], "benchmark_trusted_keys": roots}
     badge = benchmark_badge_html(entry, catalog, now=NOW)
-    assert badge.startswith('<span class="b b-benchmark"') and 'data-receipt-id="r-static"' in badge
-    assert 'data-platform="' in badge and badge.endswith('实测 58/77</span>')
+    assert badge.startswith('<a class="b-receipt-link" href="data:application/json') and 'data-receipt-id="r-static"' in badge
+    assert 'data-platform="' in badge and '实测 58/77</span>' in badge
+    assert '· windows-amd64 · 回执 r-static' in badge or '· ' in badge and '回执 r-static' in badge
     pages = build_site(catalog)
     assert 'data-receipt-id="r-static"' in pages["catalog.html"] and "实测 58/77</span>" in pages["catalog.html"]
     assert "实测 58/77" in pages["bench-demo.html"]
