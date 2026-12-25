@@ -107,3 +107,15 @@ def test_failed_or_only_installed_receipt_is_not_a_badge():
         entry = _entry(_signed(private, _payload(**overrides)))
         catalog = {"plugins": [entry], "benchmark_trusted_keys": roots}
         assert benchmark_badge_html(entry, catalog, now=NOW) == ""
+
+
+
+def test_static_badge_follows_catalog_rebuild_after_receipt_change():
+    private, roots = _keys()
+    initial = _entry(_signed(private))
+    pages1 = build_site({"plugins": [initial], "benchmark_trusted_keys": roots})
+    assert '<span class="b b-benchmark">实测 58/77</span>' in pages1["catalog.html"]
+    changed = _entry(_signed(private, _payload(receipt_id="r-new", passed=60)))
+    pages2 = build_site({"plugins": [changed], "benchmark_trusted_keys": roots})
+    assert '<span class="b b-benchmark">实测 60/77</span>' in pages2["catalog.html"]
+    assert "实测 58/77" not in pages2["catalog.html"]
