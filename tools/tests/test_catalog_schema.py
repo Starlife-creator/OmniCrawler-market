@@ -168,3 +168,25 @@ def test_tombstone_conflicts_with_live_directory(tmp_path: Path) -> None:
     ])
     with pytest.raises(ValueError, match="冲突"):
         _load_tombstones(tmp_path)
+
+
+def test_benchmark_receipt_is_an_accepted_plugin_and_template_field() -> None:
+    manifest = _baseline()
+    manifest["benchmark_receipt"] = {"schema": "omnicrawler.benchmark_receipt.v1"}
+    entry = _entry_from_yaml(manifest, Path("plugins/demo/plugin.yaml"))
+    assert entry["benchmark_receipt"] == manifest["benchmark_receipt"]
+
+
+def test_benchmark_trusted_keys_are_loaded_from_registry_keys_file(tmp_path: Path) -> None:
+    from catalog_lib.build import _load_benchmark_trusted_keys
+
+    assert _load_benchmark_trusted_keys(tmp_path) == {}
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    pem = "-----BEGIN PUBLIC KEY-----\nAAA\n-----END PUBLIC KEY-----"
+    (keys / "benchmark_trusted_keys.json").write_text(
+        json.dumps({"reviewer": pem}), encoding="utf-8")
+    assert _load_benchmark_trusted_keys(tmp_path) == {"reviewer": pem}
+    (keys / "benchmark_trusted_keys.json").write_text(json.dumps({"reviewer": "not-a-pem"}))
+    with pytest.raises(ValueError, match="Ed25519"):
+        _load_benchmark_trusted_keys(tmp_path)

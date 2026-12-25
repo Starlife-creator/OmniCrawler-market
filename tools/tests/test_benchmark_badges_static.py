@@ -64,9 +64,9 @@ def test_valid_signed_receipt_renders_static_badge():
     private, roots = _keys()
     entry = _entry(_signed(private))
     catalog = {"plugins": [entry], "benchmark_trusted_keys": roots}
-    assert benchmark_badge_html(entry, catalog, now=NOW).startswith('<span class="b b-benchmark">实测 58/77</span>')
+    assert benchmark_badge_html(entry, catalog, now=NOW) == '<span class="b b-benchmark" data-receipt-id="r-static" title="回执 r-static">实测 58/77</span>'
     pages = build_site(catalog)
-    assert '<span class="b b-benchmark">实测 58/77</span>' in pages["catalog.html"]
+    assert 'data-receipt-id="r-static"' in pages["catalog.html"] and "实测 58/77</span>" in pages["catalog.html"]
     assert "实测 58/77" in pages["bench-demo.html"]
 
 
@@ -76,11 +76,11 @@ def test_tampered_or_expired_receipts_do_not_render_badge():
     valid["payload"]["passed"] = 76
     entry = _entry(valid)
     catalog = {"plugins": [entry], "benchmark_trusted_keys": roots}
-    assert '<span class="b b-benchmark">' not in build_site(catalog)["catalog.html"]
+    assert '<span class="b b-benchmark"' not in build_site(catalog)["catalog.html"]
     expired = _signed(private, _payload(valid_until="2020-02-01T00:00:00Z"))
     entry = _entry(expired)
     catalog = {"plugins": [entry], "benchmark_trusted_keys": roots}
-    assert '<span class="b b-benchmark">' not in build_site(catalog)["catalog.html"]
+    assert '<span class="b b-benchmark"' not in build_site(catalog)["catalog.html"]
 
 
 def test_receipt_must_bind_to_the_entry_package_and_trust_root():
@@ -97,7 +97,7 @@ def test_catalog_cannot_inject_verified_badge_html():
     entry = _entry(None, _verified_benchmark_badge='<span class="b b-benchmark">伪造 99/99</span>')
     catalog = {"plugins": [entry], "benchmark_trusted_keys": roots}
     page = build_site(catalog)["bench-demo.html"]
-    assert '<span class="b b-benchmark">' not in page and "伪造 99/99" not in page
+    assert '<span class="b b-benchmark"' not in page and "伪造 99/99" not in page
 
 
 def test_failed_or_only_installed_receipt_is_not_a_badge():
@@ -114,8 +114,8 @@ def test_static_badge_follows_catalog_rebuild_after_receipt_change():
     private, roots = _keys()
     initial = _entry(_signed(private))
     pages1 = build_site({"plugins": [initial], "benchmark_trusted_keys": roots})
-    assert '<span class="b b-benchmark">实测 58/77</span>' in pages1["catalog.html"]
+    assert 'data-receipt-id="r-static"' in pages1["catalog.html"] and "实测 58/77</span>" in pages1["catalog.html"]
     changed = _entry(_signed(private, _payload(receipt_id="r-new", passed=60)))
     pages2 = build_site({"plugins": [changed], "benchmark_trusted_keys": roots})
-    assert '<span class="b b-benchmark">实测 60/77</span>' in pages2["catalog.html"]
+    assert 'data-receipt-id="r-new"' in pages2["catalog.html"] and "实测 60/77</span>" in pages2["catalog.html"]
     assert "实测 58/77" not in pages2["catalog.html"]

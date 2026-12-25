@@ -239,6 +239,26 @@ def _existing_sequence(registry: Path) -> int:
     return 0
 
 
+def _load_benchmark_trusted_keys(registry: Path) -> dict[str, str]:
+    """Read optional signed-catalog benchmark issuer roots from keys/benchmark_trusted_keys.json."""
+    path = registry / "keys" / "benchmark_trusted_keys.json"
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"基准成绩信任根文件无法解析: {path}") from exc
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError("基准成绩信任根必须是非空 {key_id: PEM} 对象")
+    loaded: dict[str, str] = {}
+    for key_id, pem in raw.items():
+        if (not isinstance(key_id, str) or not key_id.strip() or not isinstance(pem, str)
+                or "-----BEGIN PUBLIC KEY-----" not in pem or "-----END PUBLIC KEY-----" not in pem):
+            raise ValueError("基准成绩信任根条目必须是 key_id -> Ed25519 PEM 公钥")
+        loaded[key_id.strip()] = pem.strip()
+    return loaded
+
+
 def build_catalog(
     registry: Path,
     *,
@@ -405,6 +425,7 @@ def build_catalog(
                 if key == "template_file":
                     _check_template_host_floor(resolved, str(entry["compatible_core"]))
 
+    benchmark_trusted_keys = _load_benchmark_trusted_keys(registry)
     tombstones = _load_tombstones(registry)
     for group in (entries, template_entries, component_entries):
         _validate_deprecations(group, tombstones=tombstones)
@@ -432,6 +453,8 @@ def build_catalog(
     }
     if tombstones:
         catalog["tombstones"] = tombstones
+    if benchmark_trusted_keys:
+        catalog["benchmark_trusted_keys"] = benchmark_trusted_keys
     return catalog
 
 def generate(registry: Path, *, publisher_override: str | None = None) -> Path:

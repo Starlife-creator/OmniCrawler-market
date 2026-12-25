@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import html
 import json
 import platform
 from collections.abc import Mapping
@@ -103,4 +104,6 @@ def benchmark_badge_html(entry: Mapping[str, Any], catalog: Mapping[str, Any] | 
     clock = now.astimezone(UTC) if now is not None else datetime.now(UTC)
     if not _payload_ok(payload, expected_package=package_digest, now=clock):
         return ""
-    return f'<span class="b b-benchmark">实测 {int(payload["passed"])}/{int(payload["denominator"])}</span>'
+    receipt_id = html.escape(str(payload["receipt_id"]), quote=True)
+    return (f'<span class="b b-benchmark" data-receipt-id="{receipt_id}" title="回执 {receipt_id}">'
+            f'实测 {int(payload["passed"])}/{int(payload["denominator"])}</span>')

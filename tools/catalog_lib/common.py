@@ -88,6 +88,7 @@ _ENTRY_KEYS = [
     "creator_package_signature_file",
     "maintainer_package_signature_file",
     "package_manifest_sha256",
+    "benchmark_receipt",
     # P0-2：条目级吊销/弃用状态（与目录顶层 tombstones 并列的第二来源，安装端
     # check_revocation 同时消费两类来源）；revoked_versions 为版本级吊销列表。
     "revoked",
@@ -146,6 +147,7 @@ _TEMPLATE_ENTRY_KEYS = [
     "creator_package_signature_file",
     "maintainer_package_signature_file",
     "package_manifest_sha256",
+    "benchmark_receipt",
     "revoked",
     "revoked_versions",
     "deprecated",
