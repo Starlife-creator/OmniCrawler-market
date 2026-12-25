@@ -1,0 +1,64 @@
+template_version: 1
+template:
+  id: benchmarks/t7-detail-fair
+  name: T7 详情优先基准方法
+  category: benchmarks
+  description: 本地 T7 同题基准使用的市场模板方法：priority 翻页并优先 /books 详情路径。
+  version: 1.0.0
+  tags:
+  - benchmark
+  - t7
+  capabilities:
+  - crawl
+  - priority
+  intents:
+  - collect_section
+  domains:
+  - 127.0.0.1
+  url_patterns:
+  - '*/catalog/*'
+  placeholders:
+    entry_url:
+      label: T7 本地入口地址
+      required: true
+  verified_at: '2026-12-25'
+  publisher: starlife
+  author_fingerprint: 4c3014804d85de2568f85e62a3048429
+  license: OmniCrawler-MIT
+  min_core_version: 0.11.1
+  compatible_core: '>=0.11.1'
+project:
+  name: t7_detail_fair
+  workspace: work/t7_detail_fair
+source:
+  kind: crawl
+  seeds:
+  - '{{entry_url}}'
+  follow_xpath: "//a[@class='eligible']/@href"
+crawl:
+  strategy: priority
+  priority_pagination:
+    after: 4
+  priority_detail_paths:
+  - /books
+  focus_keywords:
+  - book
+  max_pages: 60
+  max_requests: 60
+  max_depth: 2
+  concurrency: 1
+  same_host: true
+  deny_patterns:
+  - /books/out-of-scope
+http:
+  delay_seconds: 0
+  respect_robots: true
+  allow_private_network: true
+extract:
+  mode: html
+  item_selector: article
+  fields:
+    sku:
+      selector: .sku
+incremental:
+  skip_unchanged: false

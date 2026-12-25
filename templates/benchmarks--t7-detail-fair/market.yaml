@@ -1,0 +1,23 @@
+id: benchmarks/t7-detail-fair
+name: T7 详情优先基准方法
+version: 1.0.0
+publisher: starlife
+author_fingerprint: 4c3014804d85de2568f85e62a3048429
+category: benchmarks
+summary: 本地 T7 同题基准使用的市场模板方法：priority 翻页并优先 /books 详情路径。
+description_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/listing.md
+template_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/template.yaml
+signature_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/template.yaml.sig
+signature_algorithm: ed25519
+compatible_core: '>=0.11.1'
+license: OmniCrawler-MIT
+tags:
+- benchmark
+- t7
+updated_at: '2026-12-25'
+creator_signature_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/creator.sig
+creator_identity_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/creator.identity
+package_manifest_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/package.manifest.json
+creator_package_signature_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/package.manifest.creator.sig
+maintainer_package_signature_file: templates/benchmarks--t7-detail-fair/versions/1.0.0/package.manifest.maintainer.sig
+package_manifest_sha256: 8724f25bd923ad38da24f2bfaecd4a0f8097b9ebccc666e8da4c09a9aac5121d
