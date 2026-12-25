@@ -158,6 +158,7 @@ border-radius:999px;padding:.08rem .52rem;font-variant-numeric:tabular-nums}
 .b-reviewed{background:var(--reviewed);color:#fff}
 .b-recipe{background:var(--recipe-soft);color:var(--recipe);border:1px solid var(--recipe);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600}
 .b-high{background:var(--high);color:#fff}
+.b-benchmark{background:var(--reviewed);color:#fff}
 .b-pub{background:var(--panel-2);color:var(--muted);border:1px solid var(--line-soft);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500}
 .b-risk{background:var(--panel-2);border:1px solid var(--line);font-weight:500}
 .b-risk-high{color:var(--high);border-color:var(--high)}

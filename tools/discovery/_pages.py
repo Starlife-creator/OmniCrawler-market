@@ -330,6 +330,9 @@ def _badges(entry: dict, official: set[str], *, kind: str = "") -> str:
         badges.append('<span class="b b-reviewed">已审核</span>')
     if kind not in ("template", "component") and _permission_risk(entry)[0] == "high":
         badges.append('<span class="b b-high">高权限</span>')
+    benchmark_badge = entry.get("_verified_benchmark_badge")
+    if isinstance(benchmark_badge, str) and benchmark_badge:
+        badges.append(benchmark_badge)
     publisher = str(entry.get("publisher") or "")
     badges.append(f'<span class="b b-pub">{_esc(publisher or "—")}</span>')
     return " ".join(badges)

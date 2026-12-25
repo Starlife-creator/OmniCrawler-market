@@ -25,6 +25,7 @@
 | `sequence` | int | 单调递增目录版本号（每次生成更新）。客户端防重放：拒绝接受 sequence 回退的 catalog |
 | `tombstones` | array | **可选**（仓库根存在 `tombstones.json` 时输出）。已下架条目 `[{id, removed_at, reason}]`；与现存插件/模板目录冲突会被生成器拒绝（下架条目不得在线）。应用端据此给出"已下架"提示而非静默缺失 |
 | `official_publishers` | array | **必填**（生成器写死来源 `catalog_lib/common.py::OFFICIAL_PUBLISHERS`）。官方认证作者名单 `["starlife", ...]`（维护者 2026-09-22 拍板，首位即维护者本人；新增官方作者在该常量追加）。应用端将条目的 `publisher` 与名单比对：命中即「官方」徽章。★ 名单随 catalog 签名发布、不可篡改；与「已审核」（流程状态，`maintainer_package_signature_file`）是两个独立维度（M5），**非互斥** |
+| `benchmark_trusted_keys` | object | | **可选**（随已签名目录发布）。成绩签发可信公钥映射 `{key_id: Ed25519 public PEM}`；无此映射、未知 issuer 或验签失败一律不显示实测徽标。与插件包签名信任根分开用途，不能仅凭包签名替代成绩签名 |
 
 ## 插件条目字段（`plugins[]`）
 
@@ -57,6 +58,7 @@
 | `creator_package_signature_file` | string | 现代包必填 | 创作者对整包 manifest 的签名 |
 | `maintainer_package_signature_file` | string | 发布态必填 | 维护者对同一 manifest 字节的复签 |
 | `package_manifest_sha256` | string | 现代包必填 | `package_manifest_file` 所指文件原始字节的 SHA-256，64 个小写十六进制字符，无前缀。该 manifest 的类型、ID 和版本也须与当前条目一致 |
+| `benchmark_receipt` | object | | **可选** 签名实测成绩回执。静态页与桌面端均需验签并核对包摘要、平台、提供者、样本摘要、分母、请求预算、有效期、无失败尝试和实际执行后才显示；任何一项缺失/不符/过期/篡改即不显示徽标，见 `tools/discovery/_benchmark_badges.py` 与主仓 `services/benchmark_admission.py` |
 | `tags` | array[string] | | 标签，便于检索 |
 | `updated_at` | string (date) | | 最近更新日期 |
 | `homepage` | string (URL) | | 插件主页（可选） |

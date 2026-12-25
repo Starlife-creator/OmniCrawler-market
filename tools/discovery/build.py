@@ -21,6 +21,7 @@ if str(_TOOLS_DIR) not in sys.path:
 
 from catalog_lib.signing import _verify_catalog_signature
 
+from ._benchmark_badges import benchmark_badge_html
 from ._pages import (
     _FALLBACK_REPO,
     _ID_RE,
@@ -159,6 +160,15 @@ def build_site(
     plugins = sorted(catalog.get("plugins") or [], key=lambda e: str(e.get("id")))
     templates = sorted(catalog.get("templates") or [], key=lambda e: str(e.get("id")))
     components = sorted(catalog.get("components") or [], key=lambda e: str(e.get("id")))
+    # Only this build-time verification may set the private render hint. Any
+    # value supplied by a catalog/entry is overwritten, never trusted as an HTML badge.
+    def _verified(entries: list[dict]) -> list[dict]:
+        return [{**entry, "_verified_benchmark_badge": benchmark_badge_html(entry, catalog)}
+                for entry in entries]
+    plugins = _verified(plugins)
+    templates = _verified(templates)
+    components = _verified(components)
+    catalog = {**catalog, "plugins": plugins, "templates": templates, "components": components}
     registry = registry_root or _REGISTRY
     reader = listing_reader or (lambda path: registry / path)
     plugin_versions = {str(item["id"]): str(item.get("version") or "") for item in plugins if item.get("id")}
