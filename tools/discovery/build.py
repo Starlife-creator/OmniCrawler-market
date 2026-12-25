@@ -145,6 +145,7 @@ def build_site(
     signature_sha256: str = "",
     assets_root: Path | None = None,
     repo: str | None = None,
+    benchmark_platform: str | None = None,
     web_assets: Path | None = None,
     listing_reader=None,
     registry_root: Path | None = None,
@@ -163,7 +164,7 @@ def build_site(
     # Only this build-time verification may set the private render hint. Any
     # value supplied by a catalog/entry is overwritten, never trusted as an HTML badge.
     def _verified(entries: list[dict]) -> list[dict]:
-        return [{**entry, "_verified_benchmark_badge": benchmark_badge_html(entry, catalog)}
+        return [{**entry, "_verified_benchmark_badge": benchmark_badge_html(entry, catalog, expected_platform=benchmark_platform)}
                 for entry in entries]
     plugins = _verified(plugins)
     templates = _verified(templates)

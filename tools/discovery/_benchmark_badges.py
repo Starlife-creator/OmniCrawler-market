@@ -41,7 +41,8 @@ def _parse_time(value: object) -> datetime | None:
     return parsed if parsed.tzinfo is not None else None
 
 
-def _payload_ok(payload: object, *, expected_package: str, now: datetime) -> bool:
+def _payload_ok(payload: object, *, expected_package: str, now: datetime,
+                expected_platform: str | None = None) -> bool:
     if not isinstance(payload, Mapping):
         return False
     package = payload.get("package")
@@ -56,6 +57,8 @@ def _payload_ok(payload: object, *, expected_package: str, now: datetime) -> boo
     if payload.get("warm_state") not in {"cold", "warm"}:
         return False
     if not isinstance(payload.get("platform"), str) or not payload.get("platform").strip():
+        return False
+    if expected_platform is not None and payload.get("platform") != expected_platform:
         return False
     denominator, total, passed = (payload.get("denominator"), payload.get("total"), payload.get("passed"))
     attempts, successes, failures = (payload.get("attempts"), payload.get("successes"), payload.get("failures"))
@@ -75,7 +78,7 @@ def _payload_ok(payload: object, *, expected_package: str, now: datetime) -> boo
 
 
 def benchmark_badge_html(entry: Mapping[str, Any], catalog: Mapping[str, Any] | None, *,
-                         now: datetime | None = None) -> str:
+                         now: datetime | None = None, expected_platform: str | None = None) -> str:
     """Return escaped badge HTML only for a valid signed receipt bound to this entry."""
     if not isinstance(catalog, Mapping):
         return ""
@@ -102,7 +105,7 @@ def benchmark_badge_html(entry: Mapping[str, Any], catalog: Mapping[str, Any] | 
     if not _verify_signature(canonical, signature, public_key):
         return ""
     clock = now.astimezone(UTC) if now is not None else datetime.now(UTC)
-    if not _payload_ok(payload, expected_package=package_digest, now=clock):
+    if not _payload_ok(payload, expected_package=package_digest, now=clock, expected_platform=expected_platform):
         return ""
     receipt_id = html.escape(str(payload["receipt_id"]), quote=True)
     platform_label = html.escape(str(payload["platform"]), quote=True)
