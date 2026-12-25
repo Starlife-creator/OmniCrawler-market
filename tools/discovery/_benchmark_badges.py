@@ -55,7 +55,7 @@ def _payload_ok(payload: object, *, expected_package: str, now: datetime) -> boo
         return False
     if payload.get("warm_state") not in {"cold", "warm"}:
         return False
-    if payload.get("platform") != current_platform_tag():
+    if not isinstance(payload.get("platform"), str) or not payload.get("platform").strip():
         return False
     denominator, total, passed = (payload.get("denominator"), payload.get("total"), payload.get("passed"))
     attempts, successes, failures = (payload.get("attempts"), payload.get("successes"), payload.get("failures"))
@@ -105,5 +105,7 @@ def benchmark_badge_html(entry: Mapping[str, Any], catalog: Mapping[str, Any] | 
     if not _payload_ok(payload, expected_package=package_digest, now=clock):
         return ""
     receipt_id = html.escape(str(payload["receipt_id"]), quote=True)
-    return (f'<span class="b b-benchmark" data-receipt-id="{receipt_id}" title="回执 {receipt_id}">'
+    platform_label = html.escape(str(payload["platform"]), quote=True)
+    return (f'<span class="b b-benchmark" data-receipt-id="{receipt_id}" data-platform="{platform_label}" '
+            f'title="回执 {receipt_id} · 平台 {platform_label}">'
             f'实测 {int(payload["passed"])}/{int(payload["denominator"])}</span>')
