@@ -124,7 +124,7 @@ def benchmark_badge_html(entry: Mapping[str, Any], catalog: Mapping[str, Any] | 
     }
     href = "data:application/json;charset=utf-8," + urllib.parse.quote(
         json.dumps(summary, ensure_ascii=False, sort_keys=True, separators=(",", ":")), safe="")
-    return (f'<a class="b-receipt-link" href="{html.escape(href, quote=True)}" rel="nofollow">'
+    return (f'<a class="b-receipt-link" href="{html.escape(href, quote=True)}" download="receipt-{receipt_id}.json" rel="nofollow">'
             f'<span class="b b-benchmark" data-receipt-id="{receipt_id}" data-platform="{platform_label}" '
             f'title="回执 {receipt_id} · 平台 {platform_label}">'
             f'实测 {int(payload["passed"])}/{int(payload["denominator"])}</span></a> · {platform_label} · 回执 {receipt_id}')
