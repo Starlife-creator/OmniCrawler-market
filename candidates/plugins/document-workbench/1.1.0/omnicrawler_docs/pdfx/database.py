@@ -98,6 +98,13 @@ CREATE TABLE IF NOT EXISTS field_values (
     UNIQUE(record_id, field_name)
 );
 
+CREATE TABLE IF NOT EXISTS field_regions (
+    record_id TEXT NOT NULL REFERENCES records(record_id) ON DELETE CASCADE,
+    field_name TEXT NOT NULL,
+    region_json TEXT NOT NULL,
+    PRIMARY KEY(record_id, field_name)
+);
+
 CREATE TABLE IF NOT EXISTS errors (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     doc_id TEXT,

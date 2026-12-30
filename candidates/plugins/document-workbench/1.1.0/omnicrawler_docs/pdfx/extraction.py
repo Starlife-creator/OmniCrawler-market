@@ -18,9 +18,11 @@ from .database import Database
 from .dependencies import extraction_digest
 from .llm import build_user_content, create_llm_client
 from .normalization import EntityResolver, normalize_value
-from .retrieval import CandidatePage, select_candidates
+from .ocr_result import field_region
 from .record_groups import checked_ranges, page_plans
-from .safe_regex import MAX_TEXT_LENGTH, find_matches, search as safe_regex_search
+from .retrieval import CandidatePage, select_candidates
+from .safe_regex import MAX_TEXT_LENGTH, find_matches
+from .safe_regex import search as safe_regex_search
 from .utils import utcnow
 from .validation import validate_record
 
@@ -243,6 +245,31 @@ def _conflicting_values(spec: FieldSpec, pages: list[CandidatePage]) -> bool:
     return False
 
 
+def _native_word_structures(path: str, page_numbers: set[int], page_count: int) -> dict[int, dict[str, Any]]:
+    """Locate native words once for page/field boxes; failures only drop the box, not the value."""
+    wanted = {number for number in page_numbers if 1 <= number <= page_count}
+    if not wanted:
+        return {}
+    try:
+        import pdfplumber
+        with pdfplumber.open(path) as document:
+            structures = {}
+            for number in sorted(wanted):
+                page = document.pages[number - 1]
+                words = [
+                    {"text": str(word.get("text", "")),
+                     "bbox": [float(word.get("x0", 0)), float(word.get("top", 0)),
+                              float(word.get("x1", 0)), float(word.get("bottom", 0))]}
+                    for word in page.extract_words()
+                ]
+                structures[number] = {"words": words,
+                                       "metadata": {"coordinate_system": "pdfplumber_points_top_left"}}
+            return structures
+    except Exception as exc:  # noqa: BLE001 - optional evidence must not break extraction
+        LOGGER.warning("无法定位原生文字坐标，仅保留页码: %s", exc)
+        return {}
+
+
 def extract_document(
     config: ProjectConfig,
     db: Database,
@@ -319,6 +346,11 @@ def extract_document(
                          and _conflicting_values(replace(spec, source="content"), pages)]
 
     pages_by_no = {page.page_no: page for page in pages}
+    native_structures = _native_word_structures(
+        doc_row["primary_path"],
+        {page.page_no for page in pages if page.parse_method != "ocr"},
+        len(pages),
+    )
     field_map = config.field_map()
     now = utcnow()
     with db.transaction() as conn:
@@ -363,8 +395,16 @@ def extract_document(
                     "confidence_semantics": "recognition_score_unvalidated" if page is not None and page.parse_method == "ocr" else "heuristic_unvalidated",
                 }
                 if page is not None and page.parse_method == "ocr":
-                    from .ocr_result import field_region
-                    values[name]["ocr_region"] = field_region(str(raw_value or ""), page.ocr_structure)
+                    structure = page.ocr_structure
+                elif page is not None:
+                    structure = native_structures.get(page.page_no, {})
+                else:
+                    structure = {}
+                region = field_region(str(raw_value or ""), structure) if raw_value and structure else {
+                    "status": "unmapped", "confidence": None}
+                values[name]["field_region"] = region
+                if page is not None and page.parse_method == "ocr":
+                    values[name]["ocr_region"] = region
             record_confidence = sum(confidences) / len(confidences) if confidences else 0.0
             validation = validate_record(config, values, record_confidence)
             if conflicts:
@@ -406,6 +446,11 @@ def extract_document(
                         value.get("extraction_method"), value.get("confidence"), validation.status,
                     ),
                 )
+                if value.get("raw_value") and value.get("field_region"):
+                    conn.execute(
+                        "INSERT OR REPLACE INTO field_regions(record_id,field_name,region_json) VALUES(?,?,?)",
+                        (record_id, name, json.dumps(value["field_region"], ensure_ascii=False, allow_nan=False)),
+                    )
         conn.execute(
             "UPDATE documents SET status=?, document_type=?, error=NULL, updated_at=? WHERE doc_id=?",
             (
