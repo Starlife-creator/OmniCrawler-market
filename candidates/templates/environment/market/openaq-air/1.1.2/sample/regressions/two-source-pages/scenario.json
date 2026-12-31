@@ -1,0 +1,14 @@
+{
+  "route": "loopback_pipeline",
+  "parameters": {
+    "country": "FI",
+    "limit": "2"
+  },
+  "responses": {
+    "1": "page-1.json",
+    "2": "page-2.json"
+  },
+  "truth": "expected-all-pages.json",
+  "scope": "all_matching_locations",
+  "on_intentional_first_page_only": "declare truncation and coverage rather than claim all stations"
+}
