@@ -5,7 +5,7 @@
     "name": "OpenAQ 空气质量监测站",
     "summary": "用 OpenAQ v3 Locations API 获取指定国家的监测站清单"
   },
-  "package_manifest_sha256": "0f1d4e0f968ef767bfc3f08dcbc1ca883efb45e237926e8eadac556b12a7c002",
+  "package_manifest_sha256": "37da843c748cbea135120f7827e6b3fc57c8e87034d3a793fdfb49d09e7ac7bd",
   "requested_username": "starlife",
   "schema_version": 1,
   "status": "creator_signed"

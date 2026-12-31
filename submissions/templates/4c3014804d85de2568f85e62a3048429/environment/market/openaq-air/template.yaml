@@ -4,7 +4,7 @@ template:
   name: OpenAQ 空气质量监测站
   category: environment/air
   description: 用 OpenAQ v3 Locations API 获取指定国家的监测站清单
-  version: 1.1.1
+  version: 1.1.2
   tags:
   - OpenAQ
   - 空气质量
@@ -81,14 +81,17 @@ extract:
       path: id
       type: jsonpath
       description: 监测站编号
+      freshness_seconds: 604800
     name:
       path: name
       type: jsonpath
       description: 监测站名称
+      freshness_seconds: 86400
     country:
       path: country.code
       type: jsonpath
       description: 国家代码
+      freshness_seconds: 86400
   quality_threshold: 0.8
   review_low_confidence: true
 outputs:
