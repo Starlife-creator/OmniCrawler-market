@@ -1,0 +1,17 @@
+id: event-workbench
+name: event-workbench
+license: MIT
+category: events
+summary: 事件证据工作台（批文/排班/预测/实绩/断流/撤回分列）
+compatible_core: '>=1.3.2'
+tags:
+- processor
+- events
+- provenance
+publisher: starlife
+version: 1.0.0
+execution_mode: subprocess
+plugin_types:
+- processor
+permissions: []
+dependencies: []
