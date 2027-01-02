@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 from bisect import bisect_right
 from typing import Any
 
@@ -46,7 +47,10 @@ def confirm_table_continuations(document: DocumentIR, pairs: list[tuple[int, int
                    or any(type(index) is not int for index in pair)
                    or not 0 <= pair[0] < pair[1] < len(document.tables) for pair in pairs)):
         raise ValueError("Only valid table continuation candidates can be confirmed")
-    allowed = {(item["before_table"], item["after_table"]) for item in document.metadata.get("table_continuation_candidates", [])}
+    candidate_rows = document.metadata.get("table_continuation_candidates", [])
+    allowed = {(item["before_table"], item["after_table"]) for item in candidate_rows}
+    header_changed = {(item["before_table"], item["after_table"]): bool(item.get("header_changed"))
+                      for item in candidate_rows}
     if len(set(pairs)) != len(pairs) or any(pair not in allowed for pair in pairs):
         raise ValueError("Only distinct table continuation candidates can be confirmed")
     result = copy.deepcopy(document)
@@ -62,10 +66,14 @@ def confirm_table_continuations(document: DocumentIR, pairs: list[tuple[int, int
         row_locators.extend(copy.deepcopy(document.table_row_locator(after, row))
                             for row in range(1, len(document.tables[after])))
         result.tables[root].extend(copy.deepcopy(document.tables[after][1:]))
-        locator.setdefault("source_tables", [{"index": root, **copy.deepcopy(document.table_locators[root])}])
-        locator["source_tables"].append({"index": after, **copy.deepcopy(document.table_locators[after])})
+        locator.setdefault("source_tables", [{"index": root, "header": copy.deepcopy(document.tables[root][0]),
+                                            **copy.deepcopy(document.table_locators[root])}])
+        locator["source_tables"].append({"index": after, "header": copy.deepcopy(document.tables[after][0]),
+                                                 **copy.deepcopy(document.table_locators[after])})
         locator["continuation_verified"] = True
         locator["verification_source"] = "user_confirmation"
+        if header_changed.get((before, after)):
+            locator["continuation_header_changed"] = True
         roots[after] = root
     kept = [index for index in range(len(document.tables)) if roots[index] == index]
     indexes = {old: new for new, old in enumerate(kept)}
@@ -130,18 +138,33 @@ def column_blocks(page: dict[str, Any], boundaries: list[float]) -> list[tuple[s
     return blocks
 
 
+def _header_key(row: list[Any]) -> tuple[str, ...]:
+    table = str.maketrans({"（": "(", "）": ")", "【": "[", "】": "]", "　": " "})
+    return tuple(re.sub(r"\s+", "", str(cell)).translate(table) for cell in row)
+
+
 def mark_table_continuations(document: DocumentIR) -> None:
     candidates: list[dict[str, Any]] = []
     for index in range(1, len(document.tables)):
         before, after = document.tables[index - 1], document.tables[index]
         old, new = document.table_locators[index - 1], document.table_locators[index]
-        if not before or not after or len(before[0]) < 2 or before[0] != after[0] or new.get("page") != old.get("page", 0) + 1:
+        if (not before or not after or len(before[0]) < 2 or len(after[0]) != len(before[0])
+                or new.get("page") != old.get("page", 0) + 1):
             continue
         old_box, new_box = old.get("bbox"), new.get("bbox")
         if not old_box or not new_box or abs(old_box[0] - new_box[0]) > 5 or abs(old_box[2] - new_box[2]) > 5:
             continue
+        old_header, new_header = _header_key(before[0]), _header_key(after[0])
+        changed = old_header != new_header
+        if changed:
+            same_columns = sum(left == right for left, right in zip(old_header, new_header, strict=True))
+            if same_columns < max(1, len(old_header) // 2):
+                continue
         new.update(continuation_candidate_of=index - 1, continuation_verified=False)
-        candidates.append({"before_table": index - 1, "after_table": index, "pages": [old["page"], new["page"]]})
+        candidate: dict[str, Any] = {"before_table": index - 1, "after_table": index, "pages": [old["page"], new["page"]]}
+        if changed:
+            candidate["header_changed"] = True
+        candidates.append(candidate)
     if candidates:
         document.metadata["table_continuation_candidates"] = candidates
         document.warnings.append("Cross-page table continuation candidates require review; original tables remain separate")

@@ -48,6 +48,33 @@ def test_invalid_explicit_columns_are_rejected(tmp_path, boundaries):
         parse_document(path, {"column_boundaries": boundaries})
 
 
+
+
+def test_header_changed_continuation_is_review_candidate_and_keeps_both_headers(tmp_path):
+    from omnicrawler_docs.document_ir.pdf_layout import confirm_table_continuations
+    path = tmp_path / "changed-header.pdf"
+    writer = canvas.Canvas(str(path), pagesize=(600, 800))
+    for header, value in ((["Name", "Value"], "first"), (["Name", "Values"], "second")):
+        table = Table([header, [value, "100"]], colWidths=[120, 120], rowHeights=[30, 30])
+        table.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, "black")]))
+        table.wrap(600, 800)
+        table.drawOn(writer, 40, 600)
+        writer.showPage()
+    writer.save()
+    original = parse_document(path)
+    assert original.metadata["table_continuation_candidates"] == [
+        {"before_table": 0, "after_table": 1, "pages": [1, 2], "header_changed": True}]
+    assert len(original.tables) == 2
+    merged = confirm_table_continuations(original, [(0, 1)])
+    assert len(merged.tables) == 1
+    assert merged.tables[0] == [["Name", "Value"], ["first", "100"], ["second", "100"]]
+    locator = merged.table_locators[0]
+    assert locator["verification_source"] == "user_confirmation"
+    assert locator["continuation_header_changed"] is True
+    assert [item["header"] for item in locator["source_tables"]] == [["Name", "Value"], ["Name", "Values"]]
+    assert [item["page"] for item in locator["source_tables"]] == [1, 2]
+
+
 def test_column_boundary_through_text_is_not_silently_split(tmp_path):
     path = tmp_path / "overlap.pdf"
     writer = canvas.Canvas(str(path), pagesize=(600, 800))
