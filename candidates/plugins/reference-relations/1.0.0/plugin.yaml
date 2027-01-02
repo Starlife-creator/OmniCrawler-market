@@ -1,0 +1,17 @@
+id: reference-relations
+name: reference-relations
+license: MIT
+category: relations
+summary: Crossref 更新与 OpenAlex 引用关系归一化
+compatible_core: '>=1.3.2'
+tags:
+- processor
+- relations
+- provenance
+publisher: starlife
+version: 1.0.0
+execution_mode: subprocess
+plugin_types:
+- processor
+permissions: []
+dependencies: []
