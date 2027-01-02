@@ -152,7 +152,7 @@ def mark_table_continuations(document: DocumentIR) -> None:
                 or new.get("page") != old.get("page", 0) + 1):
             continue
         old_box, new_box = old.get("bbox"), new.get("bbox")
-        if not old_box or not new_box or abs(old_box[0] - new_box[0]) > 5 or abs(old_box[2] - new_box[2]) > 5:
+        if not old_box or not new_box:
             continue
         old_header, new_header = _header_key(before[0]), _header_key(after[0])
         changed = old_header != new_header
@@ -160,6 +160,14 @@ def mark_table_continuations(document: DocumentIR) -> None:
             same_columns = sum(left == right for left, right in zip(old_header, new_header, strict=True))
             if same_columns < max(1, len(old_header) // 2):
                 continue
+            old_width = float(old_box[2]) - float(old_box[0])
+            new_width = float(new_box[2]) - float(new_box[0])
+            overlap = min(float(old_box[2]), float(new_box[2])) - max(float(old_box[0]), float(new_box[0]))
+            if (old_width <= 0 or new_width <= 0 or abs(old_width - new_width) > max(old_width, new_width) * 0.12
+                    or overlap < min(old_width, new_width) * 0.85):
+                continue
+        elif abs(old_box[0] - new_box[0]) > 5 or abs(old_box[2] - new_box[2]) > 5:
+            continue
         new.update(continuation_candidate_of=index - 1, continuation_verified=False)
         candidate: dict[str, Any] = {"before_table": index - 1, "after_table": index, "pages": [old["page"], new["page"]]}
         if changed:

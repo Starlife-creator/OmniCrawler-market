@@ -54,11 +54,11 @@ def test_header_changed_continuation_is_review_candidate_and_keeps_both_headers(
     from omnicrawler_docs.document_ir.pdf_layout import confirm_table_continuations
     path = tmp_path / "changed-header.pdf"
     writer = canvas.Canvas(str(path), pagesize=(600, 800))
-    for header, value in ((["Name", "Value"], "first"), (["Name", "Values"], "second")):
-        table = Table([header, [value, "100"]], colWidths=[120, 120], rowHeights=[30, 30])
+    for header, value, width, left in ((["Name", "Value"], "first", 120, 40), (["Name", "Values"], "second", 110, 55)):
+        table = Table([header, [value, "100"]], colWidths=[width, width], rowHeights=[30, 30])
         table.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, "black")]))
         table.wrap(600, 800)
-        table.drawOn(writer, 40, 600)
+        table.drawOn(writer, left, 600)
         writer.showPage()
     writer.save()
     original = parse_document(path)
